@@ -22,3 +22,11 @@
   source: https://github.com/h0bb3/corecad
   image: /assets/img/corecad.jpg
   cta: Open it
+
+- name: Image Forge
+  kind: Tool · browser
+  blurb: Cuts the views out of a generated character or object sheet, removes the background and exports them ready for image-to-3D. The chore I kept doing by hand.
+  url: https://h0bb3.github.io/image-forge/
+  post: /2026/11/24/image-forge.html
+  image: /assets/img/image-forge-demo.jpg
+  cta: Open it
