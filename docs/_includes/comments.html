@@ -1,152 +1,45 @@
 {% assign issues_repo = site.issues_repo %}
 {% assign issue_id = include.issue_id %}
-<section id="comments">
-    <div class="comment-actions">
-        <h2>💬 Comments <span id="comments-count"></span></h2>
-        <a
-          class="button solid-button plus-button post-comment-button"
-          href="https://github.com/{{ issues_repo }}/issues/{{ issue_id }}"
-          >Post comment</a
-        >
-    </div>
-    <div id="comments-wrapper">
-      Loading...
-    </div>
+<section class="comments" id="comments" data-api="https://api.github.com/repos/{{ issues_repo }}/issues/{{ issue_id }}/comments">
+  <div class="comments-head">
+    <h2>Comments <span class="count"></span></h2>
+    <a class="btn" href="https://github.com/{{ issues_repo }}/issues/{{ issue_id }}">Comment on GitHub</a>
+  </div>
+  <div class="comments-body"><p class="muted">Comments load when you get here.</p></div>
 </section>
-
-<!-- Comments script -->
-<script>
-  const commentsSection = document.getElementById('comments');
-  const commentsWrapper = commentsSection.querySelector('#comments-wrapper');
-  const commentsCount = commentsSection.querySelector('#comments-count');
-
-  // These dependencies are loaded async, so we keep track of the ones that have loaded so we can
-  // render the comments only after all of them have loaded
-  const commentScripts = {
-    marked: {
-      src: 'https://unpkg.com/marked@0.3.6/marked.min.js',
-      loaded: false,
-    },
-    DOMPurify: {
-      src: 'https://unpkg.com/dompurify@1.0.8/dist/purify.min.js',
-      loaded: false,
-    },
-    dayjs: {
-      src: 'https://unpkg.com/dayjs@1.8.21/dayjs.min.js',
-      loaded: false,
-    },
-    dayJsRelativeTimePlugin: {
-      src: 'https://unpkg.com/dayjs@1.7.8/plugin/relativeTime.js',
-      loaded: false,
-    },
-  };
-
-  // Defer GitHub API request until users reach the comments footer (-200px)
-  const commentsObserver = new IntersectionObserver(function (entries, self) {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        fetchComments();
-        self.unobserve(entry.target);
-      }
-    });
-  }, { rootMargin: '200px 0px 0px 0px' });
-  commentsObserver.observe(commentsSection);
-
-  function fetchComments() {
-    fetch(
-      'https://api.github.com/repos/{{ issues_repo }}/issues/{{ issue_id }}/comments'
-    )
-      .then(blob => blob.json())
-      .then(initRenderComments)
-      .catch(e => {
-        commentsWrapper.innerHTML = `<p>Unable to retrieve the comments for this post. Check back later.</p>`;
-      });
-  }
-
-  /**
-  * Called after the GitHub API request finishes.
-  * @param {Array<Object>} comments - an array of objects representing GitHub comments
-  */
-  function initRenderComments(comments) {
-    if (!comments.length) {
-      commentsWrapper.innerHTML = `<p>No comments yet 👀 Be the first to post!</p>`;
-      return;
+<script type="module">
+// Comments live in a GitHub issue. GitHub returns them as sanitised HTML, so no libraries are needed.
+const sec = document.getElementById('comments');
+const body = sec.querySelector('.comments-body');
+const rel = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const ago = d => {
+  const s = (new Date(d) - Date.now()) / 1000;
+  for (const [u, n] of [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]])
+    if (Math.abs(s) >= n) return rel.format(Math.round(s / n), u);
+  return 'just now';
+};
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+new IntersectionObserver(async ([e], io) => {
+  if (!e.isIntersecting) return;
+  io.disconnect();
+  try {
+    const r = await fetch(sec.dataset.api, { headers: { Accept: 'application/vnd.github.html+json' } });
+    if (!r.ok) throw r.status;
+    const list = await r.json();
+    sec.querySelector('.count').textContent = list.length ? `(${list.length})` : '';
+    if (!list.length) { body.innerHTML = '<p class="muted">No comments yet. Be the first.</p>'; return; }
+    const ol = el('ol', 'comment-list');
+    for (const c of list) {
+      const li = el('li', 'comment'), h = el('header');
+      const img = el('img'); img.src = c.user.avatar_url + '&s=56'; img.alt = ''; img.width = img.height = 28;
+      const a = el('a', null, c.user.login); a.href = c.user.html_url;
+      const t = el('time', null, ago(c.created_at)); t.dateTime = c.created_at;
+      h.append(img, a, t);
+      if (c.author_association === 'OWNER') h.append(el('span', 'badge', 'Author'));
+      const b = el('div', 'comment-text'); b.innerHTML = c.body_html;
+      li.append(h, b); ol.append(li);
     }
-
-    // Load all comment script dependencies async
-    Object.keys(commentScripts).forEach(script =>
-      loadCommentScript(commentScripts[script], () => renderComments(comments))
-    );
-  }
-
-  /**
-  *
-  * @param {Object} script - the script to load async
-  * @param {function} callback - a function to call once the script has loaded
-  */
-  function loadCommentScript(script, callback) {
-    const scriptElement = document.createElement('script');
-    scriptElement.src = script.src;
-    document.body.appendChild(scriptElement);
-
-    scriptElement.onload = () => {
-      // console.log(`LOADED: ${script.src}`);
-      script.loaded = true;
-      callback();
-    };
-  }
-
-  /**
-  * @returns {Boolean} true if all comment script dependencies have loaded, and false otherwise
-  */
-  function allCommentScriptsLoaded() {
-    return Object.keys(commentScripts).every(script => commentScripts[script].loaded);
-  }
-
-  /**
-  * @param {Array<Object>} comments - an array of objects representing GitHub comments
-  */
-  function renderComments(comments) {
-    if (!allCommentScriptsLoaded()) return;
-
-    commentsCount.innerText = `(${comments.length})`;
-
-    const commentsList = document.createElement('ol');
-    commentsList.className = 'comments-list';
-    commentsList.setAttribute('aria-label', 'Comments on this blog post');
-
-    commentsList.innerHTML = comments
-      .sort((comment1, comment2) => {
-        return comment1.created_at < comment2.created_at ? 1 : -1;
-      })
-      .map(comment => {
-        // load the relativeTime plugin
-        dayjs.extend(dayjs_plugin_relativeTime);
-        const datePosted = dayjs(comment.created_at).fromNow();
-        
-        const user = comment.user;
-        const body = DOMPurify.sanitize(marked(comment.body));
-        const postedByAuthor = comment.author_association === 'OWNER';
-        const edited = comment.created_at !== comment.updated_at;
-
-        return `<li class="comment">
-                    <header class="comment-header">
-                        <img src="${user.avatar_url}" alt="" aria-hidden="true" class="comment-avatar" style="width: 27px;height: 27px;">
-                        <a
-                            href="https://github.com/${user.login}"
-                            class="comment-meta comment-username"
-                            >${user.login}</a
-                        >
-                        <span class="comment-meta comment-date-posted">&nbsp;commented&nbsp;<time datetime="${comment.created_at}">${datePosted}</time></span>
-                        ${postedByAuthor ? '<span class="comment-meta tag comment-author-badge">&nbsp;Author</span>' : ''}
-                        ${edited ? `<span class="comment-meta comment-edited">&nbsp;Edited</span>` : ''}
-                    </header>
-                    <div class="comment-body">${body}</div>
-                </li>`;
-      })
-      .join('');
-    
-    commentsWrapper.innerHTML = '';
-    commentsWrapper.appendChild(commentsList);
-  }
+    body.replaceChildren(ol);
+  } catch { body.innerHTML = '<p class="muted">Could not load the comments right now.</p>'; }
+}, { rootMargin: '300px' }).observe(sec);
 </script>

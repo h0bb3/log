@@ -1,0 +1,16 @@
+# Live projects featured on the front page (newest first).
+- name: Butterfly Meadow
+  kind: WebGPU · browser
+  blurb: A fantasy meadow seen through the senses of a butterfly. Scent, pheromones and UV light drawn as particles in the wind. One 213 KB file, everything procedural.
+  url: https://h0bb3.github.io/butterfly-garden/
+  post: /2026/12/02/butterfly-meadow.html
+  image: /assets/img/butterfly-hero.jpg
+  cta: Fly it
+
+- name: "Noatun: Sunken Gardens"
+  kind: VR · Meta Quest 3
+  blurb: A diving garden in VR. Kelp forests, coral, sunken ruins and a humpback, running natively on the headset. Every seed grows a new seabed.
+  url: https://h0bb3.github.io/noatun/
+  post: /2026/11/22/noatun-sunken-gardens.html
+  image: /assets/img/noatun-whale.jpg
+  cta: Dive in

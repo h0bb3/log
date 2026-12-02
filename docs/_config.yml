@@ -1,11 +1,16 @@
-#theme: jekyll-theme-hacker
-remote_theme: bitbrain/jekyll-dash
+title: log
+author: h0bb3
+description: Mostly rants on software development and coding, you have been warned...
 baseurl: /log
+url: https://h0bb3.github.io
 issues_repo: tobias-dv-lnu/log
+github: h0bb3
 
-# jekyll-paginate
-paginate: 5
-paginate_path: "/log/docs/page:num/"
+# No theme: layouts in _layouts, styles in assets/css/log.css, no frameworks.
+markdown: kramdown
+highlighter: rouge
+plugins:
+  - jekyll-feed
 
 include:
   - "**/*.wasm"
