@@ -11,7 +11,6 @@ description: Mostly rants on software development and coding, you have been warn
   {% for p in site.data.projects %}
     <article class="tile reveal{% if forloop.first %} feature{% endif %}">
       <img src="{{ p.image | relative_url }}" alt="" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
-      {% assign dir = p.url | split: "/" | last %}<span class="wtitle">{{ dir }}</span>
       <div class="tile-body">
         <p class="kind"><span class="live">Live</span> {{ p.kind }}</p>
         <h3><a href="{{ p.url }}">{{ p.name }}</a></h3>
