@@ -1,7 +1,7 @@
 # Live projects on the front page. The first one is the big tile.
 - name: Butterfly Meadow
   kind: WebGPU · browser
-  blurb: A fantasy meadow seen through the senses of a butterfly. Scent, pheromones and UV light drawn as particles in the wind. One 213 KB file, everything procedural.
+  blurb: A fantasy meadow seen through the senses of a butterfly. Scent, pheromones and UV light drawn as particles in the wind. Wind, leaves and birdsong all synthesized. One 224 KB file, everything procedural.
   url: https://h0bb3.github.io/butterfly-garden/
   post: /2026/12/02/butterfly-meadow.html
   image: /assets/img/butterfly-hero.jpg
