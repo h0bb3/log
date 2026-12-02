@@ -1,16 +1,17 @@
 ---
 layout: home
 title: h0bb3's log
-eyebrow: Notes from the workbench
+eyebrow: notes from the terminal
 description: Mostly rants on software development and coding, you have been warned... Lately, a lot of building things together with AI agents.
 ---
 
 <section id="projects" class="wrap wide">
-  <div class="section-head"><h2 class="section-title">Live projects</h2><a href="https://github.com/{{ site.github }}">All on GitHub →</a></div>
+  <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">ls</span> projects/</h2><a href="https://github.com/{{ site.github }}">github →</a></div>
   <div class="bento">
   {% for p in site.data.projects %}
     <article class="tile reveal{% if forloop.first %} feature{% endif %}">
       <img src="{{ p.image | relative_url }}" alt="" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
+      {% assign dir = p.url | split: "/" | last %}<span class="wtitle">{{ dir }}</span>
       <div class="tile-body">
         <p class="kind"><span class="live">Live</span> {{ p.kind }}</p>
         <h3><a href="{{ p.url }}">{{ p.name }}</a></h3>
@@ -26,7 +27,7 @@ description: Mostly rants on software development and coding, you have been warn
 </section>
 
 <section class="wrap wide">
-  <div class="section-head"><h2 class="section-title">Latest writing</h2><a href="#archive">Everything →</a></div>
+  <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">tail -3</span> posts/</h2><a href="#archive">all →</a></div>
   <div class="latest">
   {% for post in site.posts limit: 3 %}
     {% assign parts = post.content | split: '<img src="' %}
@@ -43,7 +44,7 @@ description: Mostly rants on software development and coding, you have been warn
 </section>
 
 <section id="archive" class="wrap wide">
-  <div class="section-head"><h2 class="section-title">Archive</h2><a href="{{ '/tags.html' | relative_url }}">By tag →</a></div>
+  <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">ls -l</span> archive/</h2><a href="{{ '/tags.html' | relative_url }}">by tag →</a></div>
   <div class="archive">
   {% assign years = site.posts | group_by_exp: "p", "p.date | date: '%Y'" %}
   {% for y in years %}

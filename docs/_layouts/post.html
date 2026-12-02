@@ -6,7 +6,7 @@ layout: default
 <article class="post">
   <header class="post-head wrap">
     <p class="meta">
-      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%-d %B %Y" }}</time>
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>
       <span aria-hidden="true">·</span> {{ minutes }} min read
     </p>
     <h1>{{ page.title }}</h1>

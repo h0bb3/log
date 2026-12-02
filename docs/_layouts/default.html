@@ -7,12 +7,12 @@
 <title>{% if page.title and page.layout != "home" %}{{ page.title }} · {% endif %}{{ site.title }}</title>
 <meta name="description" content="{{ desc | escape }}">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e1e2e7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16161e" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="{{ page.url | absolute_url }}">
 <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/log.css' | relative_url }}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23ff7a3d'/%3E%3Cstop offset='1' stop-color='%238a5cf0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='21.5' font-family='Consolas,Menlo,monospace' font-weight='800' font-size='15' letter-spacing='-1' text-anchor='middle' fill='%23fff'%3Eh0%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%237aa2f7'/%3E%3Cstop offset='1' stop-color='%23bb9af7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='21.5' font-family='Consolas,Menlo,monospace' font-weight='800' font-size='15' letter-spacing='-1' text-anchor='middle' fill='%2316161e'%3Eh0%3C/text%3E%3C/svg%3E">
 <meta property="og:title" content="{{ page.title | default: site.title | escape }}">
 <meta property="og:description" content="{{ desc | escape }}">
 <meta property="og:type" content="{% if page.layout == 'post' %}article{% else %}website{% endif %}">
@@ -25,11 +25,12 @@
 <header class="site-head">
   <a class="brand" href="{{ '/' | relative_url }}" aria-label="h0bb3's log, home"><span class="h0" aria-hidden="true">h0</span><span><b>h0bb3</b><span class="dim">'s log</span></span></a>
   <nav aria-label="Site">
-    <a href="{{ '/' | relative_url }}#projects">Projects</a>
-    <a href="{{ '/' | relative_url }}#archive">Archive</a>
-    <a href="{{ '/tags.html' | relative_url }}">Tags</a>
-    <a href="{{ '/feed.xml' | relative_url }}" title="Atom feed">RSS</a>
-    <a href="https://github.com/{{ site.github }}" title="GitHub">GitHub</a>
+    <a href="{{ '/' | relative_url }}#projects"><b>1</b>projects</a>
+    <a href="{{ '/' | relative_url }}#archive"><b>2</b>archive</a>
+    <a href="{{ '/tags.html' | relative_url }}"><b>3</b>tags</a>
+    <a href="{{ '/feed.xml' | relative_url }}" title="Atom feed"><b>4</b>rss</a>
+    <a href="https://github.com/{{ site.github }}" title="GitHub"><b>5</b>github</a>
+    <time class="clock" aria-hidden="true"></time>
   </nav>
 </header>
 <main id="main">
@@ -39,5 +40,10 @@
   <span class="h0" aria-hidden="true">h0</span>
   <p>© {{ site.time | date: "%Y" }} {{ site.author }} · Handwritten HTML and CSS, no frameworks · <a href="{{ '/feed.xml' | relative_url }}">Feed</a></p>
 </footer>
+<script>
+// waybar-style clock
+const ck = document.querySelector('.clock'), tick = () => ck.textContent = new Date().toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+tick(); setInterval(tick, 15000);
+</script>
 </body>
 </html>

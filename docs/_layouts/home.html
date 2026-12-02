@@ -4,14 +4,14 @@ layout: default
 <section class="hero">
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="wrap wide">
-    <span class="eyebrow">{{ page.eyebrow | default: "Notes from the workbench" }}</span>
-    <h1>h0bb3's <span class="grad">log</span></h1>
+    <span class="eyebrow"><span class="ps">❯</span><span class="path">~/log</span> {{ page.eyebrow | default: "notes from the terminal" }}</span>
+    <h1>h0bb3's <span class="grad">log</span><span class="cursor" aria-hidden="true"></span></h1>
     <p class="lede">{{ page.description | default: site.description }}</p>
     {% assign first = site.posts | last %}
     <ul class="stats">
       <li><b>{{ site.posts | size }}</b>posts</li>
-      <li><b>{{ site.data.projects | size }}</b>live projects</li>
-      <li><b>{{ first.date | date: "%Y" }}</b>writing since</li>
+      <li><b>{{ site.data.projects | size }}</b>live</li>
+      <li>since <b>{{ first.date | date: "%Y" }}</b></li>
     </ul>
   </div>
 </section>
