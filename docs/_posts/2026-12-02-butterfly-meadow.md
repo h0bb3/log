@@ -15,7 +15,7 @@ This morning I gave an agent one long prompt and asked for a meadow. Tonight the
 
 **Butterfly Meadow** is a real-time WebGPU scene that runs in a browser tab. At its centre is a giant oak with twisted roots. Tall grass and wildflowers sway in the wind around it, and clouds drift overhead. Other butterflies, insects and birds go about their day. The butterfly's own senses are drawn on screen: scent, pheromones and ultraviolet patterns appear as glowing particles that swirl in the wind.
 
-It works on desktop, and there are touch controls for phones. Fly it at [h0bb3.github.io/butterfly-garden](https://h0bb3.github.io/butterfly-garden/). You need Chrome or Edge with WebGPU. There is also a [vertical reel](https://github.com/h0bb3/butterfly-garden/releases/download/v1.0/reel.mp4).
+It works on desktop, and there are touch controls for phones. Fly it at [h0bb3.github.io/butterfly-garden](https://h0bb3.github.io/butterfly-garden/). You need Chrome or Edge with WebGPU. There is also a [vertical reel with sound](https://youtube.com/shorts/vNM59NTJwj4).
 
 ## The brief
 
