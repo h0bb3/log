@@ -16,8 +16,8 @@ description: Mostly rants on software development and coding, you have been warn
         <h3><a href="{{ p.url }}">{{ p.name }}</a></h3>
         <p class="blurb">{{ p.blurb }}</p>
         <p class="actions">
-          <a class="btn" href="{{ p.url }}">{{ p.cta }} <span class="arr" aria-hidden="true">→</span></a>
-          {% if p.post %}<a class="link" href="{{ p.post | relative_url }}">Read the story</a>{% elsif p.source %}<a class="link" href="{{ p.source }}">Source</a>{% endif %}
+          <a class="btn" href="{{ p.url }}" data-goatcounter-click="log: open {{ p.name }}">{{ p.cta }} <span class="arr" aria-hidden="true">→</span></a>
+          {% if p.post %}<a class="link" href="{{ p.post | relative_url }}" data-goatcounter-click="log: story {{ p.name }}">Read the story</a>{% elsif p.source %}<a class="link" href="{{ p.source }}" data-goatcounter-click="log: source {{ p.name }}">Source</a>{% endif %}
         </p>
       </div>
     </article>
