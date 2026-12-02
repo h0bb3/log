@@ -3,6 +3,7 @@ layout: post
 title: "One Week at Full Sail"
 date: 2026-07-19
 tags: [ai, development, gamedev, rust, bevy]
+comments_id: 29
 ---
 
 Last Monday I started building a game. Tonight, Sunday, there is a steampunk nautical trading RPG on my disk — an infinite procedural ocean, a dynamic economy, three factions, real-time broadside combat, boarding actions, and a crew that deserts if you quietly go bankrupt. Roughly 630 commits in seven days.

@@ -1,9 +1,9 @@
-title: log
+title: h0bb3's log
 author: h0bb3
 description: Mostly rants on software development and coding, you have been warned...
 baseurl: /log
 url: https://h0bb3.github.io
-issues_repo: tobias-dv-lnu/log
+issues_repo: h0bb3/log
 github: h0bb3
 
 # No theme: layouts in _layouts, styles in assets/css/log.css, no frameworks.

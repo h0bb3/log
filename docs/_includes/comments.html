@@ -1,11 +1,12 @@
 {% assign issues_repo = site.issues_repo %}
 {% assign issue_id = include.issue_id %}
-<section class="comments" id="comments" data-api="https://api.github.com/repos/{{ issues_repo }}/issues/{{ issue_id }}/comments">
+{% capture thread_title %}Comments: {{ page.title }}{% endcapture %}
+<section class="comments" id="comments" data-repo="{{ issues_repo }}" data-issue="{{ issue_id }}" data-title="{{ thread_title | escape }}" data-url="{{ page.url | absolute_url }}">
   <div class="comments-head">
     <h2>Comments <span class="count"></span></h2>
-    <a class="btn" href="https://github.com/{{ issues_repo }}/issues/{{ issue_id }}">Comment on GitHub</a>
+    <a class="btn" href="{% if issue_id %}https://github.com/{{ issues_repo }}/issues/{{ issue_id }}{% else %}https://github.com/{{ issues_repo }}/issues{% endif %}">Comment on GitHub <span class="arr" aria-hidden="true">→</span></a>
   </div>
-  <div class="comments-body"><p class="muted">Comments load when you get here.</p></div>
+  <div class="comments-body"><p class="muted">Loading comments…</p></div>
 </section>
 <script type="module">
 // Comments live in a GitHub issue. GitHub returns them as sanitised HTML, so no libraries are needed.
@@ -23,10 +24,22 @@ new IntersectionObserver(async ([e], io) => {
   if (!e.isIntersecting) return;
   io.disconnect();
   try {
-    const r = await fetch(sec.dataset.api, { headers: { Accept: 'application/vnd.github.html+json' } });
+    const { repo, title, url } = sec.dataset, btn = sec.querySelector('.btn');
+    let issue = sec.dataset.issue;
+    if (!issue) {  // no comments_id in the post: find the thread by its title, or offer to start it
+      const q = encodeURIComponent(`repo:${repo} is:issue in:title "${title}"`);
+      const s = await (await fetch(`https://api.github.com/search/issues?q=${q}`)).json();
+      const hit = (s.items || []).find(i => i.title === title);
+      if (!hit) {
+        btn.href = `https://github.com/${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('Comments for ' + url)}`;
+        body.innerHTML = '<p class="muted">No comments yet. Be the first.</p>'; return;
+      }
+      issue = hit.number; btn.href = hit.html_url;
+    }
+    const r = await fetch(`https://api.github.com/repos/${repo}/issues/${issue}/comments?per_page=100`, { headers: { Accept: 'application/vnd.github.html+json' } });
     if (!r.ok) throw r.status;
     const list = await r.json();
-    sec.querySelector('.count').textContent = list.length ? `(${list.length})` : '';
+    sec.querySelector('.count').textContent = list.length ? list.length : '';
     if (!list.length) { body.innerHTML = '<p class="muted">No comments yet. Be the first.</p>'; return; }
     const ol = el('ol', 'comment-list');
     for (const c of list) {

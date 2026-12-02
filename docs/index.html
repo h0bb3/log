@@ -1,22 +1,23 @@
 ---
 layout: home
-heading: Notes from the workbench
+title: h0bb3's log
+eyebrow: Notes from the workbench
 description: Mostly rants on software development and coding, you have been warned... Lately, a lot of building things together with AI agents.
 ---
 
 <section id="projects" class="wrap wide">
-  <h2 class="section-title">Live projects</h2>
-  <div class="projects">
+  <div class="section-head"><h2 class="section-title">Live projects</h2><a href="https://github.com/{{ site.github }}">All on GitHub →</a></div>
+  <div class="bento">
   {% for p in site.data.projects %}
-    <article class="project">
-      <a class="shot" href="{{ p.url }}" tabindex="-1" aria-hidden="true"><img src="{{ p.image | relative_url }}" alt="" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}"></a>
-      <div class="project-body">
+    <article class="tile reveal{% if forloop.first %} feature{% endif %}">
+      <img src="{{ p.image | relative_url }}" alt="" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
+      <div class="tile-body">
         <p class="kind"><span class="live">Live</span> {{ p.kind }}</p>
         <h3><a href="{{ p.url }}">{{ p.name }}</a></h3>
-        <p>{{ p.blurb }}</p>
+        <p class="blurb">{{ p.blurb }}</p>
         <p class="actions">
-          <a class="btn" href="{{ p.url }}">{{ p.cta }} <span aria-hidden="true">→</span></a>
-          <a class="link" href="{{ p.post | relative_url }}">Read the story</a>
+          <a class="btn" href="{{ p.url }}">{{ p.cta }} <span class="arr" aria-hidden="true">→</span></a>
+          {% if p.post %}<a class="link" href="{{ p.post | relative_url }}">Read the story</a>{% elsif p.source %}<a class="link" href="{{ p.source }}">Source</a>{% endif %}
         </p>
       </div>
     </article>
@@ -25,23 +26,28 @@ description: Mostly rants on software development and coding, you have been warn
 </section>
 
 <section class="wrap wide">
-  <h2 class="section-title">Latest</h2>
+  <div class="section-head"><h2 class="section-title">Latest writing</h2><a href="#archive">Everything →</a></div>
   <div class="latest">
   {% for post in site.posts limit: 3 %}
-    <a class="card" href="{{ post.url | relative_url }}">
-      <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
-      <h3>{{ post.title }}</h3>
-      <p>{{ post.description | default: post.excerpt | strip_html | normalize_whitespace | truncatewords: 32 }}</p>
+    {% assign parts = post.content | split: '<img src="' %}
+    <a class="card reveal" href="{{ post.url | relative_url }}">
+      <div class="thumb">{% if parts.size > 1 %}{% assign src = parts[1] | split: '"' | first %}<img src="{{ src }}" alt="" loading="lazy">{% else %}<span>h0</span>{% endif %}</div>
+      <div class="card-body">
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
+        <h3>{{ post.title }}</h3>
+        <p>{{ post.description | default: post.excerpt | strip_html | normalize_whitespace | truncatewords: 40 }}</p>
+      </div>
     </a>
   {% endfor %}
   </div>
 </section>
 
 <section id="archive" class="wrap wide">
-  <h2 class="section-title">Archive</h2>
+  <div class="section-head"><h2 class="section-title">Archive</h2><a href="{{ '/tags.html' | relative_url }}">By tag →</a></div>
+  <div class="archive">
   {% assign years = site.posts | group_by_exp: "p", "p.date | date: '%Y'" %}
   {% for y in years %}
-  <div class="year">
+  <div class="year reveal">
     <h3>{{ y.name }}</h3>
     <ol class="list">
       {% for post in y.items %}
@@ -50,4 +56,13 @@ description: Mostly rants on software development and coding, you have been warn
     </ol>
   </div>
   {% endfor %}
+  </div>
 </section>
+
+<script>
+// spotlight that follows the pointer across the project tiles
+for (const t of document.querySelectorAll('.tile')) t.addEventListener('pointermove', e => {
+  const r = t.getBoundingClientRect();
+  t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px');
+});
+</script>

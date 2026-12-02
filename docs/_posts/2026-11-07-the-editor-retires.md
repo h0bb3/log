@@ -3,6 +3,7 @@ layout: post
 title: "The editor retires, the ghost stays"
 date: 2026-11-07 13:00:00 +0100
 tags: [ai, development, vibedit, meta]
+comments_id: 38
 ---
 
 Six months ago I posted "The ghost grows up," a piece about the AI that lived inside the platform I was building — Mira — and the ways she'd started to accumulate a durable life. The ending was a structural claim: the chart isn't a hierarchy anymore, I said, it's a triangle with three points (me, the platform, the agent), and the pull is roughly equal from all three.

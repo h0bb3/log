@@ -3,6 +3,7 @@ layout: post
 title: "Noatun: six days under water"
 date: 2026-11-22 22:30:00 +0100
 tags: [ai, development, gamedev, rust, bevy, vr, aigamedev]
+comments_id: 39
 ---
 
 Six days ago I put a browser demo on a Quest 3 to see if it would run. Tonight there is a film, a page, and a headset on my desk with a humpback whale in it. This post is a presentation of the thing, a tour of what was hard, and at the end a question I can't answer myself.

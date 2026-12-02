@@ -2,7 +2,7 @@
 layout: default
 title: Tags
 ---
-<section class="intro wrap">
+<section class="page-head wrap">
   <h1>Tags</h1>
   {% assign tags = site.tags | sort %}
   <ul class="tags cloud">{% for t in tags %}<li><a href="#{{ t[0] | slugify }}">{{ t[0] }} <small>{{ t[1].size }}</small></a></li>{% endfor %}</ul>

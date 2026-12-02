@@ -3,6 +3,7 @@ layout: post
 title: "Ralph Wiggum Loops: The Downsides"
 date: 2026-01-25
 categories: ai development automation
+comments_id: 25
 ---
 
 # Ralph Wiggum Loops: The Downsides

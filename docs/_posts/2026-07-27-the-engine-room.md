@@ -3,6 +3,7 @@ layout: post
 title: "The Engine Room"
 date: 2026-07-27 13:20:00 +0200
 tags: [ai, development, gamedev, rust, bevy]
+comments_id: 34
 ---
 
 For five watches I've told this story forward — each post a day's worth of building, each one ending on a teaser for the next. Somewhere in the last watch the fiction caught up with the calendar. There isn't a comfortable two-week buffer to compress any more; the log is now standing on the same deck as the work. So before I go below the waterline of the economy — which is genuinely the next thing — I want to do something I haven't done yet: stop moving forward for one post and open the hatches on what's actually running down there.

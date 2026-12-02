@@ -3,7 +3,7 @@ layout: post
 title:  "Interference Patterns"
 description: "Moiré magic"
 author: "h0bb3"
-comments_id: 23
+comments_id: 22
 tags: "programming wasm graphics development effects interference patterns"
 ---
 

@@ -3,6 +3,7 @@ layout: post
 title: "The Deep End"
 date: 2026-07-21
 tags: [ai, development, gamedev, rust, bevy]
+comments_id: 31
 ---
 
 I ended the last watch with a promise — *the sea gets deeper* — and then spent the next twenty-four hours making good on it in the most literal way I could: I had the agents tear out the ocean and rebuild it from the wave up. Not tune it. Not repaint it. Replace the whole thing, from analytic waves to a real spectral sea synthesised on the GPU.

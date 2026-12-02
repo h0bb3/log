@@ -3,6 +3,7 @@ layout: post
 title: "Butterfly Meadow: one prompt, one meadow"
 date: 2026-12-02 12:00:00 +0100
 tags: [ai, development, webgpu, graphics, procedural, aigamedev]
+comments_id: 41
 ---
 
 This morning I gave an agent one long prompt and asked for a meadow. Tonight there is a meadow. You fly through it as a butterfly, and you can see what a butterfly smells. This post covers what I asked for, what came back, and where it fell short.

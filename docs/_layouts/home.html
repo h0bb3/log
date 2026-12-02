@@ -1,8 +1,18 @@
 ---
 layout: default
 ---
-<section class="intro wrap wide">
-  <h1>{{ page.heading | default: site.title }}</h1>
-  <p class="lede">{{ page.description | default: site.description }}</p>
+<section class="hero">
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="wrap wide">
+    <span class="eyebrow">{{ page.eyebrow | default: "Notes from the workbench" }}</span>
+    <h1>h0bb3's <span class="grad">log</span></h1>
+    <p class="lede">{{ page.description | default: site.description }}</p>
+    {% assign first = site.posts | last %}
+    <ul class="stats">
+      <li><b>{{ site.posts | size }}</b>posts</li>
+      <li><b>{{ site.data.projects | size }}</b>live projects</li>
+      <li><b>{{ first.date | date: "%Y" }}</b>writing since</li>
+    </ul>
+  </div>
 </section>
 {{ content }}

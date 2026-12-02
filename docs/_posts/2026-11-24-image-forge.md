@@ -3,6 +3,7 @@ layout: post
 title: "Image Forge: the tool I kept not building"
 date: 2026-11-24 16:30:00 +0100
 tags: [ai, development, tools, gamedev, aigamedev]
+comments_id: 40
 ---
 
 The generated animals in [Noatun](/log/2026/11/22/noatun-sunken-gardens.html) are 3D models, and a generated 3D model usually starts as a picture. An image generator draws the thing from the front, the side and the back, often all on one sheet, and a second tool builds a model from those views. Between the two sits a chore: cut the sheet apart, remove the background, export each view at the same size, name the files. I did it by hand in an image editor, every time, and it took ages every time.

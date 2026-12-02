@@ -3,6 +3,7 @@ layout: post
 title: "The Long Watch"
 date: 2026-07-20
 tags: [ai, development, gamedev, rust, bevy]
+comments_id: 30
 ---
 
 Last week ended on a promise. I signed off the log with *next week: making it beautiful*, and then spent the next twenty-four hours mostly not doing that. Beauty, it turns out, is the last thing you build. First you have to make the thing *legible* — to yourself, to the tools, and to the agents doing the work.

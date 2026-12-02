@@ -3,6 +3,7 @@ layout: post
 title: "The Wind Has an Opinion"
 date: 2026-07-29 16:20:00 +0200
 tags: [ai, development, gamedev, rust, bevy, aigamedev]
+comments_id: 36
 ---
 
 Last time the agent built itself a camera and shot a trailer. I posted it to r/aigamedev. The reception was… quiet — a handful of one-word replies, none of them kind. I could have argued with the tone. What I couldn't argue with was the *shape* of the complaint, because I'd felt it myself watching the reel back: it's a boat moving through a very pretty ocean, and **you have no idea what you'd actually do out there.**

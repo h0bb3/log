@@ -3,6 +3,7 @@ layout: post
 title: "The Sea Gets Its Close-Up"
 date: 2026-08-15 21:30:00 +0200
 tags: [ai, development, gamedev, rust, bevy, aigamedev]
+comments_id: 37
 ---
 
 It's been over two weeks since the last post — the longest quiet stretch since this log started. Not because nothing happened. Because *everything* happened, and one of the things that happened was ripping the ocean itself out and rebuilding it, and I didn't want to write "the water looks better, trust me" without being able to show it moving.

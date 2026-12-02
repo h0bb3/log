@@ -1,4 +1,4 @@
-# Live projects featured on the front page (newest first).
+# Live projects on the front page. The first one is the big tile.
 - name: Butterfly Meadow
   kind: WebGPU · browser
   blurb: A fantasy meadow seen through the senses of a butterfly. Scent, pheromones and UV light drawn as particles in the wind. One 213 KB file, everything procedural.
@@ -14,3 +14,11 @@
   post: /2026/11/22/noatun-sunken-gardens.html
   image: /assets/img/noatun-whale.jpg
   cta: Dive in
+
+- name: CoreCAD
+  kind: CAD · browser
+  blurb: Constraint-based 3D modelling in the browser. Sketch, constrain, extrude, fillet, then export STEP or 3MF. Every command is open to agents too.
+  url: https://h0bb3.github.io/corecad/
+  source: https://github.com/h0bb3/corecad
+  image: /assets/img/corecad.jpg
+  cta: Open it

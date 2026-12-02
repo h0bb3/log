@@ -3,6 +3,7 @@ layout: post
 title: "Ralph Wiggum Loops"
 date: 2026-01-24
 categories: ai development automation
+comments_id: 24
 ---
 
 # Ralph Wiggum Loops

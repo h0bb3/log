@@ -19,7 +19,7 @@ layout: default
 {{ content }}
   </div>
   <footer class="post-foot wrap">
-    {% if page.comments_id %}{% include comments.html issue_id=page.comments_id %}{% endif %}
+    {% include comments.html issue_id=page.comments_id %}
     <nav class="pager" aria-label="More posts">
       {% if page.previous %}<a class="prev" href="{{ page.previous.url | relative_url }}"><small>Older</small>{{ page.previous.title }}</a>{% else %}<span></span>{% endif %}
       {% if page.next %}<a class="next" href="{{ page.next.url | relative_url }}"><small>Newer</small>{{ page.next.title }}</a>{% endif %}

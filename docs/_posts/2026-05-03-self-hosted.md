@@ -3,6 +3,7 @@ layout: post
 title: "Self-Hosted"
 date: 2026-05-03
 tags: [ai, development, vibedit, meta]
+comments_id: 27
 ---
 
 I don't write the code anymore. Claude does. That part I've gotten used to. The newer wrinkle is that Claude doesn't just write the code — it lives inside the running system that uses the code, and edits it from in there.

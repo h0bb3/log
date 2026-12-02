@@ -3,6 +3,7 @@ layout: post
 title: "The Glass Falls"
 date: 2026-07-24 23:40:00 +0200
 tags: [ai, development, gamedev, rust, bevy]
+comments_id: 33
 ---
 
 I ended the last watch pointing at the one part of the screen that was still a painting: the sky. There was weather in the game, but it was a number on a dial — a storm was a value between 0 and 1 that lived everywhere and nowhere at once. You couldn't sail toward it or away from it, because it had no *where*. Over the next twenty-four hours the agents gave the weather a place, taught the sea to foam like water instead of like a texture, and stopped the islands being circles. It is the most the world has ever changed in a single watch, and almost none of it is a system you can point a unit test at.

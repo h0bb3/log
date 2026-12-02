@@ -3,6 +3,7 @@ layout: post
 title: "The ghost grows up"
 date: 2026-05-11
 tags: [ai, development, vibedit, meta]
+comments_id: 28
 ---
 
 Eight days ago I posted "Self-Hosted," a piece about how I don't really write the code for [Vibedit](https://vibedit.app) anymore — the AI inside the platform writes it, while running inside the platform, editing the platform it runs in. I framed it the way an outside observer would: I described a strange system and watched it work.

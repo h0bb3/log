@@ -3,6 +3,7 @@ layout: post
 title: "The Shallows"
 date: 2026-07-22 23:45:00 +0200
 tags: [ai, development, gamedev, rust, bevy]
+comments_id: 32
 ---
 
 Last watch ended with a promise and a threat: clear water at the beaches, and a wake that carves a canyon into the sea and never heals. Both landed inside the next twenty-four hours, along with a shipyard, a radio, a keel that finally knows how deep the water is, and — my favourite thing in the whole watch — the moment the agents turned around, audited the entire codebase, and filed two hundred and eleven bugs against their own work.
