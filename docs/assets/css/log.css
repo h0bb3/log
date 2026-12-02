@@ -181,3 +181,6 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .badge { font-size: .7rem; font-weight: 600; padding: .05rem .5rem; border-radius: 99px; border: 1px solid var(--accent); color: var(--accent); }
 .comment-text { font-size: .97rem; overflow-wrap: anywhere; }
 .comment-text > :last-child { margin-bottom: 0; }
+
+/* archive keeps a readable line length inside the wide column */
+#archive .year { max-width: 52rem; }

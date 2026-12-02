@@ -37,7 +37,7 @@ description: Mostly rants on software development and coding, you have been warn
   </div>
 </section>
 
-<section id="archive" class="wrap">
+<section id="archive" class="wrap wide">
   <h2 class="section-title">Archive</h2>
   {% assign years = site.posts | group_by_exp: "p", "p.date | date: '%Y'" %}
   {% for y in years %}

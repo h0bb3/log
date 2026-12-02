@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "Butterfly Meadow: one prompt, one meadow"
-date: 2026-12-02 15:00:00 +0100
+date: 2026-12-02 12:00:00 +0100
 tags: [ai, development, webgpu, graphics, procedural, aigamedev]
 ---
 
