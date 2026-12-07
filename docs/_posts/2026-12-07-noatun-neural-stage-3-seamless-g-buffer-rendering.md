@@ -3,7 +3,7 @@ layout: post
 title: "Six G-Buffers, Zero Seams: Noatun Neural Stage 3"
 description: "Eliminating the 6.7-second window rock-swap with overlapping MultiDiffusion co-denoising, widening the patch embedding to 308 channels with normals and physical depth cues, and stress-testing four colourful tropical reef species — still with zero lit RGB at runtime."
 date: 2026-12-07 10:00:00 +0100
-image: /assets/img/noatun-g3-c6-neural.jpg
+image: /log/assets/img/noatun-g3-c6-neural.jpg
 tags: [ai, neural-rendering, diffusion, gamedev, rust, bevy, research]
 ---
 
