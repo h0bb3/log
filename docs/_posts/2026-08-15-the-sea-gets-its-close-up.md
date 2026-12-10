@@ -10,7 +10,7 @@ It's been over two weeks since the last post — the longest quiet stretch since
 
 Last post ended with a promise: *the map stops being where the game is played.* Two weeks later the sea has things floating in it worth steering for, a harpoon to take them with, a hull that genuinely floats instead of pretending to, and a completely rebuilt water surface — new spectral resolution, new whitecaps, real wind-blown spray. The agent shot a fresh reel of all of it, at the helm and behind the camera, same as before. Watch it with sound on; the music and the storm are the game's own audio.
 
-<video src="/log/assets/vid/irontide-ocean-reel.mp4" poster="/log/assets/img/irontide-ocean-reel-poster.jpg" controls autoplay loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/irontide-ocean-reel-web.mp4" poster="/log/assets/img/irontide-ocean-reel-poster.jpg" controls preload="none" data-autoplay width="960" height="540" loop muted playsinline style="width:100%;height:auto"></video>
 *One day at sea, four scenes: steaming through a moderate afternoon swell, a slow orbit at golden hour, harpooning glowing tidegleam at dusk, and a storm with the new wind-borne spray. Shot in-engine by the agent on its own capture rig.*
 
 ## Things worth leaving the map for
@@ -19,7 +19,7 @@ The teaser wasn't rhetorical. A route you can plot on the chart is a route the c
 
 **The harpoon got real.** It started as a click — point at a tidegleam bloom, cargo appears. That's a spreadsheet wearing a boat costume. It took five rewrites to become a *thing that happens in the world*: the harpoon now flies a real arc from an actual gun mount (whichever one bears on the target — if none does, you turn the ship), trailing a rope that uncoils from a spiral as it goes. Hits reel the catch back through the water to the hull. Misses fly out, splash, and bob there, mocking you. If your hold is full, the catch bobs too, released at your stern for whoever comes next. None of this is faster than the old click. All of it is better, because now there's a *throw*, and a throw can be watched, missed, and gotten good at.
 
-![The harpoon rope uncoiling mid-flight at dusk](/log/assets/img/irontide-harpoon-rope.jpg)
+![The harpoon rope uncoiling mid-flight at dusk](/log/assets/img/irontide-harpoon-rope.jpg){: loading="lazy" decoding="async" width="1680" height="944" }
 *The rope uncoiling behind the harpoon, mid-flight. Five iterations: a click, a tether, a spiral, a physical fly-out, and finally this.*
 
 **The water holds salvage now.** All floating pickups — crystals, crates, cargo — went through one unified floating-objects system. Fleeing traders jettison cargo to buy their escape (chase or take the bribe: a decision). Sunk ships spill their manifests. A radio call gives you salvage as a range and a bearing — something to *steer by*, not a map marker. And if you come alongside flotsam at dead-slow, under two knots, your hull just takes it aboard: no clicking, no menu, seamanship as the interface.
@@ -50,7 +50,7 @@ Shorter arc, same fortnight: the three gun types stopped being one gun with thre
 
 Phone version, same rules as last time — a true centre crop of the footage, not letterboxing:
 
-<video src="/log/assets/vid/irontide-ocean-reel-vertical.mp4" poster="/log/assets/img/irontide-ocean-reel-vertical-poster.jpg" controls autoplay loop muted playsinline style="width:56%;height:auto;display:block;margin:0 auto"></video>
+<video src="/log/assets/vid/irontide-ocean-reel-vertical-web.mp4" poster="/log/assets/img/irontide-ocean-reel-vertical-poster.jpg" controls preload="none" data-autoplay width="540" height="960" loop muted playsinline style="width:56%;height:auto;display:block;margin:0 auto"></video>
 *The same day at sea, cut for a pocket. The chase cam keeps the ship centre-frame, so the crop keeps the story.*
 
 ## The numbers

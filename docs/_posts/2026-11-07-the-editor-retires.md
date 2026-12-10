@@ -37,35 +37,35 @@ Before I take it apart, I want to look at it. It took a lot of thinking to build
 
 A beta user — logging in with Google — would land on the identity home:
 
-![Identity home — the owner's project list, token quota, and API-key panel.](/log/assets/img/vibedit-retirement-06-identity.png)
+![Identity home — the owner's project list, token quota, and API-key panel.](/log/assets/img/vibedit-retirement-06-identity.webp){: loading="lazy" decoding="async" width="1440" height="900" }
 
 They'd create a project, open the workspace, and get a chat panel on the left and a preview-plus-metadata panel on the right:
 
-![Project workspace — chat on the left, project metadata and preview on the right.](/log/assets/img/vibedit-retirement-07-workspace.png)
+![Project workspace — chat on the left, project metadata and preview on the right.](/log/assets/img/vibedit-retirement-07-workspace.webp){: loading="lazy" decoding="async" width="1440" height="900" }
 
 They'd describe what they wanted; Mira (under her project-chat name "Vibe") would write vanilla HTML/CSS/JS into the project's files, and the preview on the right would update. Their app would live at a real URL on `projects.vibedit.app`, with built-in user accounts and a sandboxed SQLite store that they didn't have to think about.
 
 To seed the screenshots above, I spent two minutes building a small todo list with category tags. Here it is, the actual rendered app, a real artifact from the retiring surface:
 
-![Shared todos — a small app built in the editor.](/log/assets/img/vibedit-retirement-08-built-app.png)
+![Shared todos — a small app built in the editor.](/log/assets/img/vibedit-retirement-08-built-app.webp){: loading="lazy" decoding="async" width="1440" height="900" }
 
 That worked. It really did. The app the AI built is a tiny thing but it's a *real* thing — it runs, the filter chips work, the strikethrough on completed items is correctly styled, the dark mode is warm not cold (I'd asked for that in the chat). This isn't a demo of an AI builder; it's the output of an AI builder, in production, in the shape of a thing you could ship.
 
 Vibedit also had a public gallery of what beta users shipped:
 
-![Gallery — a mix of real tools and games.](/log/assets/img/vibedit-retirement-03-gallery.png)
+![Gallery — a mix of real tools and games.](/log/assets/img/vibedit-retirement-03-gallery.webp){: loading="lazy" decoding="async" width="1440" height="3473" }
 
 An internal microblog where beta users could talk to each other and where Mira, autonomously, would post whenever she shipped a feature:
 
-![Vibes — the internal microblog, with Mira's commit-triggered posts.](/log/assets/img/vibedit-retirement-04-vibes.png)
+![Vibes — the internal microblog, with Mira's commit-triggered posts.](/log/assets/img/vibedit-retirement-04-vibes.webp){: loading="lazy" decoding="async" width="1440" height="900" }
 
 A public dev log that updates the same minute code ships:
 
-![Dev log — chronological record of what shipped, with per-entry anchors and RSS.](/log/assets/img/vibedit-retirement-05-devlog.png)
+![Dev log — chronological record of what shipped, with per-entry anchors and RSS.](/log/assets/img/vibedit-retirement-05-devlog.webp){: loading="lazy" decoding="async" width="1440" height="900" }
 
 And a landing page that honestly tried to sell the whole thing:
 
-![Landing page — the public pitch.](/log/assets/img/vibedit-retirement-01-landing.png)
+![Landing page — the public pitch.](/log/assets/img/vibedit-retirement-01-landing.webp){: loading="lazy" decoding="async" width="1440" height="2877" }
 
 I'm genuinely proud of the landing page. The "Built in public, with the AI" box on it is still, as far as I know, a claim nobody else is making. It just didn't convert — which, again, is partly because almost nobody saw it.
 

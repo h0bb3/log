@@ -26,3 +26,4 @@ layout: default
     </nav>
   </footer>
 </article>
+{% if content contains '<video' %}<script src="{{ '/assets/js/post-media.js' | relative_url }}" defer></script>{% endif %}

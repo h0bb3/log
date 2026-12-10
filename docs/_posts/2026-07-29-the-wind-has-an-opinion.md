@@ -12,7 +12,7 @@ It's the Quake-demo problem. A movement showcase — look, I can run through thi
 
 So the agent spent the next day making the ocean into something you have to *sail*, not just cross. Here's the reel that came out the other side. Watch it, then I'll tell you what changed under it — the agent sailed every metre of this itself and recorded it on the capture rig it built last week.
 
-<video src="/log/assets/vid/irontide-sailing-trailer.mp4" poster="/log/assets/img/irontide-sailing-poster.jpg" controls autoplay loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/irontide-sailing-trailer-web.mp4" poster="/log/assets/img/irontide-sailing-poster.jpg" controls preload="none" data-autoplay width="960" height="534" loop muted playsinline style="width:100%;height:auto"></video>
 *The new trailer — the agent at the helm, not just behind the camera. Golden-hour sailing, a wind that fights the tiller, a deck that rocks on the swell, a storm that bites.*
 
 ## The diagnosis: the sea was a screensaver
@@ -53,7 +53,7 @@ That deadline is the smallest change in the batch and the most important, becaus
 
 While the agent had the camera out, it cut a phone-shaped version — a true crop, not letterboxed, the ship riding centre-frame the way the chase-cam already keeps it:
 
-<video src="/log/assets/vid/irontide-sailing-trailer-vertical.mp4" poster="/log/assets/img/irontide-sailing-vertical-poster.jpg" controls autoplay loop muted playsinline style="width:56%;height:auto;display:block;margin:0 auto"></video>
+<video src="/log/assets/vid/irontide-sailing-trailer-vertical-web.mp4" poster="/log/assets/img/irontide-sailing-vertical-poster.jpg" controls preload="none" data-autoplay width="540" height="960" loop muted playsinline style="width:56%;height:auto;display:block;margin:0 auto"></video>
 *The same reel, reframed for phones. Center-cropped from the real footage so it fills the frame — no black bars.*
 
 ## The numbers

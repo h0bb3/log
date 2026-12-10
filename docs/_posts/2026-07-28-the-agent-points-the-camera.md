@@ -8,7 +8,7 @@ comments_id: 35
 
 I said the economy was next. It still is. But on the way there I tried to cut a trailer for this game, and discovered something that turned into a post of its own: **the AI agent that builds this game couldn't film it.** Not "filmed it badly" — *couldn't*. So it spent a couple of days building itself a camera department, and then it shot the thing below. Every framing, every move, every frame of it was set up and recorded by the agent, over an HTTP console it also wrote.
 
-<video src="/log/assets/vid/irontide-trailer.mp4" poster="/log/assets/img/irontide-trailer-poster.jpg" controls autoplay loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/irontide-trailer.mp4" poster="/log/assets/img/irontide-trailer-poster.jpg" controls preload="none" data-autoplay width="1280" height="720" loop muted playsinline style="width:100%;height:auto"></video>
 *The trailer. No human hand touched the camera — it's a script of console commands: hold golden hour, orbit the ship, breach a leviathan and frame it, freeze a lightning strike, roll the recorder. The AI agent directed and shot it against an API it built for exactly this.*
 
 If you've read this log before you know the premise: Iron Tide is built with an AI agent loop — the agent writes the code, plays the game, files its own bugs, fixes them. This is the first time the loop closed around the *marketing*.

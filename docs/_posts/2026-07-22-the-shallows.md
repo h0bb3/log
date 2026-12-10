@@ -10,7 +10,7 @@ Last watch ended with a promise and a threat: clear water at the beaches, and a 
 
 This is the first watch with moving pictures in the log. Stills have been quietly lying for me for three posts now: a screenshot of an ocean is a screenshot of a *painting* of an ocean. So everything below that moves, moves.
 
-<video src="/log/assets/vid/irontide-w4-approach.mp4" poster="/log/assets/img/irontide-w4-approach-poster.jpg" controls autoplay loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/irontide-w4-approach.mp4" poster="/log/assets/img/irontide-w4-approach-poster.jpg" controls preload="none" data-autoplay width="1152" height="632" loop muted playsinline style="width:100%;height:auto"></video>
 *Steaming in on a lighthouse island. The band of turquoise around the shore is the whole point of this watch — that's water you can see through, over sand, and it wasn't there yesterday.*
 
 ## First light — the shallows go clear
@@ -26,7 +26,7 @@ The fourth attempt actually took the shader apart:
 
 The fix that stuck was structural rather than cosmetic. The flat distance-based tint came out entirely, and everything left standing — the refraction tint, the surface alpha, the foam — now keys on the **same** number: the real water column depth, read from the depth prepass, not from the wave height. Shallow flats go transparent (alpha down to 0.13) and drop the foam; steep coasts where deep water meets rock stay opaque and keep it. Because it's one gate, the transparency and the foam can never fight each other again. Three cosmetic attempts, one structural one — that ratio shows up over and over in this project.
 
-![A sloop stopped dead at a cliff face in clear turquoise shallows, bow foam breaking against the rock](/log/assets/img/irontide-w4-cliff.jpg)
+![A sloop stopped dead at a cliff face in clear turquoise shallows, bow foam breaking against the rock](/log/assets/img/irontide-w4-cliff.jpg){: loading="lazy" decoding="async" width="1400" height="875" }
 *The same water, close up — and the other half of the day's work. That hull is not gently coasting into the rock; it has stopped at the contour, on its own, because it now knows its own draft.*
 
 ## Forenoon — the canyon that never healed
@@ -53,7 +53,7 @@ It had never worked. It had been invisible. Someone made the water displacement 
 
 The fix is one line of rounding plus a floor: guarantee at least one unit of progress toward neutral whenever quantisation would stall. The regression test is the part I like — carve a saturated five-second track using the *real* per-frame update, stop, decay at the *exact* runtime rate, and assert every texel returns to exactly 128. It was verified to fail against the old code first ("texel froze at R=126"), which is the only way a regression test earns its name. The whole affair took seven pull requests — a heading-basis fix, a depth lift, this truncation, and then four more chasing jitter, ghost stamps and foam direction out of the same texture.
 
-<video src="/log/assets/vid/irontide-w4-wake.mp4" poster="/log/assets/img/irontide-w4-wake-poster.jpg" controls autoplay loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/irontide-w4-wake.mp4" poster="/log/assets/img/irontide-w4-wake-poster.jpg" controls preload="none" data-autoplay width="1152" height="632" loop muted playsinline style="width:100%;height:auto"></video>
 *A hard turn at golden hour. The wake swings with the stern and then closes behind — the sea heals in about ten seconds and is properly flat by twenty-seven. For most of this project's life it never healed at all.*
 
 ## Midday — a ship you can outgrow
@@ -64,14 +64,14 @@ Until this watch there was one hull. Now there are five, on a ladder from sloop 
 
 And the world got the same treatment. Every NPC used to spawn as one silhouette and one stat block, which the agent's own commit message diagnosed better than I would have: the sea read as a **Brigantine monoculture**, and threat was unreadable at spyglass range. Now hull class rolls by role — merchants sail fat brigantines and galleons, patrols get corvettes and frigates, pirates run sloops and corvettes with a rare (~8%) frigate as a named threat. You can tell what's coming at you by its shape now.
 
-<video src="/log/assets/vid/irontide-w4-steaming.mp4" poster="/log/assets/img/irontide-w4-steaming-poster.jpg" controls autoplay loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/irontide-w4-steaming.mp4" poster="/log/assets/img/irontide-w4-steaming-poster.jpg" controls preload="none" data-autoplay width="1152" height="632" loop muted playsinline style="width:100%;height:auto"></video>
 *Open water under steam. Canvas furled, funnel working, the spectral sea from last watch doing its job underneath.*
 
 ## Afternoon — the keel learns the depth
 
 A ship that can be a shallow sloop or a deep galleon needs the sea to care about the difference, so hulls got a **draft** — 0.8 m for a sloop, 3.6 m for a galleon — and the seabed under the keel is sampled every frame. A shallow-draft sloop slips into a reef a galleon grounds in. In a metre and a half above the draft, forward thrust bleeds off; at the draft you're aground with a firm grind of deceleration. Reverse is never limited, so you can always back out.
 
-![A sloop lying offshore of a forested island, a wide pale-turquoise shelf running along the whole coast under a lighthouse](/log/assets/img/irontide-w4-shallows.jpg)
+![A sloop lying offshore of a forested island, a wide pale-turquoise shelf running along the whole coast under a lighthouse](/log/assets/img/irontide-w4-shallows.jpg){: loading="lazy" decoding="async" width="1400" height="875" }
 *The pale band is the shelf. A sloop crosses most of it; a galleon would stop at the outer edge and have to find another way in.*
 
 That's the version that works. Getting there took four goes, and the failure modes are a nice tour of what "the seabed" even means in a procedurally generated world:
@@ -107,7 +107,7 @@ The other big system of the watch exists because of a constraint I set at the ve
 
 So: a radio. Channels, a message log, cooldowns, relay range. Market headlines and rumours arrive while you're at sea. Contract offers arrive too, and you can accept them *without docking*, which is a real quality-of-life win in a game where the point is to be on the water. Pirates hail you before the guns come out, with comply, flee or fight. Each faction has a voice — the Admiralty formal, the merchant League mercantile, the Free Ports rough — and there's a small quality-based story engine underneath choosing what's worth saying based on what's true about you right now. A Telegraphist crew role extends your effective range, and **storms degrade the signal**, which ties the radio to the weather and to the crew in one stroke.
 
-<video src="/log/assets/vid/irontide-w4-storm.mp4" poster="/log/assets/img/irontide-w4-storm-poster.jpg" controls autoplay loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/irontide-w4-storm.mp4" poster="/log/assets/img/irontide-w4-storm-poster.jpg" controls preload="none" data-autoplay width="1152" height="632" loop muted playsinline style="width:100%;height:auto"></video>
 *Heavy weather. Beautiful, and now also the thing that cuts you off — storm severity folds directly into radio range, so the worse it gets, the less the world can tell you.*
 
 Alongside it, crew experience: a shared pool you earn from contracts, combat, discovery and storm travel, spent on whichever officer you choose, capped by your own captain level. I picked the shared-pool model deliberately over per-officer XP, for one reason — **a lost officer should be a gold sink, not a re-grind**. You can hire a replacement and spend the pool back into them. You never lose an evening to a dead man.

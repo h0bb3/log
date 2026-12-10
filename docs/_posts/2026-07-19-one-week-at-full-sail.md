@@ -22,7 +22,7 @@ The plan existed before the first line of code: a GDD, an implementation plan, a
 
 ## Monday — the blank page, and the best decision of the week
 
-![The first ocean shader and the first procedural island, side by side](/log/assets/img/irontide-day1-pair.jpg)
+![The first ocean shader and the first procedural island, side by side](/log/assets/img/irontide-day1-pair.jpg){: loading="lazy" decoding="async" width="1600" height="445" }
 *Monday, hour one: the first ocean — a simple sum-of-sines swell, plain blue, no reflections yet — and the first island, its beach ring proudly terraced. It gets better.*
 
 The first two prototypes landed twenty minutes apart: P1, a Gerstner-wave ocean shader, and P2, procedural island generation. Classic day one.
@@ -41,10 +41,12 @@ It ran four game windows at once, screenshotted them over HTTP, read the screens
 
 By evening the ship prototype was generating modular vessels with cloth-simulated sails, and the physics fight had begun: the ship sat *on* the water like a bath toy instead of *in* it. Twelve straight commits of buoyancy, inertia damping and wave averaging later — and then the discovery that the Gerstner waves had been **inverted the whole time**. Sharp troughs instead of sharp crests. An agent had been dutifully polishing an upside-down ocean for hours. A screenshot finally caught it.
 
-![Turntable of the ship builder's brigantine with cloth-simulated sails](/log/assets/img/irontide-shipbuilder.gif)
+<video src="/log/assets/vid/irontide-shipbuilder.mp4" poster="/log/assets/img/irontide-shipbuilder-poster.jpg" width="640" height="480" controls preload="none" data-autoplay loop muted playsinline aria-label="Turntable of the ship builder&#x27;s brigantine with cloth-simulated sails"></video>
+
 *The ship builder at the end of Monday: cloth sails re-inflating in gusting wind. Race presets reshape the same hull — the Dwarf variant is squat, wide, and entirely convinced of itself.*
 
-![Timelapse of the day/night cycle over the ocean](/log/assets/img/irontide-daynight.gif)
+<video src="/log/assets/vid/irontide-daynight.mp4" poster="/log/assets/img/irontide-daynight-poster.jpg" width="640" height="360" controls preload="none" data-autoplay loop muted playsinline aria-label="Timelapse of the day/night cycle over the ocean"></video>
+
 *A full day/night cycle from the sky prototype: dawn, noon, golden hour, stars, repeat.*
 
 ## Tuesday — making water feel like water
@@ -56,7 +58,7 @@ Two bugs from today illustrate the texture of agent-driven graphics work:
 - The ocean **treadmill**: the wave pattern scrolled under the moving ship like a conveyor belt — the fragment shader wasn't compensating for the ship-anchored mesh. Trivial to see, easy to fix, *once a human notices it in motion*. Static screenshots never caught it; I did, watching the window. Frame-sequence validation scripts went on the tooling list that minute.
 - The hull **winding order** saga: parametric hull generation produced inside-out meshes twice. The final fix is immortalized in a commit message: `[a,b,c,b,d,c] produces correct outward-facing CCW`. Agents are genuinely good at this once they can see the result; until then they will happily argue the mesh is fine.
 
-![The ship heeling through a turn with spray bursting off the bow](/log/assets/img/irontide-sailing-spray.jpg)
+![The ship heeling through a turn with spray bursting off the bow](/log/assets/img/irontide-sailing-spray.jpg){: loading="lazy" decoding="async" width="1600" height="900" }
 *The ship-ocean marriage: an interaction atlas follows the hull and writes wake, foam and spray into the ocean shader.*
 
 By midnight the wake was trailing properly. The tuning commit notes: "remove the motorboat spray — this is a sailing ship, not a speedboat."
@@ -71,14 +73,14 @@ These reports are design validation you cannot get from asserts. Each prototype 
 
 Then the vertical slice: same ocean, same ship, same economy, one binary — followed by a 44-commit marathon adding the nav chart, fog-of-war, port trading UI, coal fuel, faction flags, and combat. An enemy ship, zone damage, HP bars.
 
-![Sailing toward a discovered island with the full captain's HUD](/log/assets/img/irontide-p12-sailing.jpg)
+![Sailing toward a discovered island with the full captain's HUD](/log/assets/img/irontide-p12-sailing.jpg){: loading="lazy" decoding="async" width="1600" height="900" }
 *The vertical slice becomes a game: wind, sail efficiency, hull/crew/sails, coal — and somewhere to go.*
 
 The HP bars took **five commits**. Flicker, back-side darkening, z-fighting, billboarding. Then the enemy AI got Approach/Broadside/Retreat states and promptly demonstrated a bug where its broadside arc pointed astern — `ship_right` was rotated 90°, so the enemy politely fired away from you. Coordinate conventions were the single most reliable way to lose an agent-hour this week; there is now a rule that every `atan2` call site documents its convention.
 
 Boarding closed the day: below 40% hull a blue ring appears, crews clash, and surrender branches by faction — the Admiralty arrests you, pirates ransom you, merchants let you limp off. A twenty-minute session now reliably produces a story worth retelling. That was the design question. Answer: yes.
 
-![A crippled pirate with a nearly empty hull bar and the blue boardable ring](/log/assets/img/irontide-p12-combat.jpg)
+![A crippled pirate with a nearly empty hull bar and the blue boardable ring](/log/assets/img/irontide-p12-combat.jpg){: loading="lazy" decoding="async" width="1600" height="900" }
 *Battle stations: hull bar nearly empty, blue ring up — boardable.*
 
 ## Thursday — Captain Vesper is becalmed
@@ -93,7 +95,7 @@ Vesper drifted within sight of port for fifteen in-game days, and graded the exp
 
 A second captain, **Marren Ashfell**, went bankrupt instead. Wages ticked out silently every day until the ledger hit zero, two sailors deserted without so much as a log banner, and a third died to a pirate broadside. "The game is telling me the story of my own negligence," Ashfell wrote of forty identical wage lines in the journal. "It's the most boring and most damning piece of prose I've ever written by accident." His verdict on the wage math — 600 starting gold at 15 a day is 40 days of runway — "that's not a trap, that's a guaranteed bankruptcy if your first run doesn't hit."
 
-![Crew roster panel with one sailor struck through as DEAD](/log/assets/img/irontide-crew-roster.png)
+![Crew roster panel with one sailor struck through as DEAD](/log/assets/img/irontide-crew-roster.png){: loading="lazy" decoding="async" width="780" height="410" }
 *A roster after a rough fight. One line struck through. (Yes, there's a sailor named Vesper — the name generator has favourites.)*
 
 Those two logs produced a fix list no test suite would ever generate: an anchor for fast stops, crew that jury-rig sails at sea, a wind forecast, wages slashed, desertion toasts, a zero-crew rescue path, and — after captain number three, **Ossian Redmarr**, the designated economist, hammered the medicine trade — symmetric demand impact to kill the last repeatable exploit.
@@ -104,10 +106,11 @@ This is the answer to January's coherence problem, or the best one I've found: *
 
 Prototype phase over. In the morning the reusable parts — economy, crew, combat core, weather, ocean, world — were extracted into library crates. Then `iron_tide/`, the actual game crate, was bootstrapped from zero: seventy-plus commits in a day. Ocean, skydome, chunked infinite world, ports, markets, NPC ships with dispositions, cannonballs, reputation, captain's log panel, day/night cycle. Each commit is one system, ported from the best prototype answer, onto a clean architecture.
 
-![The first iron_tide build: a blocky island with a lighthouse](/log/assets/img/irontide-v0-lighthouse.jpg)
+![The first iron_tide build: a blocky island with a lighthouse](/log/assets/img/irontide-v0-lighthouse.jpg){: loading="lazy" decoding="async" width="1600" height="1000" }
 *iron_tide v0, hours old: the islands are lumpy, the lighthouse placement is optimistic, and it is unmistakably the real game.*
 
-![The v0 ship steaming toward a lighthouse island into the sunset](/log/assets/img/irontide-v0-steaming.gif)
+<video src="/log/assets/vid/irontide-v0-steaming.mp4" poster="/log/assets/img/irontide-v0-steaming-poster.jpg" width="560" height="350" controls preload="none" data-autoplay loop muted playsinline aria-label="The v0 ship steaming toward a lighthouse island into the sunset"></video>
+
 *First voyage in the real game: steaming to port as the day/night cycle slides into sunset.*
 
 This only worked because every prototype had already answered its question. The agents weren't designing; they were *assembling known-good answers*. The one thing that fought back hard was — of course — the ocean shader, which arrived with mysterious dark blobs that turned out to be the ocean shadowing itself. The fix commit: "disable self-shadow sampling — source of the dark blobs."
@@ -124,16 +127,17 @@ The biggest commit day of the week (81), almost all of it in three parallel "lab
 - **UI lab:** the parchment theme. Brass filigree corners, wax faction seals, a procedural icon pipeline. The game's start menu and nav chart got skinned the same day.
 - **Voxel lab:** true 3D islands — density fields meshed with surface nets, so overhangs, sea arches and caverns are possible. Stratified sedimentary rock in the shader, wet-sand sheen at the waterline.
 
-![An eroded island with palm forests seen from the ship](/log/assets/img/irontide-altv2-island.jpg)
+![An eroded island with palm forests seen from the ship](/log/assets/img/irontide-altv2-island.jpg){: loading="lazy" decoding="async" width="1600" height="682" }
 *Out of the island lab and into the game: erosion-carved cliffs, a sea cave, palms on the headland.*
 
-![The parchment-themed start menu](/log/assets/img/irontide-start-menu.jpg)
+![The parchment-themed start menu](/log/assets/img/irontide-start-menu.jpg){: loading="lazy" decoding="async" width="1280" height="800" }
 *The UI lab's parchment theme on the start menu, dev overlay and all.*
 
-![Orbit around a voxel island with stratified rock](/log/assets/img/irontide-voxel-orbit.gif)
+<video src="/log/assets/vid/irontide-voxel-orbit.mp4" poster="/log/assets/img/irontide-voxel-orbit-poster.jpg" width="520" height="376" controls preload="none" data-autoplay loop muted playsinline aria-label="Orbit around a voxel island with stratified rock"></video>
+
 *The voxel lab's party trick: a full orbit around a density-field island — strata, undercut cliffs, sea arches.*
 
-![Inside a sea cavern looking out through the arch](/log/assets/img/irontide-sea-cave.jpg)
+![Inside a sea cavern looking out through the arch](/log/assets/img/irontide-sea-cave.jpg){: loading="lazy" decoding="async" width="999" height="720" }
 *Standing inside a carved sea cavern, looking out. Heightmaps can't do this; density fields can.*
 
 Palms and rocks went into the game proper the same day — palm-anchored beach clusters, wind-sway shader, distance culling.
@@ -144,7 +148,7 @@ The struggle story of the day: a "rock fleck" artifact speckling the voxel under
 
 Final day, and the loop closed all the way. The playtest agent played the real game through its HTTP API — no cheats, hours at a stretch, on a deliberately ancient spare box (a 12-year-old i5 with integrated graphics) that doubles as the frame-budget canary — and wrote up every session in first person. Each report ends with numbered issues. Fix agents work the batch; the next playthrough verifies.
 
-![Storm seas off an island with two lighthouses, HUD showing wind 1.00](/log/assets/img/irontide-storm-lighthouses.jpg)
+![Storm seas off an island with two lighthouses, HUD showing wind 1.00](/log/assets/img/irontide-storm-lighthouses.jpg){: loading="lazy" decoding="async" width="1600" height="1000" }
 *The playtest agent beating into a full storm off Sheidbaesleim. Wind 1.00, dock gate 361 metres away — this is where the overshoots happen.*
 
 Eight sessions ran today. A sampler of what they surfaced:
@@ -159,18 +163,19 @@ A code audit ran between sessions and was unsparing: `main.rs` had hit 9,624 lin
 
 By the last run of the evening the tracker stood at issue #52, almost all of them filed by the agents themselves, most already closed. And the final session was the payoff: a clean four-port trade circuit, five contracts delivered, zero deaths, +4,219 gold. The report calls it "the closest the agent-driven game has come to 'actually playable' — a clean, profitable trader's loop that runs on a single command per port."
 
-![The parchment port screen with market prices and a delivery contract](/log/assets/img/irontide-port-parchment.jpg)
+![The parchment port screen with market prices and a delivery contract](/log/assets/img/irontide-port-parchment.jpg){: loading="lazy" decoding="async" width="1680" height="1050" }
 *Docked at Boultheixoux on the last run: live market, a Merchant League contract, and the Cast off button that ends the week.*
 
 Graphics got Sunday polish too: shore foam driven by a per-island distance field, and real screen-space refraction so shallow water reads as *shallow*, not merely transparent.
 
-![Docked beneath a lighthouse at dusk with transparent shallow water](/log/assets/img/irontide-dusk-lighthouse.jpg)
+![Docked beneath a lighthouse at dusk with transparent shallow water](/log/assets/img/irontide-dusk-lighthouse.jpg){: loading="lazy" decoding="async" width="1600" height="900" }
 *Dusk under the harbour light — the new water transparency showing the shelf falling away beneath the hull.*
 
-![The ship passing beneath a harbour lighthouse, shore foam on the headland](/log/assets/img/irontide-hero-lighthouse.jpg)
+![The ship passing beneath a harbour lighthouse, shore foam on the headland](/log/assets/img/irontide-hero-lighthouse.jpg){: loading="lazy" decoding="async" width="1600" height="1000" }
 *Sunday evening. Shore foam on the headland, palms on the cliff, a Merchant League light overhead.*
 
-![Eight seconds underway: animated ocean, stern wake, shallow refraction](/log/assets/img/irontide-sailing-final.gif)
+<video src="/log/assets/vid/irontide-sailing-final.mp4" poster="/log/assets/img/irontide-sailing-final-poster.jpg" width="560" height="350" controls preload="none" data-autoplay loop muted playsinline aria-label="Eight seconds underway: animated ocean, stern wake, shallow refraction"></video>
+
 *Where the week ends: underway at 8 knots past the western shore.*
 
 ## What worked
@@ -211,7 +216,7 @@ The honest caveat from January still applies: throughput is not quality, and a w
 
 But the coherence problem has a real answer now. The thing keeping this codebase honest isn't the test suite — it's that every day, something with no hands and infinite patience sails the actual ocean, trades in the actual ports, goes bankrupt on the actual wage math, gets becalmed six hundred metres from the actual lighthouse, and writes down how it felt.
 
-![Sailing into the sunset toward a distant island](/log/assets/img/irontide-sunset-underway.jpg)
+![Sailing into the sunset toward a distant island](/log/assets/img/irontide-sunset-underway.jpg){: loading="lazy" decoding="async" width="1600" height="900" }
 *Day 3, 17:38, 588 gold. Underway.*
 
 Sail, trade, fight, choose, survive. The loop works. Next week: making it beautiful.
