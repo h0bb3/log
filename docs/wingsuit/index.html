@@ -824,6 +824,10 @@ class ForestData {
     this.gridDim = this.gridRad * 2 + 1;
     this.maxInstances = this.gridDim * this.gridDim * this.maxPerTile;
     this.data = new Float32Array(this.maxInstances * 8);
+    // Recycle a fixed 9x9 tile cache: a one-tile crossing only rebuilds the entering row/column.
+    this.tiles = Array.from({ length: this.gridDim * this.gridDim }, () => ({
+      cx: NaN, cz: NaN, count: 0, data: new Float32Array(this.maxPerTile * 8)
+    }));
     this.count = 0;
     this.lastTX = 1e9; this.lastTZ = 1e9;
     this.version = 0;
@@ -834,35 +838,47 @@ class ForestData {
     if (tx === this.lastTX && tz === this.lastTZ) return false;
     this.lastTX = tx; this.lastTZ = tz;
     let outIdx = 0;
-    const data = this.data, ts = this.tileSize, gr = this.gridRad;
+    const data = this.data, gr = this.gridRad, gd = this.gridDim;
     for (let dz = -gr; dz <= gr; dz++) {
       for (let dx = -gr; dx <= gr; dx++) {
         const cx = tx + dx, cz = tz + dz;
-        const bx = cx * ts, bz = cz * ts;
-        for (let k = 0; k < this.maxPerTile; k++) {
-          const rx = hash2u(cx * 97 + k * 13, cz * 53 + 7);
-          const rz = hash2u(cx * 37 + 11, cz * 89 + k * 29);
-          const wx = bx + rx * ts, wz = bz + rz * ts;
-          if (Math.abs(wx) < 18 && wz > -22 && wz < 12) continue;
-          const h = terrainHeight(wx, wz);
-          if (h < WATER_LEVEL + 3.0 || h > 440.0) continue;
-          const hx = terrainHeight(wx + 2.5, wz), hz = terrainHeight(wx, wz + 2.5);
-          if (Math.hypot(hx - h, hz - h) / 2.5 > 0.85) continue;
-          const clump = vnoise(wx * 0.0068, wz * 0.0068);
-          if (hash2u(cx * 19 + k, cz * 41 + k * 3) > clump * 1.48) continue;
-          const sc = (1.15 + 1.20 * hash2u(cx * 11 + k * 5, cz * 71 + 3)) * (1.0 - smoothstep(340.0, 440.0, h) * 0.42);
-          const rot = hash2u(cx * 61 + k, cz * 23 + k * 7) * Math.PI * 2;
-          const tint = hash2u(cx * 43 + k * 9, cz * 17 + 19);
-          const o = outIdx * 8;
-          data[o] = wx; data[o+1] = h - 0.6; data[o+2] = wz; data[o+3] = sc;
-          data[o+4] = rot; data[o+5] = tint; data[o+6] = 0; data[o+7] = 0;
-          outIdx++;
-        }
+        // Positive modulo also handles the negative coordinates along the flight path.
+        const tile = this.tiles[((cz % gd + gd) % gd) * gd + (cx % gd + gd) % gd];
+        if (tile.cx !== cx || tile.cz !== cz) this.buildTile(tile, cx, cz);
+        // Preserve the original dz/dx/candidate order and one contiguous GPU upload.
+        data.set(tile.data.subarray(0, tile.count * 8), outIdx * 8);
+        outIdx += tile.count;
       }
     }
     this.count = outIdx;
     this.version++;
     return true;
+  }
+  buildTile(tile, cx, cz) {
+    const data = tile.data, ts = this.tileSize;
+    const bx = cx * ts, bz = cz * ts;
+    let count = 0;
+    for (let k = 0; k < this.maxPerTile; k++) {
+      const rx = hash2u(cx * 97 + k * 13, cz * 53 + 7);
+      const rz = hash2u(cx * 37 + 11, cz * 89 + k * 29);
+      const wx = bx + rx * ts, wz = bz + rz * ts;
+      if (Math.abs(wx) < 18 && wz > -22 && wz < 12) continue;
+      // This position-only rejection avoids terrain/slope probes for absent trees.
+      const clump = vnoise(wx * 0.0068, wz * 0.0068);
+      if (hash2u(cx * 19 + k, cz * 41 + k * 3) > clump * 1.48) continue;
+      const h = terrainHeight(wx, wz);
+      if (h < WATER_LEVEL + 3.0 || h > 440.0) continue;
+      const hx = terrainHeight(wx + 2.5, wz), hz = terrainHeight(wx, wz + 2.5);
+      if (Math.hypot(hx - h, hz - h) / 2.5 > 0.85) continue;
+      const sc = (1.15 + 1.20 * hash2u(cx * 11 + k * 5, cz * 71 + 3)) * (1.0 - smoothstep(340.0, 440.0, h) * 0.42);
+      const rot = hash2u(cx * 61 + k, cz * 23 + k * 7) * Math.PI * 2;
+      const tint = hash2u(cx * 43 + k * 9, cz * 17 + 19);
+      const o = count * 8;
+      data[o] = wx; data[o+1] = h - 0.6; data[o+2] = wz; data[o+3] = sc;
+      data[o+4] = rot; data[o+5] = tint; data[o+6] = 0; data[o+7] = 0;
+      count++;
+    }
+    tile.cx = cx; tile.cz = cz; tile.count = count;
   }
 }
 
