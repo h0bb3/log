@@ -2955,7 +2955,7 @@ async function main() {
     elOverlay.classList.add('hidden');
     elSummary.classList.remove('show');
     audio.playJump();
-    showCallout('AIRBORNE', touchDevice && !state.inXR ? 'DRAG TO TURN · UP TO DIVE · DOWN TO GLIDE' : 'ARMS OUT = GLIDE · HANDS TO CHEST = DIVE');
+    showCallout('AIRBORNE', matchMedia('(pointer: coarse)').matches && !state.inXR ? 'DRAG TO TURN · UP TO DIVE · DOWN TO GLIDE' : 'ARMS OUT = GLIDE · HANDS TO CHEST = DIVE');
   }
 
   function triggerSoftCrash() {
