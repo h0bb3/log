@@ -2,6 +2,13 @@
 
 Project facts and non-obvious design decisions for agents working in this repository.
 
+## Publicering
+
+- **Merga och pusha utan att fråga:** Färdigt och testat arbete mergas till `main` och pushas av agenten utan att fråga först, så att GitHub Pages publicerar till `https://h0bb3.github.io/log`. Användaren granskar efteråt.
+- **Kontrollera mot den publicerade sidan:** Verifieringen görs mot den faktiskt publicerade sidan över HTTPS när GitHub Pages-bygget är klart (inte bara lokalt).
+- **Spridning i användarens namn kräver användarens ja:** Inlägg eller utskick som sprids vidare i användarens namn — till exempel sociala medier, YouTube eller mejl — kräver alltid användarens godkännande innan de skickas.
+- **Varför:** För användaren är ett arbete i den egna loggen inte klart förrän det är pushat och publicerat; hen vill slippa hålla reda på väntande publiceringar och granskar hellre resultatet live, eftersom ändringar på den egna statiska sidan lätt går att justera eller backa i efterhand. Extern spridning i användarens namn går däremot inte att göra ogjord och måste därför godkännas först. Reglerna dokumenteras i `AGENTS.md` så att även agenter utanför circus följer dem.
+
 ## Repository & Publishing Facts
 
 - **Active checkout on homarchy:** `~/projects/github/h0bb3/log` (`git@github.com:h0bb3/log.git`). Note that `~/projects/code/log_blog` is an older checkout (stale from Jan 2026); do not use it for new work.
