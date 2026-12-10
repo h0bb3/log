@@ -1282,8 +1282,15 @@ class VRPanelCanvas {
 // 9. PROCEDURAL WEBAUDIO WIND ENGINE
 // ============================================================================
 class WindAudio {
-  constructor() { this.ctx = null; this.muted = false; this.ready = false; }
+  constructor() {
+    this.ctx = null; this.muted = false; this.ready = false;
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ready) return;
+      (document.hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
+    });
+  }
   ensureStarted() {
+    if (document.hidden) return;
     if (this.ready) { if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -1327,7 +1334,7 @@ class WindAudio {
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
   }
   update(speedMps, proxNorm, flying, wingSpread) {
-    if (!this.ready || !this.ctx) return;
+    if (!this.ready || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     const s = clamp((speedMps - 12.0) / 62.0, 0.0, 1.15);
     if (!flying) {
@@ -2639,7 +2646,7 @@ class WebGL2VRRenderer {
 // 12. MAIN APPLICATION: WEBGPU DESKTOP + PROVEN 72Hz WEBGL2 VR + SMOOTH CONTROLS
 // ============================================================================
 async function main() {
-  const canvas = document.getElementById('gfx');
+  let canvas = document.getElementById('gfx');
   const xrCanvas = document.getElementById('xrgl');
   const errorBox = document.getElementById('errorBox');
   const errorMsg = document.getElementById('errorMsg');
@@ -2660,37 +2667,79 @@ async function main() {
   const vrPanel = new VRPanelCanvas();
   const audio = new WindAudio();
 
-  // Initialize Desktop WebGPU (with automatic graceful WebGL2 fallback if WebGPU unavailable)
+  // Keep the WebGL2 canvas unbound until VR entry or fallback. A canvas that has
+  // acquired a WebGPU context cannot later acquire a WebGL2 context.
+  const vrRenderer = new WebGL2VRRenderer(xrCanvas, detailImg, meshes, forestData, ringData, wingsuitGeo, vrPanel);
   let gpu = null;
+  let gpuDevice = null, gpuContext = null;
   let desktopBackend = 'webgpu';
+  let onBackendChange = () => {};
+  function updateBackendBadge() {
+    document.getElementById('engineBadge').textContent =
+      (desktopBackend === 'webgpu' ? 'WebGPU Desktop' : 'WebGL2 Desktop') + ' · WebGL2 72Hz VR';
+  }
+  function useWebGL2(reason) {
+    if (desktopBackend === 'webgl2') return vrRenderer.ready;
+    if (reason) console.warn('Switching to WebGL2:', reason.message || reason);
+    desktopBackend = 'webgl2';
+    gpu = null;
+    const oldDevice = gpuDevice, oldContext = gpuContext;
+    gpuDevice = null; gpuContext = null;
+    oldContext?.unconfigure();
+    oldDevice?.destroy();
+    const oldCanvas = canvas;
+    canvas = xrCanvas;
+    canvas.id = 'gfx';
+    oldCanvas.replaceWith(canvas);
+    // Reuse an existing VR context/layer if the desktop device is lost in XR.
+    try {
+      if (!vrRenderer.init()) throw new Error('WebGL2 unavailable');
+    } catch (e) {
+      console.warn('WebGL2 init failed:', e.message || e);
+      showError('Could not initialize WebGPU or WebGL2. Enable hardware acceleration and try Chrome, Edge, or Quest Browser.');
+      return false;
+    }
+    updateBackendBadge();
+    onBackendChange();
+    return true;
+  }
+
   try {
-    if (navigator.gpu) {
+    if (new URLSearchParams(location.search).get('backend') !== 'webgl2' && navigator.gpu) {
       let adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
       if (!adapter) adapter = await navigator.gpu.requestAdapter();
       if (adapter) {
         const device = await adapter.requestDevice();
-        device.addEventListener('uncapturederror', (e) => console.error('WebGPU uncaptured error:', e.error?.message || e.error));
-        const ctx = canvas.getContext('webgpu');
-        const fmt = navigator.gpu.getPreferredCanvasFormat();
-        ctx.configure({ device, format: fmt, alphaMode: 'opaque' });
-        gpu = initWebGPUResources(device, ctx, fmt, detailImg, meshes, forestData, ringData, wingsuitGeo);
+        gpuDevice = device;
+        device.addEventListener('uncapturederror', (e) => {
+          e.preventDefault();
+          if (gpuDevice === device) useWebGL2(e.error);
+        });
+        device.lost.then(info => {
+          if (gpuDevice === device) useWebGL2('WebGPU device lost: ' + info.message);
+        });
+        device.pushErrorScope('internal');
+        device.pushErrorScope('out-of-memory');
+        device.pushErrorScope('validation');
+        let resources;
+        try {
+          const ctx = gpuContext = canvas.getContext('webgpu');
+          if (!ctx) throw new Error('WebGPU canvas unavailable');
+          const fmt = navigator.gpu.getPreferredCanvasFormat();
+          ctx.configure({ device, format: fmt, alphaMode: 'opaque' });
+          resources = await initWebGPUResources(device, ctx, fmt, detailImg, meshes, forestData, ringData, wingsuitGeo);
+        } finally {
+          const errors = await Promise.all([device.popErrorScope(), device.popErrorScope(), device.popErrorScope()]);
+          const error = errors.find(Boolean);
+          if (error) throw new Error(error.message);
+        }
+        // Device loss may have switched backends while compilation was pending.
+        if (gpuDevice === device) gpu = resources;
       }
     }
-  } catch (e) { console.warn('WebGPU init fallback:', e); }
-
-  // Dedicated Quest-proven WebGL2 VR renderer (lazily initialized on VR entry or WebGPU fallback
-  // so desktop WebGPU never incurs dual-context GPU overhead or ANGLE/Dawn conflicts!)
-  const vrRenderer = new WebGL2VRRenderer(gpu ? xrCanvas : canvas, detailImg, meshes, forestData, ringData, wingsuitGeo, vrPanel);
-  if (!gpu) {
-    if (!vrRenderer.init()) {
-      showError('Could not initialize WebGPU or WebGL2. Enable hardware acceleration and try Chrome, Edge, or Quest Browser.');
-      return;
-    }
-    desktopBackend = 'webgl2';
-  }
-
-  document.getElementById('engineBadge').textContent =
-    (desktopBackend === 'webgpu' ? 'WebGPU Desktop' : 'WebGL2 Desktop') + ' · WebGL2 72Hz VR';
+  } catch (e) { useWebGL2(e); }
+  if (!gpu && !useWebGL2()) return;
+  updateBackendBadge();
 
   // ---- GAME & RIG STATE (Strict Level-Horizon Invariant!) ----
   const state = {
@@ -2757,11 +2806,12 @@ async function main() {
   }
 
   function resetToCliff(showRunSummary = false) {
+    const runScore = Math.floor(state.score);
+    if (runScore > state.bestScore) {
+      state.bestScore = runScore;
+      try { localStorage.setItem('cliffwing_best', String(state.bestScore)); } catch (_) {}
+    }
     if (showRunSummary && state.distance > 35) {
-      if (state.score > state.bestScore) {
-        state.bestScore = Math.floor(state.score);
-        try { localStorage.setItem('cliffwing_best', String(state.bestScore)); } catch (_) {}
-      }
       document.getElementById('sumScore').textContent = Math.floor(state.score);
       document.getElementById('sumSpeed').textContent = Math.round(state.maxSpeedMps * 3.6);
       document.getElementById('sumRings').textContent = state.ringsCleared;
@@ -2838,6 +2888,10 @@ async function main() {
   // ---- DESKTOP KEYBOARD + MOUSE + GAMEPAD ----
   const keys = new Set();
   let dragActive = false, dragX = 0, dragY = 0;
+  function clearDesktopInput() {
+    keys.clear(); dragActive = false; dragX = 0; dragY = 0;
+  }
+  window.addEventListener('blur', clearDesktopInput);
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
     if (e.code === 'Space') { e.preventDefault(); if (state.mode === 'ledge') launchFromCliff(); }
@@ -2847,20 +2901,28 @@ async function main() {
     else if (e.code === 'KeyM') { audio.ensureStarted(); audio.setMuted(!audio.muted); btnAudio.textContent = 'Sound: ' + (audio.muted ? 'OFF' : 'ON'); }
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
-  canvas.addEventListener('pointerdown', (e) => {
-    audio.ensureStarted(); dragActive = true; canvas.setPointerCapture(e.pointerId);
-    const r = canvas.getBoundingClientRect();
-    dragX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
-    dragY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!dragActive) return;
-    const r = canvas.getBoundingClientRect();
-    dragX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
-    dragY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
-  });
-  canvas.addEventListener('pointerup', () => { dragActive = false; dragX = 0; dragY = 0; });
-  canvas.addEventListener('pointercancel', () => { dragActive = false; dragX = 0; dragY = 0; });
+  function bindPointerControls() {
+    canvas.addEventListener('pointerdown', (e) => {
+      audio.ensureStarted(); dragActive = true; canvas.setPointerCapture(e.pointerId);
+      const r = canvas.getBoundingClientRect();
+      dragX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+      dragY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragActive) return;
+      const r = canvas.getBoundingClientRect();
+      dragX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+      dragY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+    });
+    canvas.addEventListener('pointerup', () => { dragActive = false; dragX = 0; dragY = 0; });
+    canvas.addEventListener('pointercancel', () => { dragActive = false; dragX = 0; dragY = 0; });
+  }
+  bindPointerControls();
+  onBackendChange = () => {
+    state.activeBackend = state.inXR ? 'webgl2-vr' : desktopBackend;
+    clearDesktopInput();
+    bindPointerControls();
+  };
 
   function readDesktopControls() {
     let turn = 0, spreadTarget = 0.56;
@@ -3136,7 +3198,7 @@ async function main() {
   async function checkXRSupport() {
     if (!navigator.xr) {
       btnVrTop.textContent = 'VR · Desktop Only'; btnVrMain.textContent = 'VR Unavailable';
-      elVrNote.textContent = 'Desktop WebGPU active. Open on Meta Quest Browser for 72Hz WebXR.';
+      elVrNote.textContent = 'Desktop controls ready. Open on Meta Quest Browser for 72Hz WebXR.';
       return;
     }
     const ok = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
@@ -3222,7 +3284,7 @@ async function main() {
   }
 
   function desktopFrame(nowMs) {
-    if (state.inXR) { desktopLoopActive = false; return; }
+    if (state.inXR || (!gpu && !vrRenderer.ready)) { desktopLoopActive = false; return; }
     requestAnimationFrame(desktopFrame);
     resizeCanvas();
     const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
@@ -3232,7 +3294,8 @@ async function main() {
     stepPhysics(dt, readDesktopControls(), null);
     const posArr = [state.rig.x, state.rig.y, state.rig.z];
     forestData.update(state.rig.x, state.rig.z);
-    ringData.update(dt, posArr, prevPos, handleRingClear);
+    // Reset teleports (including gamepad input earlier in this frame) are not ring crossings.
+    if (state.mode === 'flying') ringData.update(dt, posArr, prevPos, handleRingClear);
     const speedN = clamp((state.speedMps - 20.0) / 56.0, 0.0, 1.0);
     wingsuitGeo.update(dt, posArr, state.rig.yaw, state.desktopPitch, speedN, state.proxNorm,
       state.wingSpread, state.turnInput, state.mode === 'flying', null, null, posArr);
@@ -3245,7 +3308,8 @@ async function main() {
       mat4PerspectiveZO(tmpProj, fov, canvas.width / canvas.height, 0.15, 5800.0);
       mat4Multiply(tmpVP, tmpProj, tmpView);
       mat4Invert(tmpInvVP, tmpVP);
-      renderDesktopWebGPU(gpu, tmpVP, tmpInvVP, state, canvas.width, canvas.height);
+      try { renderDesktopWebGPU(gpu, tmpVP, tmpInvVP, state, canvas.width, canvas.height); }
+      catch (e) { useWebGL2(e); }
     } else {
       mat4PerspectiveNO(tmpProj, fov, canvas.width / canvas.height, 0.15, 5800.0);
       mat4Multiply(tmpVP, tmpProj, tmpView);
@@ -3293,7 +3357,7 @@ async function main() {
     ];
 
     forestData.update(headWorld[0], headWorld[2]);
-    ringData.update(dt, headWorld, prevHeadWorld, handleRingClear);
+    if (state.mode === 'flying') ringData.update(dt, headWorld, prevHeadWorld, handleRingClear);
     const speedN = clamp((state.speedMps - 20.0) / 56.0, 0.0, 1.0);
     wingsuitGeo.update(dt, [state.rig.x, state.rig.y, state.rig.z], state.rig.yaw, 0, speedN, state.proxNorm,
       state.wingSpread, state.turnInput, true, state.vrHands.left, state.vrHands.right, headWorld);
@@ -3323,7 +3387,7 @@ async function main() {
     terrainHeight, buildLevelRigMatrix,
     getState: () => ({
       mode: state.mode, rig: { ...state.rig }, speedKmh: state.speedMps * 3.6, agl: state.agl,
-      proxNorm: state.proxNorm, score: state.score, ringsCleared: state.ringsCleared, combo: state.combo,
+      proxNorm: state.proxNorm, score: state.score, bestScore: state.bestScore, ringsCleared: state.ringsCleared, combo: state.combo,
       wingSpread: state.wingSpread, turnInput: state.turnInput, vignetteEnabled: state.vignetteEnabled,
       mood: MOODS[state.moodIdx].name, fps: state.fpsDisplay, backend: state.activeBackend,
       forestInstances: forestData.count, clipmapTris: meshes.clip.indexCount / 3
@@ -3347,13 +3411,13 @@ async function main() {
       for (let i = 0; i < n; i++) {
         const prev = [state.rig.x, state.rig.y, state.rig.z];
         stepPhysics(dt, ctrl, null);
-        ringData.update(dt, [state.rig.x, state.rig.y, state.rig.z], prev, handleRingClear);
+        if (state.mode === 'flying') ringData.update(dt, [state.rig.x, state.rig.y, state.rig.z], prev, handleRingClear);
       }
     },
-    testXRControls: (leftPos, rightPos, headPos) => {
+    testXRControls: (leftPos, rightPos, headPos, buttons = []) => {
       const mkP = (p) => ({ transform: { position: { x: p[0], y: p[1], z: p[2] }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
       return readXRControls({
-        session: { inputSources: [{ handedness: 'left', gripSpace: 'L', gamepad: { buttons: [], axes: [] } }, { handedness: 'right', gripSpace: 'R', gamepad: { buttons: [], axes: [] } }] },
+        session: { inputSources: [{ handedness: 'left', gripSpace: 'L', gamepad: { buttons, axes: [] } }, { handedness: 'right', gripSpace: 'R', gamepad: { buttons, axes: [] } }] },
         getPose: (s) => s === 'L' ? mkP(leftPos) : mkP(rightPos)
       }, {}, headPos);
     },
@@ -3508,7 +3572,7 @@ async function main() {
 // ============================================================================
 // 13. WEBGPU RESOURCE & RENDER HELPERS (Desktop Primary)
 // ============================================================================
-function initWebGPUResources(device, context, canvasFormat, detailImg, meshes, forestData, ringData, wingsuitGeo) {
+async function initWebGPUResources(device, context, canvasFormat, detailImg, meshes, forestData, ringData, wingsuitGeo) {
   function makeBuf(arr, usage) {
     const sz = (arr.byteLength + 3) & ~3;
     const b = device.createBuffer({ size: sz, usage: usage | GPUBufferUsage.COPY_DST });
@@ -3565,6 +3629,9 @@ function initWebGPUResources(device, context, canvasFormat, detailImg, meshes, f
   const mod = (code) => device.createShaderModule({ code });
   const mSky = mod(WGSL_SKY), mTer = mod(WGSL_TERRAIN), mWat = mod(WGSL_WATER), mTre = mod(WGSL_TREES);
   const mPrp = mod(WGSL_PROP), mRng = mod(WGSL_RINGS), mFx = mod(WGSL_FX), mStr = mod(WGSL_STREAKS), mMst = mod(WGSL_MIST), mPst = mod(WGSL_POST);
+  const compilation = await Promise.all([mSky, mTer, mWat, mTre, mPrp, mRng, mFx, mStr, mMst, mPst].map(m => m.getCompilationInfo()));
+  const shaderErrors = compilation.flatMap(info => info.messages).filter(m => m.type === 'error');
+  if (shaderErrors.length) throw new Error(shaderErrors.map(m => `WGSL line ${m.lineNum}: ${m.message}`).join('\n'));
 
   const pipes = {
     sky: device.createRenderPipeline({ layout: sceneLayout, vertex: { module: mSky, entryPoint: 'vs_sky' }, fragment: { module: mSky, entryPoint: 'fs_sky', targets: [{ format: cFmt }] }, depthStencil: { format: dFmt, depthWriteEnabled: false, depthCompare: 'less-equal' } }),

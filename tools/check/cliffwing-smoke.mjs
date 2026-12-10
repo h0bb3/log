@@ -11,6 +11,9 @@ const screenshots = process.env.CLIFFWING_SCREENSHOT_DIR;
 if (screenshots) await mkdir(screenshots, { recursive: true });
 
 for (const backend of ['webgpu', 'webgl2']) {
+  const url = new URL(target);
+  if (backend === 'webgl2') url.searchParams.set('backend', 'webgl2');
+  else url.searchParams.delete('backend');
   let browser;
   const errors = [], warnings = [];
   try {
@@ -20,6 +23,7 @@ for (const backend of ['webgpu', 'webgl2']) {
       headless: !headed,
       args: [
         '--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--use-angle=gl',
+        '--disable-audio-output',
         '--autoplay-policy=no-user-gesture-required',
         ...(headed ? ['--ozone-platform=wayland'] : []),
         ...(backend === 'webgpu' ? ['--enable-features=Vulkan',
@@ -43,10 +47,7 @@ for (const backend of ['webgpu', 'webgl2']) {
     page.on('error', error => fail(`page crashed: ${error.message}`));
 
     const run = async () => {
-      if (backend === 'webgl2') {
-        await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
-      }
-      const response = await page.goto(target, { waitUntil: 'networkidle0', timeout: 30000 });
+      const response = await page.goto(url.href, { waitUntil: 'networkidle0', timeout: 30000 });
       assert.equal(response?.status(), 200, 'game URL must respond with HTTP 200');
       await page.waitForFunction(() => window.__CLIFFWING_TEST__, { timeout: 30000 });
       const checks = await page.evaluate(() => {
@@ -84,10 +85,10 @@ for (const backend of ['webgpu', 'webgl2']) {
       return checks;
     };
     const checks = await Promise.race([run(), browserError]);
-    console.log(JSON.stringify({ result: 'PASS', url: target, ...checks, errors, warnings }));
+    console.log(JSON.stringify({ result: 'PASS', url: url.href, ...checks, errors, warnings }));
   } catch (error) {
     process.exitCode = 1;
-    console.error(JSON.stringify({ result: 'FAIL', backend, url: target, message: error.message, errors, warnings }));
+    console.error(JSON.stringify({ result: 'FAIL', backend, url: url.href, message: error.message, errors, warnings }));
   } finally {
     if (browser) await browser.close();
   }
