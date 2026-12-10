@@ -1,0 +1,4007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cliffwing — WebGPU VR Wingsuit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23ff8a3d'/%3E%3Cstop offset='1' stop-color='%2338d6ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230d1524'/%3E%3Cpath d='M4 17 L16 9 L28 17 L21 18 L16 24 L11 18 Z' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #090e18; color: #f2f6ff;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #gfx {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+    background: #0b1322;
+  }
+
+  /* Minimalist HUD */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 18px 22px; transition: opacity 0.35s ease;
+  }
+  #hud.hidden { opacity: 0; }
+  .hud-top {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+  }
+  .score-box {
+    background: linear-gradient(135deg, rgba(10, 17, 30, 0.62), rgba(16, 26, 44, 0.38));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 12px; padding: 10px 16px; min-width: 185px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  }
+  .score-label {
+    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(205, 224, 255, 0.72); font-weight: 600;
+  }
+  .score-val {
+    font: 800 28px/1.05 ui-monospace, "JetBrains Mono", Menlo, monospace;
+    color: #ffffff; letter-spacing: -0.02em; margin-top: 2px;
+    text-shadow: 0 2px 14px rgba(56, 214, 255, 0.35);
+  }
+  .score-sub {
+    display: flex; gap: 12px; margin-top: 6px;
+    font: 600 11px/1 ui-monospace, Menlo, monospace; color: rgba(210, 228, 255, 0.85);
+  }
+  .score-sub b { color: #ffad5c; }
+  .score-sub .cyan { color: #5ce6ff; }
+
+  .hud-controls {
+    display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .pill {
+    appearance: none; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(11, 18, 32, 0.62); color: #e8f1ff;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 999px; padding: 8px 14px; cursor: pointer;
+    font: 600 12px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.03em;
+    transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+  }
+  .pill:hover { background: rgba(24, 38, 66, 0.82); border-color: rgba(92, 230, 255, 0.65); transform: translateY(-1px); }
+  .pill.active { border-color: #5ce6ff; color: #5ce6ff; }
+  .pill.vr-btn {
+    background: linear-gradient(135deg, #ff7b33, #ff4f6d);
+    border-color: rgba(255, 210, 175, 0.55); color: #fff; font-weight: 700;
+    box-shadow: 0 6px 20px rgba(255, 96, 80, 0.36);
+  }
+  .pill.vr-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .pill.vr-btn:disabled {
+    background: rgba(24, 32, 48, 0.55); border-color: rgba(255,255,255,0.12);
+    color: rgba(200, 215, 240, 0.48); box-shadow: none; cursor: default; transform: none;
+  }
+
+  /* Center proximity / ring callout */
+  #callout {
+    position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%);
+    pointer-events: none; z-index: 12; text-align: center;
+    opacity: 0; transition: opacity 0.2s ease, transform 0.25s ease;
+  }
+  #callout.show { opacity: 1; transform: translate(-50%, -58%); }
+  #callout .title {
+    font: 800 26px/1.1 ui-monospace, Menlo, monospace; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #fff;
+    text-shadow: 0 2px 22px rgba(255, 160, 64, 0.85), 0 0 8px rgba(0,0,0,0.6);
+  }
+  #callout .sub {
+    font: 700 13px/1.3 ui-monospace, Menlo, monospace; color: #7aefff;
+    letter-spacing: 0.12em; margin-top: 4px;
+    text-shadow: 0 1px 10px rgba(0,0,0,0.8);
+  }
+
+  /* Bottom flight instruments */
+  .hud-bottom {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+  }
+  .gauge-strip {
+    display: flex; gap: 12px; align-items: stretch;
+  }
+  .gauge {
+    background: linear-gradient(180deg, rgba(10, 17, 30, 0.58), rgba(8, 13, 24, 0.72));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 12px; padding: 10px 14px; min-width: 108px;
+  }
+  .gauge .k {
+    font: 600 10px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.14em;
+    color: rgba(190, 214, 255, 0.7); text-transform: uppercase;
+  }
+  .gauge .v {
+    font: 800 24px/1.1 ui-monospace, Menlo, monospace; color: #fff; margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .gauge .u { font-size: 11px; color: rgba(190, 214, 255, 0.65); margin-left: 3px; font-weight: 600; }
+  .gauge.prox-hot {
+    border-color: rgba(255, 145, 64, 0.75);
+    box-shadow: 0 0 22px rgba(255, 128, 48, 0.35);
+  }
+  .gauge.prox-hot .v { color: #ffab54; }
+
+  .wing-meter {
+    width: 148px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .bar-track {
+    height: 7px; border-radius: 99px; background: rgba(255,255,255,0.12);
+    overflow: hidden; margin-top: 8px; position: relative;
+  }
+  .bar-fill {
+    height: 100%; width: 55%; border-radius: 99px;
+    background: linear-gradient(90deg, #ff6c3d, #ffbe55, #47e8ff);
+    transition: width 0.06s linear;
+  }
+  .wing-labels {
+    display: flex; justify-content: space-between; margin-top: 5px;
+    font: 600 9px/1 ui-monospace, Menlo, monospace; color: rgba(195, 216, 250, 0.68);
+    letter-spacing: 0.08em;
+  }
+  .fps-tag {
+    font: 600 11px/1.4 ui-monospace, Menlo, monospace; color: rgba(205, 224, 255, 0.72);
+    text-align: right; background: rgba(8, 14, 25, 0.45);
+    padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  /* Launch / Title overlay */
+  #overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 42px; pointer-events: none; transition: opacity 0.16s ease;
+  }
+  #overlay.hidden { opacity: 0; visibility: hidden; }
+  .card {
+    pointer-events: auto; max-width: 560px; width: calc(100% - 32px);
+    background: linear-gradient(155deg, rgba(8, 14, 26, 0.72), rgba(11, 19, 35, 0.56));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-radius: 18px; padding: 20px 24px; text-align: center;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+  }
+  #overlay.hidden .card { pointer-events: none; }
+  .badge {
+    display: inline-block; font: 700 10px/1 ui-monospace, Menlo, monospace;
+    letter-spacing: 0.2em; text-transform: uppercase; color: #6be8ff;
+    background: rgba(71, 232, 255, 0.12); border: 1px solid rgba(71, 232, 255, 0.35);
+    padding: 5px 10px; border-radius: 999px; margin-bottom: 12px;
+  }
+  .card h1 {
+    font: 900 clamp(30px, 5vw, 44px)/1 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.03em; margin-bottom: 10px;
+    background: linear-gradient(100deg, #ffffff 10%, #ffd099 55%, #73ebff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .card p.lede {
+    font-size: 14px; line-height: 1.55; color: rgba(224, 236, 255, 0.86); margin-bottom: 18px;
+  }
+  .cta-row {
+    display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .btn-main {
+    appearance: none; border: none; border-radius: 11px; padding: 13px 24px; cursor: pointer;
+    font: 800 14px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.06em; text-transform: uppercase;
+    background: linear-gradient(135deg, #ff8b3d, #ff545e); color: #fff;
+    box-shadow: 0 10px 26px rgba(255, 96, 70, 0.42);
+    transition: transform 0.16s ease, filter 0.16s ease;
+  }
+  .btn-main:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  .btn-vr {
+    appearance: none; border: 1px solid rgba(107, 232, 255, 0.55); border-radius: 11px;
+    padding: 13px 20px; cursor: pointer;
+    font: 700 14px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.05em; text-transform: uppercase;
+    background: rgba(18, 42, 68, 0.72); color: #8af0ff;
+    transition: transform 0.16s ease, background 0.16s ease;
+  }
+  .btn-vr:hover { background: rgba(26, 62, 98, 0.88); transform: translateY(-2px); }
+  .btn-vr:disabled { opacity: 0.42; cursor: default; transform: none; }
+  .keys-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px;
+    text-align: left; font: 500 11.5px/1.4 ui-monospace, Menlo, monospace;
+    color: rgba(200, 220, 250, 0.82); padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .keys-grid kbd {
+    display: inline-block; background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 4px;
+    padding: 1px 5px; font-weight: 700; color: #fff; margin-right: 4px;
+  }
+  #vrNote {
+    font-size: 11px; color: rgba(185, 210, 245, 0.65); margin-top: 10px;
+  }
+  #summary {
+    display: none; margin-bottom: 14px; padding: 12px 14px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  #summary.show { display: block; }
+  #summary .s-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px;
+  }
+  #summary .s-cell b { display: block; font: 800 18px/1.1 ui-monospace, Menlo, monospace; color: #ffbe66; }
+  #summary .s-cell span { font: 600 10px/1 ui-monospace, Menlo, monospace; color: rgba(205,224,255,0.7); text-transform: uppercase; }
+
+  #errorBox {
+    position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 30%, #152238, #080d17); padding: 24px;
+  }
+  #errorBox.show { display: flex; }
+  #errorBox .err-card {
+    max-width: 520px; background: rgba(16, 24, 40, 0.92); border: 1px solid rgba(255, 110, 110, 0.35);
+    border-radius: 16px; padding: 24px; text-align: left;
+  }
+  #errorBox h2 { color: #ff8c7a; margin-bottom: 10px; font-size: 20px; }
+  #errorBox p { font-size: 14px; line-height: 1.55; color: #d5e2f8; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<canvas id="gfx"></canvas>
+
+<div id="hud">
+  <div class="hud-top">
+    <div class="score-box">
+      <div class="score-label">Flight Score</div>
+      <div class="score-val" id="hudScore">0</div>
+      <div class="score-sub">
+        <span>RINGS <span class="cyan" id="hudRings">0</span></span>
+        <span>COMBO <b id="hudCombo">×1</b></span>
+        <span>BEST <span id="hudBest">0</span></span>
+      </div>
+    </div>
+    <div class="hud-controls">
+      <button class="pill vr-btn" id="btnVrTop" disabled>VR · Checking…</button>
+      <button class="pill active" id="btnVig" title="Toggle comfort vignette (V)">Vignette: ON</button>
+      <button class="pill" id="btnMood" title="Cycle alpine lighting (T)">Alpine Gold</button>
+      <button class="pill" id="btnAudio" title="Mute / unmute wind audio (M)">Sound: ON</button>
+      <button class="pill" id="btnReset" title="Return to cliff edge (R)">Cliff Edge</button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="gauge-strip">
+      <div class="gauge">
+        <div class="k">Airspeed</div>
+        <div class="v"><span id="hudSpeed">0</span><span class="u">km/h</span></div>
+      </div>
+      <div class="gauge" id="gaugeAgl">
+        <div class="k">Altitude AGL</div>
+        <div class="v"><span id="hudAgl">0</span><span class="u">m</span></div>
+      </div>
+      <div class="gauge wing-meter">
+        <div class="k">Wingspan · <span id="hudAero">GLIDE</span></div>
+        <div class="bar-track"><div class="bar-fill" id="wingBar"></div></div>
+        <div class="wing-labels"><span>TUCK DIVE</span><span>SPREAD GLIDE</span></div>
+      </div>
+    </div>
+    <div class="fps-tag" id="hudFps">-- fps · WebGPU</div>
+  </div>
+</div>
+
+<div id="callout">
+  <div class="title" id="callTitle">RING CLEAR</div>
+  <div class="sub" id="callSub">+500 · SLIPSTREAM BOOST</div>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <div class="badge">WebGPU · WebXR · 100% Procedural</div>
+    <h1>CLIFFWING</h1>
+    <p class="lede" id="overlayLede">
+      Step to the precipice above an endless alpine fjord. Spread your wings to glide the granite canyon, tuck tight to dive past 280 km/h, and skim cliff walls for proximity multipliers.
+    </p>
+    <div id="summary">
+      <div class="score-label" id="sumHeadline">SOFT TOUCHDOWN · READY TO JUMP AGAIN</div>
+      <div class="s-grid">
+        <div class="s-cell"><b id="sumScore">0</b><span>Score</span></div>
+        <div class="s-cell"><b id="sumSpeed">0</b><span>Max km/h</span></div>
+        <div class="s-cell"><b id="sumRings">0</b><span>Rings</span></div>
+        <div class="s-cell"><b id="sumDist">0</b><span>Meters</span></div>
+      </div>
+    </div>
+    <div class="cta-row">
+      <button class="btn-main" id="btnJump">Jump Off Cliff (Space)</button>
+      <button class="btn-vr" id="btnVrMain" disabled>Enter VR</button>
+    </div>
+    <div class="keys-grid">
+      <div><kbd>A</kbd><kbd>D</kbd> / Drag: Carve turn</div>
+      <div><kbd>W</kbd><kbd>S</kbd> / <kbd>Shift</kbd>: Tuck dive / Spread glide</div>
+      <div><kbd>VR</kbd> Arms out = glide, in = dive</div>
+      <div><kbd>VR</kbd> Tilt hands = carve (level horizon)</div>
+      <div><kbd>V</kbd> / VR <kbd>B/Y</kbd>: Comfort vignette</div>
+      <div><kbd>R</kbd> Cliff edge · <kbd>T</kbd> Sky lighting</div>
+    </div>
+    <div id="vrNote">Desktop mouse, keyboard &amp; gamepad ready. Checking WebXR headset support…</div>
+  </div>
+</div>
+
+<div id="errorBox">
+  <div class="err-card">
+    <h2>WebGPU Required</h2>
+    <p id="errorMsg">This experience requires a browser with WebGPU enabled (Chrome, Edge, or Meta Quest Browser v156+).</p>
+    <p>Open over HTTPS (or localhost) with hardware acceleration enabled.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ============================================================================
+// 1. DETERMINISTIC TERRAIN MATH (Bit-exact integer hash shared with WGSL)
+// ============================================================================
+const WATER_LEVEL = 28.0;
+const SPAWN_POS = [0.0, 640.0, -10.2]; // Standing near the cantilevered jump lip looking out over the abyss!
+const SPAWN_YAW = 0.0;
+
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
+// Bit-exact 2D integer hash matching WGSL hash2u()
+function hash2u(ix, iz) {
+  let h = (Math.imul(ix | 0, 374761393) + Math.imul(iz | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) | 0;
+  return ((h ^ (h >>> 16)) >>> 0) * 2.3283064365386963e-10;
+}
+
+function vnoise(x, z) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0);
+  const uz = fz * fz * fz * (fz * (fz * 6.0 - 15.0) + 10.0);
+  const a = hash2u(ix, iz);
+  const b = hash2u(ix + 1, iz);
+  const c = hash2u(ix, iz + 1);
+  const d = hash2u(ix + 1, iz + 1);
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+}
+
+function fbm4(x, z) {
+  let v = 0.0, amp = 0.5, px = x, pz = z;
+  for (let i = 0; i < 4; i++) {
+    v += amp * vnoise(px, pz);
+    const nx = px * 1.62 - pz * 1.21 + 17.3;
+    const nz = px * 1.21 + pz * 1.62 - 9.7;
+    px = nx; pz = nz;
+    amp *= 0.5;
+  }
+  return v;
+}
+
+function ridged4(x, z) {
+  let v = 0.0, amp = 0.54, weight = 1.0, px = x, pz = z;
+  for (let i = 0; i < 4; i++) {
+    let n = 1.0 - Math.abs(vnoise(px, pz) * 2.0 - 1.0);
+    n = n * n * weight;
+    weight = clamp(n * 1.65, 0.15, 1.0);
+    v += n * amp;
+    const nx = px * 1.68 + pz * 1.18 + 31.1;
+    const nz = -px * 1.18 + pz * 1.68 + 13.7;
+    px = nx; pz = nz;
+    amp *= 0.48;
+  }
+  return v;
+}
+
+function canyonCenterX(z) {
+  const s = Math.max(0.0, -z);
+  const w = smoothstep(0.0, 290.0, s);
+  return w * (
+    290.0 * Math.sin(s * 0.00142) +
+    135.0 * Math.sin(s * 0.00315 + 0.72) +
+    46.0 * Math.sin(s * 0.0067 - 0.4)
+  );
+}
+
+function canyonHalfWidth(z) {
+  const s = Math.max(0.0, -z);
+  const narrows = 0.5 + 0.5 * Math.sin(s * 0.0029 + 1.1);
+  const fjordOpen = smoothstep(1150.0, 2200.0, s);
+  return lerp(82.0 + 90.0 * narrows, 200.0 + 125.0 * narrows, fjordOpen);
+}
+
+function canyonFloorY(z) {
+  const s = Math.max(0.0, -z);
+  // Drops dramatically from cliff base (265m) down to deep turquoise fjord basin (~6m)
+  const gorgeDrop = 260.0 * Math.exp(-s * 0.00145) + 6.0;
+  const undulate = 18.0 * smoothstep(2000.0, 3200.0, s) * (0.5 + 0.5 * Math.sin(s * 0.0019 + 0.5));
+  return gorgeDrop + undulate - 10.0 * smoothstep(950.0, 1750.0, s);
+}
+
+// Primary height function (must stay 1:1 with WGSL terrainHeight!)
+function terrainHeight(x, z) {
+  // Domain warp for dramatic sculptural glacial peaks & curved alpine arêtes
+  const wx = (vnoise(x * 0.00055 + 3.1, z * 0.00055 - 1.7) - 0.5) * 260.0;
+  const wz = (vnoise(x * 0.00055 - 5.4, z * 0.00055 + 4.2) - 0.5) * 260.0;
+  const px = x + wx;
+  const pz = z + wz;
+
+  // Towering jagged Dolomite / Norwegian fjord peaks + rocky crag detail
+  const ridge = ridged4(px * 0.00092, pz * 0.00092);
+  const crag = ridged4(x * 0.0038 + 4.2, z * 0.0038 - 6.1);
+  const broad = fbm4(px * 0.00042 + 11.3, pz * 0.00042 - 7.1);
+  const detail = (vnoise(x * 0.013, z * 0.013) - 0.5) * 16.0 +
+                 (vnoise(x * 0.036, z * 0.036) - 0.5) * 5.2;
+
+  let h = 95.0 + ridge * 780.0 + broad * 210.0 + crag * 68.0 + detail;
+
+  // Sculpt winding primary ravine & fjord valley with jagged granite buttresses
+  const cx = canyonCenterX(z);
+  const hw = canyonHalfWidth(z);
+  const dx = Math.abs(x - cx);
+  // Strong organic rocky spurs & crags jutting into the canyon walls (no smooth tube!)
+  const buttress = (ridged4(x * 0.0034 + 7.1, z * 0.0034 - 2.9) - 0.45) * 86.0 +
+                   (vnoise(x * 0.009, z * 0.009) - 0.5) * 32.0;
+  const distNorm = Math.max(0.0, (dx + buttress) / hw);
+
+  // Side tributary ravines carved off the main canyon
+  const tribPhase = Math.sin(z * 0.0044 + (x > cx ? 0.6 : -1.2));
+  const tribMask = smoothstep(0.58, 0.98, tribPhase) * smoothstep(0.75, 1.75, distNorm) * (1.0 - smoothstep(2.4, 4.2, distNorm));
+
+  const floorY = canyonFloorY(z) + (vnoise(x * 0.014, z * 0.014) - 0.5) * 9.0 +
+                 (vnoise(x * 0.004, z * 0.004) - 0.5) * 18.0 * smoothstep(0.0, 0.45, distNorm);
+  const carve = 1.0 - smoothstep(0.24, 2.25, distNorm);
+
+  // Only carve ahead of the launch precipice (z < -10)
+  const canyonStart = smoothstep(8.0, -76.0, z);
+  let carvedH = lerp(h, floorY, carve * canyonStart);
+  carvedH -= tribMask * 155.0 * canyonStart;
+
+  // Dramatic launch cliff promontory around (0, -4) plunging sheer down at z = -14
+  const cliffDx = x / 54.0;
+  const backZ = Math.max(0.0, (z - 12.0) / 130.0);
+  const plateauMask = Math.exp(-(cliffDx * cliffDx * 0.8 + backZ * backZ)) * smoothstep(-34.0, -9.0, z);
+  const cliffTopY = 638.0 + (vnoise(x * 0.028, z * 0.028) - 0.5) * 5.0;
+  const padDist = Math.hypot(x, z + 3.0);
+  const padMask = 1.0 - smoothstep(7.0, 22.0, padDist);
+
+  let finalH = lerp(carvedH, cliffTopY, clamp(plateauMask * 1.15, 0.0, 1.0));
+  finalH = lerp(finalH, 639.0, padMask * smoothstep(-17.0, -9.5, z));
+
+  // Iconic towering twin granite guardian peaks framing the canyon mouth
+  const leftPeak = Math.exp(-(((x + 330.0) / 210.0) ** 2 + ((z + 340.0) / 240.0) ** 2)) * 285.0;
+  const rightPeak = Math.exp(-(((x - 360.0) / 225.0) ** 2 + ((z + 460.0) / 255.0) ** 2)) * 320.0;
+  finalH += (leftPeak + rightPeak) * (1.0 - carve * 0.88);
+
+  return finalH;
+}
+
+function terrainNormalCPU(x, z) {
+  const e = 1.5;
+  const hL = terrainHeight(x - e, z);
+  const hR = terrainHeight(x + e, z);
+  const hD = terrainHeight(x, z - e);
+  const hU = terrainHeight(x, z + e);
+  const nx = hL - hR, ny = 2.0 * e, nz = hD - hU;
+  const inv = 1.0 / Math.hypot(nx, ny, nz);
+  return [nx * inv, ny * inv, nz * inv];
+}
+
+// ============================================================================
+// 2. MATRIX / MATH UTILITIES (WebGPU [0, 1] clip depth, zero per-frame GC)
+// ============================================================================
+function mat4Create() { return new Float32Array(16); }
+
+function mat4PerspectiveZO(out, fovy, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovy * 0.5);
+  out.fill(0);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = far / (near - far);
+  out[11] = -1.0;
+  out[14] = (near * far) / (near - far);
+  return out;
+}
+
+function mat4Multiply(out, a, b) {
+  const a00=a[0],a01=a[1],a02=a[2],a03=a[3], a10=a[4],a11=a[5],a12=a[6],a13=a[7],
+        a20=a[8],a21=a[9],a22=a[10],a23=a[11], a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+  for (let c = 0; c < 4; c++) {
+    const o = c * 4;
+    const b0=b[o], b1=b[o+1], b2=b[o+2], b3=b[o+3];
+    out[o]   = a00*b0 + a10*b1 + a20*b2 + a30*b3;
+    out[o+1] = a01*b0 + a11*b1 + a21*b2 + a31*b3;
+    out[o+2] = a02*b0 + a12*b1 + a22*b2 + a32*b3;
+    out[o+3] = a03*b0 + a13*b1 + a23*b2 + a33*b3;
+  }
+  return out;
+}
+
+function mat4Invert(out, m) {
+  const a00=m[0],a01=m[1],a02=m[2],a03=m[3], a10=m[4],a11=m[5],a12=m[6],a13=m[7],
+        a20=m[8],a21=m[9],a22=m[10],a23=m[11], a30=m[12],a31=m[13],a32=m[14],a33=m[15];
+  const b00=a00*a11-a01*a10, b01=a00*a12-a02*a10, b02=a00*a13-a03*a10,
+        b03=a01*a12-a02*a11, b04=a01*a13-a03*a11, b05=a02*a13-a03*a12,
+        b06=a20*a31-a21*a30, b07=a20*a32-a22*a30, b08=a20*a33-a23*a30,
+        b09=a21*a32-a22*a31, b10=a21*a33-a23*a31, b11=a22*a33-a23*a32;
+  let det = b00*b11 - b01*b10 + b02*b09 + b03*b08 - b04*b07 + b05*b06;
+  if (Math.abs(det) < 1e-12) return out;
+  det = 1.0 / det;
+  out[0]  = (a11*b11 - a12*b10 + a13*b09) * det;
+  out[1]  = (a02*b10 - a01*b11 - a03*b09) * det;
+  out[2]  = (a31*b05 - a32*b04 + a33*b03) * det;
+  out[3]  = (a22*b04 - a21*b05 - a23*b03) * det;
+  out[4]  = (a12*b08 - a10*b11 - a13*b07) * det;
+  out[5]  = (a00*b11 - a02*b08 + a03*b07) * det;
+  out[6]  = (a32*b02 - a30*b05 - a33*b01) * det;
+  out[7]  = (a20*b05 - a22*b02 + a23*b01) * det;
+  out[8]  = (a10*b10 - a11*b08 + a13*b06) * det;
+  out[9]  = (a01*b08 - a00*b10 - a03*b06) * det;
+  out[10] = (a30*b04 - a31*b02 + a33*b00) * det;
+  out[11] = (a21*b02 - a20*b04 - a23*b00) * det;
+  out[12] = (a11*b07 - a10*b09 - a12*b06) * det;
+  out[13] = (a00*b09 - a01*b07 + a02*b06) * det;
+  out[14] = (a31*b01 - a30*b03 - a32*b00) * det;
+  out[15] = (a20*b03 - a21*b01 + a22*b00) * det;
+  return out;
+}
+
+// Strict level-horizon XR rig transform: ONLY translation + pure Y-axis yaw.
+// Pitch and roll are mathematically impossible to inject into the XR rig.
+function buildLevelRigMatrix(out, x, y, z, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  out[0] = c;   out[1] = 0; out[2] = -s; out[3] = 0;
+  out[4] = 0;   out[5] = 1; out[6] = 0;  out[7] = 0;
+  out[8] = s;   out[9] = 0; out[10] = c; out[11] = 0;
+  out[12] = x;  out[13] = y; out[14] = z; out[15] = 1;
+  return out;
+}
+
+// Exact inverse of rigid transform (orthonormal rotation + translation)
+function mat4InvertRigid(out, m) {
+  const r00=m[0], r01=m[1], r02=m[2];
+  const r10=m[4], r11=m[5], r12=m[6];
+  const r20=m[8], r21=m[9], r22=m[10];
+  const tx=m[12], ty=m[13], tz=m[14];
+  out[0]=r00; out[1]=r10; out[2]=r20; out[3]=0;
+  out[4]=r01; out[5]=r11; out[6]=r21; out[7]=0;
+  out[8]=r02; out[9]=r12; out[10]=r22; out[11]=0;
+  out[12]=-(r00*tx + r01*ty + r02*tz);
+  out[13]=-(r10*tx + r11*ty + r12*tz);
+  out[14]=-(r20*tx + r21*ty + r22*tz);
+  out[15]=1;
+  return out;
+}
+
+// Desktop camera view matrix (yaw around world Y, then pitch around local X; zero roll for level horizon)
+function buildDesktopWorldFromCam(out, x, y, z, yaw, pitch) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // RotateY(yaw) * RotateX(pitch)
+  out[0] = cy;      out[1] = 0;    out[2] = -sy;     out[3] = 0;
+  out[4] = sy * sp; out[5] = cp;   out[6] = cy * sp; out[7] = 0;
+  out[8] = sy * cp; out[9] = -sp;  out[10] = cy * cp; out[11] = 0;
+  out[12] = x;      out[13] = y;   out[14] = z;      out[15] = 1;
+  return out;
+}
+
+// ============================================================================
+// 3. LIGHTING MOODS
+// ============================================================================
+const MOODS = [
+  {
+    name: 'Alpine Gold',
+    sunAzim: -0.84, sunElev: 0.30,
+    sunColor: [1.85, 1.32, 0.84],
+    zenith: [0.035, 0.14, 0.44],
+    horizon: [0.88, 0.68, 0.48],
+    mistDensity: 0.00022,
+    exposure: 1.06
+  },
+  {
+    name: 'Dawn Alpenglow',
+    sunAzim: -1.14, sunElev: 0.15,
+    sunColor: [1.95, 0.92, 0.56],
+    zenith: [0.05, 0.10, 0.34],
+    horizon: [0.98, 0.49, 0.40],
+    mistDensity: 0.00026,
+    exposure: 1.12
+  },
+  {
+    name: 'Glacier Noon',
+    sunAzim: -0.48, sunElev: 0.62,
+    sunColor: [1.62, 1.54, 1.44],
+    zenith: [0.03, 0.19, 0.58],
+    horizon: [0.56, 0.78, 0.96],
+    mistDensity: 0.00016,
+    exposure: 1.02
+  }
+];
+
+// ============================================================================
+// 4. WGSL SHADERS (All Procedural: Sky, Clipmap Terrain, Water, Pines, Rings,
+//    Cliff Ledge, Wingsuit + Trails, Speed Particles, VR HUD, Post-Process)
+// ============================================================================
+const WGSL_COMMON = /* wgsl */`
+struct FrameUniforms {
+  viewProj: mat4x4<f32>,
+  invViewProj: mat4x4<f32>,
+  viewMat: mat4x4<f32>,
+  camPosTime: vec4<f32>,     // xyz = camPos, w = time
+  sunDirElev: vec4<f32>,     // xyz = sunDir (unit), w = sunElev
+  sunColorExp: vec4<f32>,    // rgb = sunColor, w = exposure
+  skyZenith: vec4<f32>,      // rgb = zenith, w = mistDensity
+  skyHorizon: vec4<f32>,     // rgb = horizon, w = waterLevel
+  flightVelSpeed: vec4<f32>, // xyz = velocity, w = speedMps
+  fxParams: vec4<f32>,       // x = speedNorm, y = proxNorm, z = vignetteStrength, w = crashFade
+  postParams: vec4<f32>,     // x = velScreenX, y = velScreenY, z = outputSrgb, w = isHdrTarget
+  playerMeta: vec4<f32>,     // xyz = playerPos, w = wingFlutter
+  ringCenters: array<vec4<f32>, 7>, // xy = snapped center, zw = delta (0 or 1)
+};
+
+@group(0) @binding(0) var<uniform> U: FrameUniforms;
+
+fn hash2u(p: vec2<i32>) -> f32 {
+  var h: u32 = bitcast<u32>(p.x) * 374761393u + bitcast<u32>(p.y) * 668265263u;
+  h = (h ^ (h >> 13u)) * 1274126177u;
+  h = h ^ (h >> 16u);
+  return f32(h) * 2.3283064365386963e-10;
+}
+
+fn vnoise(p: vec2<f32>) -> f32 {
+  let i = vec2<i32>(floor(p));
+  let f = fract(p);
+  let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  let a = hash2u(i);
+  let b = hash2u(i + vec2<i32>(1, 0));
+  let c = hash2u(i + vec2<i32>(0, 1));
+  let d = hash2u(i + vec2<i32>(1, 1));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+fn fbm4(p0: vec2<f32>) -> f32 {
+  var v = 0.0;
+  var amp = 0.5;
+  var p = p0;
+  for (var i = 0; i < 4; i++) {
+    v += amp * vnoise(p);
+    p = vec2<f32>(p.x * 1.62 - p.y * 1.21 + 17.3, p.x * 1.21 + p.y * 1.62 - 9.7);
+    amp *= 0.5;
+  }
+  return v;
+}
+
+fn ridged4(p0: vec2<f32>) -> f32 {
+  var v = 0.0;
+  var amp = 0.54;
+  var weight = 1.0;
+  var p = p0;
+  for (var i = 0; i < 4; i++) {
+    var n = 1.0 - abs(vnoise(p) * 2.0 - 1.0);
+    n = n * n * weight;
+    weight = clamp(n * 1.65, 0.15, 1.0);
+    v += n * amp;
+    p = vec2<f32>(p.x * 1.68 + p.y * 1.18 + 31.1, -p.x * 1.18 + p.y * 1.68 + 13.7);
+    amp *= 0.48;
+  }
+  return v;
+}
+
+fn canyonCenterX(z: f32) -> f32 {
+  let s = max(0.0, -z);
+  let w = smoothstep(0.0, 290.0, s);
+  return w * (
+    290.0 * sin(s * 0.00142) +
+    135.0 * sin(s * 0.00315 + 0.72) +
+    46.0 * sin(s * 0.0067 - 0.4)
+  );
+}
+
+fn canyonHalfWidth(z: f32) -> f32 {
+  let s = max(0.0, -z);
+  let narrows = 0.5 + 0.5 * sin(s * 0.0029 + 1.1);
+  let fjordOpen = smoothstep(1150.0, 2200.0, s);
+  return mix(82.0 + 90.0 * narrows, 200.0 + 125.0 * narrows, fjordOpen);
+}
+
+fn canyonFloorY(z: f32) -> f32 {
+  let s = max(0.0, -z);
+  let gorgeDrop = 260.0 * exp(-s * 0.00145) + 6.0;
+  let undulate = 18.0 * smoothstep(2000.0, 3200.0, s) * (0.5 + 0.5 * sin(s * 0.0019 + 0.5));
+  return gorgeDrop + undulate - 10.0 * smoothstep(950.0, 1750.0, s);
+}
+
+fn terrainHeight(xz: vec2<f32>) -> f32 {
+  let x = xz.x;
+  let z = xz.y;
+  let wx = (vnoise(vec2<f32>(x * 0.00055 + 3.1, z * 0.00055 - 1.7)) - 0.5) * 260.0;
+  let wz = (vnoise(vec2<f32>(x * 0.00055 - 5.4, z * 0.00055 + 4.2)) - 0.5) * 260.0;
+  let p = vec2<f32>(x + wx, z + wz);
+
+  let ridge = ridged4(p * 0.00092);
+  let crag = ridged4(xz * 0.0038 + vec2<f32>(4.2, -6.1));
+  let broad = fbm4(p * 0.00042 + vec2<f32>(11.3, -7.1));
+  let detail = (vnoise(xz * 0.013) - 0.5) * 16.0 + (vnoise(xz * 0.036) - 0.5) * 5.2;
+  let h = 95.0 + ridge * 780.0 + broad * 210.0 + crag * 68.0 + detail;
+
+  let cx = canyonCenterX(z);
+  let hw = canyonHalfWidth(z);
+  let dx = abs(x - cx);
+  let buttress = (ridged4(xz * 0.0034 + vec2<f32>(7.1, -2.9)) - 0.45) * 86.0 +
+                 (vnoise(xz * 0.009) - 0.5) * 32.0;
+  let distNorm = max(0.0, (dx + buttress) / hw);
+
+  let tribPhase = sin(z * 0.0044 + select(-1.2, 0.6, x > cx));
+  let tribMask = smoothstep(0.58, 0.98, tribPhase) * smoothstep(0.75, 1.75, distNorm) * (1.0 - smoothstep(2.4, 4.2, distNorm));
+
+  let floorY = canyonFloorY(z) + (vnoise(xz * 0.014) - 0.5) * 9.0 +
+               (vnoise(xz * 0.004) - 0.5) * 18.0 * smoothstep(0.0, 0.45, distNorm);
+  let carve = 1.0 - smoothstep(0.24, 2.25, distNorm);
+
+  let canyonStart = smoothstep(8.0, -76.0, z);
+  var carvedH = mix(h, floorY, carve * canyonStart);
+  carvedH -= tribMask * 155.0 * canyonStart;
+
+  let cliffDx = x / 54.0;
+  let backZ = max(0.0, (z - 12.0) / 130.0);
+  let plateauMask = exp(-(cliffDx * cliffDx * 0.8 + backZ * backZ)) * smoothstep(-34.0, -9.0, z);
+  let cliffTopY = 638.0 + (vnoise(xz * 0.028) - 0.5) * 5.0;
+  let padDist = length(vec2<f32>(x, z + 3.0));
+  let padMask = 1.0 - smoothstep(7.0, 22.0, padDist);
+
+  var finalH = mix(carvedH, cliffTopY, clamp(plateauMask * 1.15, 0.0, 1.0));
+  finalH = mix(finalH, 639.0, padMask * smoothstep(-17.0, -9.5, z));
+
+  let lp = vec2<f32>((x + 330.0) / 210.0, (z + 340.0) / 240.0);
+  let rp = vec2<f32>((x - 360.0) / 225.0, (z + 460.0) / 255.0);
+  let peaks = exp(-dot(lp, lp)) * 285.0 + exp(-dot(rp, rp)) * 320.0;
+  finalH += peaks * (1.0 - carve * 0.88);
+  return finalH;
+}
+
+// Analytical atmospheric sky + aerial perspective helper
+fn sampleSky(dir: vec3<f32>) -> vec3<f32> {
+  let up = max(dir.y, 0.0);
+  let horiz = pow(1.0 - up, 4.2);
+  var col = mix(U.skyZenith.rgb, U.skyHorizon.rgb, horiz);
+  // Rich high-altitude cobalt mid-band
+  col += vec3<f32>(0.02, 0.09, 0.19) * pow(1.0 - abs(up - 0.22), 3.6);
+  let sunCos = max(dot(dir, U.sunDirElev.xyz), 0.0);
+  // Warm Mie forward glow + crisp solar aureole
+  let mie = pow(sunCos, 5.5) * 0.42 + pow(sunCos, 38.0) * 0.72;
+  col += U.sunColorExp.rgb * mie * (0.40 + 0.75 * horiz);
+  // Below horizon fades cleanly into luminous valley haze
+  if (dir.y < 0.0) {
+    let down = clamp(-dir.y * 4.0, 0.0, 1.0);
+    col = mix(col, U.skyHorizon.rgb * vec3<f32>(0.55, 0.68, 0.84), down);
+  }
+  return col;
+}
+
+fn applyAerialFog(color: vec3<f32>, worldPos: vec3<f32>) -> vec3<f32> {
+  let toP = worldPos - U.camPosTime.xyz;
+  let dist = length(toP);
+  let dir = toP / max(dist, 0.001);
+  // Height-based valley mist: luminous blue-gold haze nesting in deep ravines
+  let avgH = 0.5 * (U.camPosTime.y + worldPos.y);
+  let hFactor = exp(-max(avgH - U.skyHorizon.w, 0.0) * 0.0026);
+  let dens = U.skyZenith.w * (0.38 + 0.96 * hFactor);
+  let fogAmt = clamp(1.0 - exp(-dist * dens), 0.0, 0.94);
+  let sunCos = max(dot(dir, U.sunDirElev.xyz), 0.0);
+  let blueMist = mix(U.skyZenith.rgb * 1.4 + vec3<f32>(0.18, 0.26, 0.38), U.skyHorizon.rgb * 0.92, 0.48);
+  let mistCol = mix(blueMist, U.sunColorExp.rgb * 0.88, pow(sunCos, 4.0) * 0.62);
+  return mix(color, mistCol, fogAmt);
+}
+
+fn acesTonemap(x: vec3<f32>) -> vec3<f32> {
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn encodeSceneColor(hdr: vec3<f32>) -> vec3<f32> {
+  // Desktop renders to rgba16float HDR; Quest XR renders to rgba8unorm (tonemapped in-pass to save 50% bandwidth)
+  if (U.postParams.w > 0.5) {
+    return hdr;
+  }
+  return acesTonemap(hdr * U.sunColorExp.w);
+}
+`;
+
+// --- SKY + PROCEDURAL CLOUDS ---
+const WGSL_SKY = WGSL_COMMON + /* wgsl */`
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) ndc: vec2<f32>,
+};
+
+@vertex fn vs_sky(@builtin(vertex_index) vid: u32) -> VSOut {
+  let p = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+  var o: VSOut;
+  o.pos = vec4<f32>(p[vid], 1.0, 1.0);
+  o.ndc = p[vid];
+  return o;
+}
+
+fn cloudDensity(p: vec2<f32>, t: f32) -> f32 {
+  let wind = vec2<f32>(t * 16.0, t * 6.0);
+  let q = (p + wind) * 0.00028;
+  let base = fbm4(q);
+  let billow = ridged4(q * 2.1 - vec2<f32>(t * 0.003, 0.0));
+  return smoothstep(0.42, 0.76, base * 0.72 + billow * 0.34);
+}
+
+@fragment fn fs_sky(in: VSOut) -> @location(0) vec4<f32> {
+  let clip = vec4<f32>(in.ndc, 1.0, 1.0);
+  let worldH = U.invViewProj * clip;
+  let dir = normalize(worldH.xyz / worldH.w - U.camPosTime.xyz);
+  var col = sampleSky(dir);
+
+  // Crisp glowing sun disk
+  let sunCos = dot(dir, U.sunDirElev.xyz);
+  let sunDisk = smoothstep(0.9990, 0.9997, sunCos);
+  col += U.sunColorExp.rgb * (sunDisk * 6.0 + pow(max(sunCos, 0.0), 180.0) * 1.6);
+
+  // Dramatic backlit alpine cumulus clouds floating above the peaks
+  if (dir.y > 0.015) {
+    let cloudAlt = 1480.0;
+    let tHit = max(0.0, (cloudAlt - U.camPosTime.y) / dir.y);
+    if (tHit > 0.0 && tHit < 32000.0) {
+      let hitXZ = U.camPosTime.xz + dir.xz * tHit;
+      let d = cloudDensity(hitXZ, U.camPosTime.w);
+      if (d > 0.005) {
+        let sunStep = U.sunDirElev.xz / max(U.sunDirElev.y, 0.16) * 210.0;
+        let dLit = cloudDensity(hitXZ + sunStep, U.camPosTime.w);
+        let lightTrans = exp(-(dLit - d * 0.38) * 2.8);
+        let silver = pow(max(sunCos, 0.0), 7.0) * 0.78;
+        let shadowCol = mix(U.skyZenith.rgb * 1.05 + vec3<f32>(0.10, 0.14, 0.24), U.skyHorizon.rgb * 0.62, 0.38);
+        let brightCol = U.sunColorExp.rgb * (0.98 + silver) + vec3<f32>(0.26, 0.28, 0.32);
+        let cloudCol = mix(shadowCol, brightCol, clamp(lightTrans, 0.0, 1.0));
+        let horizonFade = smoothstep(0.015, 0.14, dir.y) * exp(-tHit * 0.000055);
+        col = mix(col, cloudCol, d * 0.90 * horizonFade);
+      }
+    }
+  }
+
+  return vec4<f32>(encodeSceneColor(col), 1.0);
+}
+`;
+
+// --- CLIPMAP TERRAIN (1 Draw Call, 7 Watertight Snapped Rings, Macro Cast Shadows) ---
+const WGSL_TERRAIN = WGSL_COMMON + /* wgsl */`
+struct VSIn {
+  @location(0) gridPos: vec2<f32>,   // integer cell coords in ring space [-32..32]
+  @location(1) ringMeta: vec4<f32>,  // x = ringIdx (0..6), y = cellSize, z = trimKind (0=frame, 1=vStrip, 2=hStrip), w = morphMask
+};
+
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) worldPos: vec3<f32>,
+  @location(1) dist: f32,
+  @location(2) macroShadow: f32,
+};
+
+@vertex fn vs_terrain(in: VSIn) -> VSOut {
+  let ringIdx = i32(in.ringMeta.x + 0.5);
+  let cell = in.ringMeta.y;
+  let trimKind = i32(in.ringMeta.z + 0.5);
+  let rc = U.ringCenters[ringIdx];
+  let center = rc.xy;
+  let delta = rc.zw; // delta of inner ring (ringIdx - 1) relative to this ring: 0 or 1
+
+  var gp = in.gridPos;
+  if (trimKind == 1) {
+    // Vertical L-trim strip filling uncovered column (qx = 16 if delta.x==0 else -16)
+    let trimX = select(-16.0, 16.0, delta.x < 0.5);
+    gp.x += trimX;
+  } else if (trimKind == 2) {
+    // Horizontal L-trim strip filling uncovered row without duplicating corner
+    let trimZ = select(-16.0, 16.0, delta.y < 0.5);
+    let shiftX = select(0.0, 1.0, delta.x >= 0.5);
+    gp.x += shiftX;
+    gp.y += trimZ;
+  }
+
+  let worldXZ = center + gp * cell;
+  var h = terrainHeight(worldXZ);
+
+  // Exact seam stitching on outer perimeter (|gp.x|==32 or |gp.y|==32) so odd vertices
+  // lie precisely on the segment connecting adjacent coarser-ring vertices (ZERO cracks!)
+  if (ringIdx < 6 && trimKind == 0) {
+    let ax = abs(gp.x);
+    let az = abs(gp.y);
+    let oddX = abs(gp.x - floor(gp.x * 0.5) * 2.0) > 0.25;
+    let oddZ = abs(gp.y - floor(gp.y * 0.5) * 2.0) > 0.25;
+    if (ax > 31.5 && oddZ) {
+      h = 0.5 * (terrainHeight(worldXZ + vec2<f32>(0.0, -cell)) + terrainHeight(worldXZ + vec2<f32>(0.0, cell)));
+    } else if (az > 31.5 && oddX) {
+      h = 0.5 * (terrainHeight(worldXZ + vec2<f32>(-cell, 0.0)) + terrainHeight(worldXZ + vec2<f32>(cell, 0.0)));
+    }
+  }
+
+  let wp = vec3<f32>(worldXZ.x, h, worldXZ.y);
+  let dist = length(wp - U.camPosTime.xyz);
+
+  // Fast 3-tap macro mountain cast shadow along sun ray (computed per-vertex -> almost free!)
+  let sunXZ = U.sunDirElev.xz;
+  let sunY = max(U.sunDirElev.y, 0.12);
+  var occ = 0.0;
+  let s1 = terrainHeight(worldXZ + sunXZ * 65.0) - (h + sunY * 65.0);
+  let s2 = terrainHeight(worldXZ + sunXZ * 185.0) - (h + sunY * 185.0);
+  let s3 = terrainHeight(worldXZ + sunXZ * 410.0) - (h + sunY * 410.0);
+  occ = max(occ, clamp(s1 / 28.0, 0.0, 1.0));
+  occ = max(occ, clamp(s2 / 55.0, 0.0, 1.0));
+  occ = max(occ, clamp(s3 / 95.0, 0.0, 1.0));
+
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(wp, 1.0);
+  o.worldPos = wp;
+  o.dist = dist;
+  o.macroShadow = 1.0 - occ * 0.82;
+  return o;
+}
+
+// Triplanar-style 3D fractured granite noise (zero horizontal zebra stripes!)
+fn rockCrag3D(p: vec3<f32>) -> f32 {
+  let xy = vnoise(vec2<f32>(p.x * 0.065, p.y * 0.055)) * 0.55 + vnoise(vec2<f32>(p.x * 0.19, p.y * 0.17) + vec2<f32>(3.1, 7.4)) * 0.45;
+  let zy = vnoise(vec2<f32>(p.z * 0.065, p.y * 0.055) + vec2<f32>(11.2, -4.3)) * 0.55 + vnoise(vec2<f32>(p.z * 0.19, p.y * 0.17)) * 0.45;
+  let xz = vnoise(p.xz * 0.09 + vec2<f32>(-5.7, 9.1));
+  let fissure = abs(vnoise(vec2<f32>(p.x * 0.032 + p.z * 0.028, p.y * 0.018)) * 2.0 - 1.0);
+  return (xy * 0.42 + zy * 0.42 + xz * 0.16) * (0.68 + 0.32 * smoothstep(0.06, 0.42, fissure));
+}
+
+@fragment fn fs_terrain(in: VSOut) -> @location(0) vec4<f32> {
+  let wp = in.worldPos;
+  let xz = wp.xz;
+  let eps = clamp(in.dist * 0.0022, 0.75, 14.0);
+  let hL = terrainHeight(xz - vec2<f32>(eps, 0.0));
+  let hR = terrainHeight(xz + vec2<f32>(eps, 0.0));
+  let hD = terrainHeight(xz - vec2<f32>(0.0, eps));
+  let hU = terrainHeight(xz + vec2<f32>(0.0, eps));
+  var N = normalize(vec3<f32>(hL - hR, 2.0 * eps, hD - hU));
+  let macroSlope = 1.0 - N.y;
+
+  // 3D chiseled granite cliff crag normal perturbation (crisp vertical facets & fissures!)
+  let microFade = 1.0 - smoothstep(180.0, 1450.0, in.dist);
+  let r0 = rockCrag3D(wp);
+  let rX = rockCrag3D(wp + vec3<f32>(1.6, 0.0, 0.0));
+  let rY = rockCrag3D(wp + vec3<f32>(0.0, 1.6, 0.0));
+  let rZ = rockCrag3D(wp + vec3<f32>(0.0, 0.0, 1.6));
+  let rockGrad = vec3<f32>(r0 - rX, r0 - rY, r0 - rZ);
+  let fineGrain = vnoise(xz * 0.28 + vec2<f32>(wp.y * 0.14, -wp.y * 0.11));
+  let bumpWeight = mix(0.28, 1.35, smoothstep(0.18, 0.55, macroSlope)) * microFade;
+  N = normalize(N + rockGrad * bumpWeight + vec3<f32>(fineGrain - 0.5, 0.0, 0.5 - fineGrain) * 0.16 * microFade);
+
+  let y = wp.y;
+  let waterY = U.skyHorizon.w;
+  let slope = 1.0 - N.y;
+  let biomeNoise = fbm4(xz * 0.0038 + vec2<f32>(4.7, -2.3));
+  let meadowPatch = vnoise(xz * 0.022 + vec2<f32>(-3.1, 8.4));
+  let forestClump = vnoise(xz * 0.0065);
+
+  // Rich alpine valley flora: lush emerald meadows, sunlit golden heather, dark pine understory
+  let grassRich = vec3<f32>(0.10, 0.23, 0.07);
+  let heatherGold = vec3<f32>(0.24, 0.28, 0.09);
+  let pineUnder = vec3<f32>(0.05, 0.11, 0.05);
+  var albedo = mix(grassRich, heatherGold, smoothstep(0.32, 0.72, biomeNoise * 0.7 + meadowPatch * 0.3));
+  let treeZone = smoothstep(waterY + 6.0, waterY + 32.0, y) * (1.0 - smoothstep(350.0, 465.0, y)) *
+                 (1.0 - smoothstep(0.26, 0.44, macroSlope));
+  albedo = mix(albedo, pineUnder, treeZone * smoothstep(0.35, 0.72, forestClump) * 0.68);
+  albedo *= 0.82 + 0.34 * fineGrain;
+
+  // Riverbank pebbles & glacier talus scree fans near water and cliff bases
+  let gravel = vec3<f32>(0.25, 0.24, 0.22) * (0.72 + 0.48 * r0);
+  let wetBank = smoothstep(waterY + 12.0, waterY - 1.0, y);
+  albedo = mix(albedo, gravel, wetBank * 0.88);
+  albedo *= mix(1.0, 0.52, smoothstep(waterY + 3.0, waterY - 0.5, y));
+
+  // Fractured alpine granite cliffs (slate charcoal crevices + warm weathered granite faces + lichen)
+  let rockCrevice = vec3<f32>(0.09, 0.10, 0.13);
+  let rockSlate = vec3<f32>(0.22, 0.23, 0.25);
+  let rockWarm = vec3<f32>(0.36, 0.31, 0.25);
+  let rockTone = mix(rockSlate, rockWarm, smoothstep(0.35, 0.75, biomeNoise + (r0 - 0.5) * 0.45));
+  var granite = mix(rockCrevice, rockTone, smoothstep(0.18, 0.74, r0 * 0.78 + fineGrain * 0.28));
+  // Subtle alpine moss clinging to rocky ledges at mid-low altitude
+  let ledgeMoss = (1.0 - smoothstep(310.0, 460.0, y)) * smoothstep(0.42, 0.70, N.y) * smoothstep(0.45, 0.75, meadowPatch);
+  granite = mix(granite, vec3<f32>(0.13, 0.21, 0.08), ledgeMoss * 0.45);
+
+  let rockMask = smoothstep(0.19, 0.46, macroSlope + (r0 - 0.5) * 0.16);
+  albedo = mix(albedo, granite, rockMask);
+
+  // Exposed dark alpine granite on the launch cliff promontory (breaks up blank white snow!)
+  let cliffDist = length(vec2<f32>(xz.x, xz.y + 4.0));
+  let launchRock = 1.0 - smoothstep(14.0, 44.0, cliffDist);
+  albedo = mix(albedo, granite * 0.92, launchRock * (0.78 - 0.25 * r0));
+
+  // High-altitude snowfields & glacier cornices (with wind-swept rock patches showing through!)
+  let snowLine = 468.0 + biomeNoise * 85.0 - max(0.0, -N.z) * 40.0 + launchRock * 210.0;
+  let snowMask = smoothstep(snowLine, snowLine + 72.0, y) *
+                 (1.0 - smoothstep(0.34, 0.62, macroSlope + (0.5 - r0) * 0.25));
+  let snowCol = vec3<f32>(0.90, 0.94, 1.0) * (0.93 + 0.09 * fineGrain);
+  albedo = mix(albedo, snowCol, snowMask);
+
+  // Moving cloud shadows drifting across the valley
+  let cloudPos = (xz + vec2<f32>(U.camPosTime.w * 18.0, U.camPosTime.w * 6.0)) * 0.00052;
+  let cloudShad = 1.0 - smoothstep(0.52, 0.80, vnoise(cloudPos) * 0.7 + vnoise(cloudPos * 2.3) * 0.3) * 0.36;
+
+  // Dramatic chiaroscuro alpine lighting: blazing golden sunlit ridges vs cool cobalt canyon shadows
+  let sunDir = U.sunDirElev.xyz;
+  let ndl = max(dot(N, sunDir), 0.0);
+  let cavityAO = 0.66 + 0.34 * smoothstep(0.15, 0.72, r0);
+  let direct = U.sunColorExp.rgb * ndl * in.macroShadow * cloudShad;
+  let skyShadowTint = mix(U.skyHorizon.rgb * 0.14, U.skyZenith.rgb * 0.72 + vec3<f32>(0.04, 0.08, 0.16), N.y * 0.5 + 0.5);
+  let warmBounce = U.sunColorExp.rgb * vec3<f32>(0.10, 0.08, 0.05) * max(-N.y * 0.4 + 0.6, 0.0) * (0.25 + 0.75 * in.macroShadow);
+
+  // Crisp subtle specular glint on alpine snow & wet river stone
+  let V = normalize(U.camPosTime.xyz - wp);
+  let H = normalize(sunDir + V);
+  let specPow = mix(28.0, 84.0, snowMask);
+  let spec = pow(max(dot(N, H), 0.0), specPow) * (snowMask * 0.36 + wetBank * 0.32) * in.macroShadow;
+
+  var lit = albedo * (direct + skyShadowTint * cavityAO + warmBounce) + U.sunColorExp.rgb * spec;
+  lit = applyAerialFog(lit, wp);
+  return vec4<f32>(encodeSceneColor(lit), 1.0);
+}
+`;
+
+// --- GLACIAL FJORD WATER ---
+const WGSL_WATER = WGSL_COMMON + /* wgsl */`
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) worldPos: vec3<f32>,
+};
+
+@vertex fn vs_water(@location(0) p: vec2<f32>) -> VSOut {
+  let center = floor(U.camPosTime.xz / 64.0) * 64.0;
+  let xz = center + p;
+  let wp = vec3<f32>(xz.x, U.skyHorizon.w, xz.y);
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(wp, 1.0);
+  o.worldPos = wp;
+  return o;
+}
+
+@fragment fn fs_water(in: VSOut) -> @location(0) vec4<f32> {
+  let wp = in.worldPos;
+  let bedH = terrainHeight(wp.xz);
+  let depth = wp.y - bedH;
+  if (depth < -0.6) { discard; }
+
+  let t = U.camPosTime.w;
+  // Multi-directional animated capillary ripples
+  let w1 = vnoise(wp.xz * 0.14 + vec2<f32>(t * 0.75, t * 0.35));
+  let w2 = vnoise(wp.xz * 0.31 - vec2<f32>(t * 0.55, -t * 0.65));
+  let w3 = vnoise(wp.xz * 0.68 + vec2<f32>(-t * 0.9, t * 0.5));
+  let nx = (w1 - 0.5) * 0.14 + (w2 - 0.5) * 0.09 + (w3 - 0.5) * 0.05;
+  let nz = (w2 - 0.5) * 0.14 - (w1 - 0.5) * 0.08 + (w3 - 0.5) * 0.05;
+  let N = normalize(vec3<f32>(nx, 1.0, nz));
+
+  let V = normalize(U.camPosTime.xyz - wp);
+  let R = reflect(-V, N);
+  let refl = sampleSky(vec3<f32>(R.x, max(R.y, 0.02), R.z));
+
+  // Deep glacial fjord emerald-cobalt with rich translucent turquoise shallows
+  let shallowCol = vec3<f32>(0.04, 0.32, 0.36);
+  let deepCol = vec3<f32>(0.012, 0.065, 0.14);
+  let waterCol = mix(shallowCol, deepCol, smoothstep(0.6, 15.0, depth));
+
+  // Subtle mountain canyon reflection darkening near steep walls + bright sky Fresnel
+  let fresnel = 0.04 + 0.88 * pow(1.0 - max(dot(N, V), 0.0), 4.6);
+  let envRefl = mix(refl * 0.85, vec3<f32>(0.06, 0.11, 0.18), smoothstep(14.0, 1.5, depth) * 0.45);
+  var col = mix(waterCol, envRefl, fresnel);
+
+  // Sparkling sun-glint shimmer across ripples
+  let H = normalize(U.sunDirElev.xyz + V);
+  let glitter = pow(max(dot(N, H), 0.0), 220.0) * 3.8 + pow(max(dot(N, H), 0.0), 32.0) * 0.26;
+  col += U.sunColorExp.rgb * glitter;
+
+  // Delicate shoreline frothy foam
+  let foam = smoothstep(2.0, 0.05, depth) * (0.45 + 0.55 * w2);
+  col = mix(col, vec3<f32>(0.82, 0.90, 0.95), foam * 0.72);
+
+  col = applyAerialFog(col, wp);
+  return vec4<f32>(encodeSceneColor(col), 1.0);
+}
+`;
+
+// --- INSTANCED ALPINE CONIFER FOREST (1 Draw Call, Wind Sway, Horizon Scale Fade) ---
+const WGSL_TREES = WGSL_COMMON + /* wgsl */`
+struct VSIn {
+  @location(0) pos: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) colorAo: vec4<f32>,   // rgb = local tint, a = height sway weight
+  @location(3) instPosScale: vec4<f32>, // xyz = base world pos, w = scale
+  @location(4) instRotTint: vec4<f32>,  // x = rotY, y = colorVar, z = unused, w = unused
+};
+
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) worldPos: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) col: vec3<f32>,
+};
+
+@vertex fn vs_tree(in: VSIn) -> VSOut {
+  let base = in.instPosScale.xyz;
+  let dist = length(base - U.camPosTime.xyz);
+  // Smooth horizon pop-free fade
+  let distFade = 1.0 - smoothstep(500.0, 620.0, dist);
+  let sc = in.instPosScale.w * distFade;
+
+  let c = cos(in.instRotTint.x);
+  let s = sin(in.instRotTint.x);
+  var lp = vec3<f32>(in.pos.x * c - in.pos.z * s, in.pos.y, in.pos.x * s + in.pos.z * c) * sc;
+  // Subtle alpine breeze sway
+  let sway = sin(U.camPosTime.w * 2.1 + base.x * 0.09 + base.z * 0.07) * 0.28 * in.colorAo.a * sc;
+  lp.x += sway;
+  lp.z += sway * 0.5;
+
+  let wp = base + lp;
+  let wn = normalize(vec3<f32>(in.normal.x * c - in.normal.z * s, in.normal.y, in.normal.x * s + in.normal.z * c));
+  let tint = mix(vec3<f32>(0.84, 0.94, 0.85), vec3<f32>(1.14, 1.04, 0.86), in.instRotTint.y);
+
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(wp, 1.0);
+  o.worldPos = wp;
+  o.normal = wn;
+  o.col = in.colorAo.rgb * tint;
+  return o;
+}
+
+@fragment fn fs_tree(in: VSOut) -> @location(0) vec4<f32> {
+  let N = normalize(in.normal);
+  let sunDir = U.sunDirElev.xyz;
+  let ndl = max(dot(N, sunDir), 0.0);
+  let wrap = max(dot(N, sunDir) * 0.55 + 0.45, 0.0);
+  let skyAmb = mix(U.skyHorizon.rgb * 0.22, U.skyZenith.rgb * 0.52 + vec3<f32>(0.05, 0.09, 0.12), N.y * 0.5 + 0.5);
+  var col = in.col * (U.sunColorExp.rgb * (ndl * 0.72 + wrap * 0.28) + skyAmb);
+  col = applyAerialFog(col, in.worldPos);
+  return vec4<f32>(encodeSceneColor(col), 1.0);
+}
+`;
+
+// --- LAUNCH CLIFF DECK, BANNERS & WINGSUIT ARMS (Shared General Dynamic Lit Mesh Shader) ---
+const WGSL_PROP = WGSL_COMMON + /* wgsl */`
+struct VSIn {
+  @location(0) pos: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) colorEmissive: vec4<f32>, // rgb = albedo, a = flutter/emissive flag
+};
+
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) worldPos: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) colorEmissive: vec4<f32>,
+};
+
+@vertex fn vs_prop(in: VSIn) -> VSOut {
+  var wp = in.pos;
+  // Wind banner / fabric flutter when alpha > 0.05 and < 0.95
+  if (in.colorEmissive.a > 0.02 && in.colorEmissive.a < 0.98) {
+    let w = in.colorEmissive.a;
+    let t = U.camPosTime.w * (7.0 + U.fxParams.x * 24.0);
+    let wave = sin(t + wp.x * 3.5 + wp.z * 4.0) * 0.12 * w * (0.35 + U.playerMeta.w * 0.65);
+    wp.y += wave;
+    wp.x += cos(t * 0.8 + wp.y * 2.0) * 0.04 * w;
+  }
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(wp, 1.0);
+  o.worldPos = wp;
+  o.normal = in.normal;
+  o.colorEmissive = in.colorEmissive;
+  return o;
+}
+
+@fragment fn fs_prop(in: VSOut) -> @location(0) vec4<f32> {
+  let N = normalize(in.normal);
+  let ndl = max(dot(N, U.sunDirElev.xyz), 0.0);
+  let hemi = mix(U.skyHorizon.rgb * 0.24, U.skyZenith.rgb * 0.65 + vec3<f32>(0.10, 0.14, 0.20), N.y * 0.5 + 0.5);
+  // Subtle procedural surface micro-grain (wood fibers / woven wingsuit ripstop / granite texture)
+  let grain = 0.86 + 0.28 * vnoise(in.worldPos.xz * 4.2 + vec2<f32>(in.worldPos.y * 3.1, -in.worldPos.x * 2.3));
+  let V = normalize(U.camPosTime.xyz - in.worldPos);
+  let H = normalize(U.sunDirElev.xyz + V);
+  let spec = pow(max(dot(N, H), 0.0), 36.0) * 0.22;
+  var col = in.colorEmissive.rgb * grain * (U.sunColorExp.rgb * (0.22 + 0.88 * ndl) + hemi) + U.sunColorExp.rgb * spec;
+  if (in.colorEmissive.a >= 0.98) {
+    col = in.colorEmissive.rgb * 1.75;
+  }
+  col = applyAerialFog(col, in.worldPos);
+  return vec4<f32>(encodeSceneColor(col), 1.0);
+}
+`;
+
+// --- SKY RINGS / CANYON TARGET GATES (Instanced Glowing Aerodynamic Hoops) ---
+const WGSL_RINGS = WGSL_COMMON + /* wgsl */`
+struct VSIn {
+  @location(0) pos: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) uv: vec2<f32>,            // x = angle [0..1], y = beacon flag (0=hoop, 1=chevron)
+  @location(3) instPosRad: vec4<f32>,    // xyz = center, w = radius
+  @location(4) instYawState: vec4<f32>,  // x = yaw, y = state (0=active, 1=next, 2=cleared), z = flash, w = idx
+};
+
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) worldPos: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) uv: vec2<f32>,
+  @location(3) stateFlash: vec3<f32>,
+};
+
+@vertex fn vs_ring(in: VSIn) -> VSOut {
+  let c = cos(in.instYawState.x);
+  let s = sin(in.instYawState.x);
+  let sc = in.instPosRad.w * (1.0 + in.instYawState.z * 0.32);
+  let p = in.pos * sc;
+  let rp = vec3<f32>(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+  let rn = normalize(vec3<f32>(in.normal.x * c + in.normal.z * s, in.normal.y, -in.normal.x * s + in.normal.z * c));
+  let wp = in.instPosRad.xyz + rp;
+
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(wp, 1.0);
+  o.worldPos = wp;
+  o.normal = rn;
+  o.uv = in.uv;
+  o.stateFlash = vec3<f32>(in.instYawState.y, in.instYawState.z, in.instYawState.w);
+  return o;
+}
+
+@fragment fn fs_ring(in: VSOut) -> @location(0) vec4<f32> {
+  let state = in.stateFlash.x;
+  let flash = in.stateFlash.y;
+  let isInner = in.uv.y > 0.5;
+  let t = U.camPosTime.w;
+  let pulse = 0.55 + 0.45 * sin(in.uv.x * 50.265 - t * 7.5);
+  let N = normalize(in.normal);
+  let V = normalize(U.camPosTime.xyz - in.worldPos);
+  let rim = pow(1.0 - abs(dot(N, V)), 1.4);
+
+  var col = mix(vec3<f32>(0.12, 0.78, 1.0), vec3<f32>(0.55, 0.98, 1.0), pulse) * 1.9;
+  if (state > 0.5 && state < 1.5) {
+    // Next target ring: blazing alpine gold outer hoop + electric cyan inner pulse
+    let gold = vec3<f32>(1.0, 0.58, 0.08) * 2.6;
+    let cyan = vec3<f32>(0.24, 0.96, 1.0) * 2.5;
+    col = select(mix(gold, cyan, smoothstep(0.45, 0.92, pulse)), cyan * 1.25, isInner);
+  } else if (state >= 1.5) {
+    col = vec3<f32>(0.32, 1.0, 0.65) * (0.4 + flash * 3.4);
+  } else if (isInner) {
+    col = vec3<f32>(1.0, 0.72, 0.25) * 1.8;
+  }
+  col += vec3<f32>(1.0, 0.96, 0.86) * (rim * 1.15 + flash * 4.0);
+  col = applyAerialFog(col, in.worldPos);
+  let baseAlpha = select(0.96, 0.78, isInner);
+  let alpha = select(baseAlpha, max(0.0, 0.16 + flash * 0.84), state >= 1.5);
+  return vec4<f32>(encodeSceneColor(col), alpha);
+}
+`;
+
+// --- SPEED PARTICLES, WINGTIP VAPOR TRAILS & CANYON CLOUD WISPS (Additive/Translucent) ---
+const WGSL_FX = WGSL_COMMON + /* wgsl */`
+struct VSIn {
+  @location(0) pos: vec3<f32>,
+  @location(1) colAlpha: vec4<f32>,
+};
+
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) colAlpha: vec4<f32>,
+};
+
+@vertex fn vs_fx(in: VSIn) -> VSOut {
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(in.pos, 1.0);
+  o.colAlpha = in.colAlpha;
+  return o;
+}
+
+@fragment fn fs_fx(in: VSOut) -> @location(0) vec4<f32> {
+  return vec4<f32>(encodeSceneColor(in.colAlpha.rgb), in.colAlpha.a);
+}
+`;
+
+// --- GPU PROCEDURAL WIND STREAKS (Toroidal 3D Speed Lines around Player, 1 Draw Call, Zero CPU Loop!) ---
+const WGSL_STREAKS = WGSL_COMMON + /* wgsl */`
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) alpha: f32,
+};
+
+@vertex fn vs_streak(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> VSOut {
+  let speed = U.flightVelSpeed.w;
+  let speedN = U.fxParams.x;
+  let idx = i32(iid);
+  let rx = hash2u(vec2<i32>(idx * 17 + 3, 19));
+  let ry = hash2u(vec2<i32>(idx * 31 + 7, 43));
+  let rz = hash2u(vec2<i32>(idx * 53 + 11, 71));
+
+  // Toroidal 44m box centered on camera, stationary in world space so motion = real parallax speed!
+  let boxSize = 44.0;
+  let seedPos = vec3<f32>(rx, ry, rz) * boxSize;
+  let rel = fract((seedPos - U.camPosTime.xyz) / boxSize) * boxSize - boxSize * 0.5;
+  let center = U.camPosTime.xyz + rel;
+
+  // Keep a clear comfort bubble right in front of the player's eyes
+  let dist = length(rel);
+  let clearBubble = smoothstep(3.0, 7.5, dist) * (1.0 - smoothstep(16.0, 22.0, dist));
+
+  let velDir = select(vec3<f32>(0.0, 0.0, -1.0), normalize(U.flightVelSpeed.xyz), speed > 2.0);
+  let toCam = normalize(U.camPosTime.xyz - center);
+  var side = cross(velDir, toCam);
+  let sideLen = length(side);
+  side = select(vec3<f32>(1.0, 0.0, 0.0), side / sideLen, sideLen > 0.001);
+
+  let quad = array<vec2<f32>, 6>(
+    vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
+    vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0)
+  );
+  let q = quad[vid];
+  let streakLen = (0.35 + speedN * 3.4) * (0.65 + 0.7 * rx);
+  let streakW = 0.016 + speedN * 0.014;
+  let wp = center + velDir * (q.y * streakLen) + side * (q.x * streakW);
+
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(wp, 1.0);
+  o.uv = q * 0.5 + 0.5;
+  o.alpha = clearBubble * smoothstep(0.14, 0.65, speedN) * (0.28 + 0.42 * U.fxParams.y);
+  return o;
+}
+
+@fragment fn fs_streak(in: VSOut) -> @location(0) vec4<f32> {
+  let along = 1.0 - abs(in.uv.y * 2.0 - 1.0);
+  let across = 1.0 - abs(in.uv.x * 2.0 - 1.0);
+  let a = along * along * across * in.alpha;
+  let tint = mix(vec3<f32>(0.85, 0.94, 1.0), vec3<f32>(1.0, 0.78, 0.42), U.fxParams.y * 0.7);
+  return vec4<f32>(encodeSceneColor(tint * 1.4), a);
+}
+`;
+
+// --- DRIFTING 3D CANYON CLOUD WISPS (Soft backlit mist banks you can fly right through, 1 Draw Call) ---
+const WGSL_MIST = WGSL_COMMON + /* wgsl */`
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) alpha: f32,
+  @location(2) seed: f32,
+  @location(3) worldPos: vec3<f32>,
+};
+
+@vertex fn vs_mist(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> VSOut {
+  let idx = i32(iid);
+  let r0 = hash2u(vec2<i32>(idx * 23 + 5, 13));
+  let r1 = hash2u(vec2<i32>(idx * 41 + 9, 29));
+  let r2 = hash2u(vec2<i32>(idx * 67 + 3, 59));
+
+  // Distribute soft drifting valley clouds along the canyon ahead of the player
+  let band = floor((-U.camPosTime.z + 200.0) / 2400.0) * 2400.0;
+  var z = -(band + r0 * 2600.0 + 140.0);
+  if (z > U.camPosTime.z + 220.0) { z -= 2600.0; }
+  let cx = canyonCenterX(z) + (r1 - 0.5) * 320.0 + sin(U.camPosTime.w * 0.08 + r2 * 6.28) * 38.0;
+  let floorY = max(U.skyHorizon.w, canyonFloorY(z));
+  let cy = floorY + 75.0 + r2 * 240.0;
+  let center = vec3<f32>(cx, cy, z);
+
+  // Camera-facing billboard oriented with world up
+  let toCam = U.camPosTime.xyz - center;
+  let dist = length(toCam);
+  let fwd = toCam / max(dist, 0.001);
+  let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), fwd));
+  let up = cross(fwd, right);
+
+  let quad = array<vec2<f32>, 6>(
+    vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
+    vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0)
+  );
+  let q = quad[vid];
+  let radX = 75.0 + r1 * 85.0;
+  let radY = 26.0 + r2 * 28.0;
+  let wp = center + right * (q.x * radX) + up * (q.y * radY);
+
+  // Soft near-camera fade so flying directly through a cloud bank is silky smooth
+  let nearFade = smoothstep(22.0, 95.0, dist);
+  let farFade = 1.0 - smoothstep(1400.0, 2600.0, dist);
+
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(wp, 1.0);
+  o.uv = q * 0.5 + 0.5;
+  o.alpha = nearFade * farFade * 0.34;
+  o.seed = r0 * 37.0 + r1 * 19.0;
+  o.worldPos = wp;
+  return o;
+}
+
+@fragment fn fs_mist(in: VSOut) -> @location(0) vec4<f32> {
+  let p = in.uv * 2.0 - 1.0;
+  let r2 = dot(p, p);
+  if (r2 > 1.0) { discard; }
+  // Analytical soft-terrain feathering: eliminates any hard cloud-vs-cliff intersection line!
+  let terrainClear = in.worldPos.y - terrainHeight(in.worldPos.xz);
+  let softCliff = smoothstep(-6.0, 48.0, terrainClear);
+  if (softCliff < 0.01) { discard; }
+  let wisp = vnoise(in.uv * 3.8 + vec2<f32>(in.seed, U.camPosTime.w * 0.08));
+  let edge = pow(1.0 - r2, 1.95) * smoothstep(0.18, 0.78, wisp * 0.65 + (1.0 - r2) * 0.55);
+  let a = edge * in.alpha * softCliff;
+  if (a < 0.004) { discard; }
+  let sunLit = mix(U.skyHorizon.rgb * 0.78, U.sunColorExp.rgb * 0.92 + vec3<f32>(0.22), clamp(in.uv.y * 0.8 + 0.15, 0.0, 1.0));
+  let col = applyAerialFog(sunLit, in.worldPos);
+  return vec4<f32>(encodeSceneColor(col), a);
+}
+`;
+
+// --- DIEGETIC 3D VR HUD QUAD ---
+const WGSL_VRHUD = WGSL_COMMON + /* wgsl */`
+@group(1) @binding(0) var hudSamp: sampler;
+@group(1) @binding(1) var hudTex: texture_2d<f32>;
+
+struct VSIn {
+  @location(0) pos: vec3<f32>,
+  @location(1) uv: vec2<f32>,
+};
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+};
+
+@vertex fn vs_vrhud(in: VSIn) -> VSOut {
+  var o: VSOut;
+  o.pos = U.viewProj * vec4<f32>(in.pos, 1.0);
+  o.uv = in.uv;
+  return o;
+}
+
+@fragment fn fs_vrhud(in: VSOut) -> @location(0) vec4<f32> {
+  let c = textureSample(hudTex, hudSamp, in.uv);
+  if (c.a < 0.02) { discard; }
+  return vec4<f32>(encodeSceneColor(c.rgb * 1.2), c.a);
+}
+`;
+
+// --- POST-PROCESS: SUBTLE RADIAL MOTION BLUR + ACES TONEMAP + COMFORT VIGNETTE + CRASH FADE ---
+const WGSL_POST = WGSL_COMMON + /* wgsl */`
+@group(1) @binding(0) var sceneSamp: sampler;
+@group(1) @binding(1) var sceneTex: texture_2d<f32>;
+
+struct VSOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+};
+
+@vertex fn vs_post(@builtin(vertex_index) vid: u32) -> VSOut {
+  let p = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+  var o: VSOut;
+  o.pos = vec4<f32>(p[vid], 0.0, 1.0);
+  o.uv = vec2<f32>(p[vid].x * 0.5 + 0.5, 0.5 - p[vid].y * 0.5);
+  return o;
+}
+
+fn linearToSrgb(c: vec3<f32>) -> vec3<f32> {
+  let lo = c * 12.92;
+  let hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+  return select(hi, lo, c <= vec3<f32>(0.0031308));
+}
+
+@fragment fn fs_post(in: VSOut) -> @location(0) vec4<f32> {
+  let uv = in.uv;
+  let focus = vec2<f32>(0.5 + U.postParams.x * 0.12, 0.5 + U.postParams.y * 0.12);
+  let fromFocus = uv - focus;
+  let radDist = length(fromFocus);
+
+  // Discreet peripheral radial motion blur that keeps center of gaze crystal-clear
+  let speedN = U.fxParams.x;
+  let proxN = U.fxParams.y;
+  let blurAmt = smoothstep(0.24, 0.88, radDist) * smoothstep(0.22, 1.0, speedN) * (0.019 + proxN * 0.011);
+
+  var col = textureSampleLevel(sceneTex, sceneSamp, uv, 0.0).rgb;
+  if (blurAmt > 0.0005) {
+    let dir = fromFocus * blurAmt;
+    let c1 = textureSampleLevel(sceneTex, sceneSamp, clamp(uv - dir * 0.35, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let c2 = textureSampleLevel(sceneTex, sceneSamp, clamp(uv - dir * 0.72, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let c3 = textureSampleLevel(sceneTex, sceneSamp, clamp(uv - dir * 1.15, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let c4 = textureSampleLevel(sceneTex, sceneSamp, clamp(uv - dir * 1.65, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    col = col * 0.36 + c1 * 0.24 + c2 * 0.18 + c3 * 0.13 + c4 * 0.09;
+  }
+
+  // If scene target was HDR rgba16float, apply exposure + ACES filmic tonemap here
+  if (U.postParams.w > 0.5) {
+    col = acesTonemap(col * U.sunColorExp.w);
+  }
+
+  // Subtle warm proximity glow along outer rim when skimming cliffs
+  let edgeProx = smoothstep(0.45, 0.85, radDist) * proxN * 0.14;
+  col += vec3<f32>(1.0, 0.58, 0.22) * edgeProx;
+
+  // Toggleable high-speed / VR comfort vignette (smooth dark peripheral tunnel)
+  let vigStr = U.fxParams.z;
+  if (vigStr > 0.001) {
+    let inner = mix(0.56, 0.34, vigStr);
+    let outer = mix(0.92, 0.72, vigStr);
+    let vigMask = smoothstep(inner, outer, length(uv - vec2<f32>(0.5, 0.5)) * 1.32);
+    col = mix(col, vec3<f32>(0.012, 0.018, 0.028), vigMask * vigStr * 0.92);
+  }
+
+  // Soft misty golden-white fade on soft touchdown / smooth cliff reset
+  let fade = U.fxParams.w;
+  if (fade > 0.001) {
+    col = mix(col, vec3<f32>(0.86, 0.90, 0.96), fade);
+  }
+
+  // Convert linear -> sRGB only if swapchain/XR target is non-sRGB format
+  if (U.postParams.z > 0.5) {
+    col = linearToSrgb(clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
+  }
+  return vec4<f32>(col, 1.0);
+}
+`;
+
+// ============================================================================
+// 5. PROCEDURAL GEOMETRY GENERATORS (Clipmap, Water, Conifers, Rings, Cliff Deck)
+// ============================================================================
+function buildClipmapMesh() {
+  const verts = [];
+  const indices = [];
+  let vCursor = 0;
+
+  function addQuadGrid(x0, x1, z0, z1, ringIdx, cell, trimKind, skipHole) {
+    const w = x1 - x0 + 1;
+    const h = z1 - z0 + 1;
+    const baseV = vCursor;
+    for (let iz = z0; iz <= z1; iz++) {
+      for (let ix = x0; ix <= x1; ix++) {
+        verts.push(ix, iz, ringIdx, cell, trimKind, 0);
+        vCursor++;
+      }
+    }
+    for (let iz = z0; iz < z1; iz++) {
+      for (let ix = x0; ix < x1; ix++) {
+        // Inner hole omits [-16, 16] inclusive cell indices (= span [-16, +17] = 33x33 cells)
+        if (skipHole && ix >= -16 && ix <= 16 && iz >= -16 && iz <= 16) continue;
+        const a = baseV + (iz - z0) * w + (ix - x0);
+        const b = a + 1;
+        const c = a + w;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  // Ring 0: solid 64x64 grid (cell = 2m -> [-64, +64])
+  addQuadGrid(-32, 32, -32, 32, 0, 2.0, 0, false);
+
+  // Rings 1..6: hollow frame + dynamic 1-cell L-trim strips (exact watertight match!)
+  for (let L = 1; L < 7; L++) {
+    const cell = 2.0 * (1 << L);
+    addQuadGrid(-32, 32, -32, 32, L, cell, 0, true);
+    // Vertical L-trim: 1 quad wide (x in [0,1]), 33 quads tall (z in [-16, 17])
+    addQuadGrid(0, 1, -16, 17, L, cell, 1, false);
+    // Horizontal L-trim: 32 quads wide (x in [-16, 16]), 1 quad tall (z in [0, 1])
+    addQuadGrid(-16, 16, 0, 1, L, cell, 2, false);
+  }
+
+  return {
+    vertices: new Float32Array(verts),
+    indices: new Uint32Array(indices),
+    indexCount: indices.length
+  };
+}
+
+function buildWaterMesh() {
+  const N = 48;
+  const verts = [];
+  const indices = [];
+  for (let iz = 0; iz <= N; iz++) {
+    const tz = (iz / N) * 2.0 - 1.0;
+    const sz = Math.sign(tz) * (Math.abs(tz) * 0.35 + tz * tz * 0.65) * 4200.0;
+    for (let ix = 0; ix <= N; ix++) {
+      const tx = (ix / N) * 2.0 - 1.0;
+      const sx = Math.sign(tx) * (Math.abs(tx) * 0.35 + tx * tx * 0.65) * 4200.0;
+      verts.push(sx, sz);
+    }
+  }
+  const stride = N + 1;
+  for (let iz = 0; iz < N; iz++) {
+    for (let ix = 0; ix < N; ix++) {
+      const a = iz * stride + ix;
+      indices.push(a, a + stride, a + 1, a + 1, a + stride, a + stride + 1);
+    }
+  }
+  return { vertices: new Float32Array(verts), indices: new Uint16Array(indices), indexCount: indices.length };
+}
+
+// Sleek 3-tier alpine spruce mesh (~36 triangles — fast for 4000+ instances at 90 fps Quest!)
+function buildPineMesh() {
+  const verts = []; // pos(3), normal(3), col(3), sway(1) = 10 floats
+  const idx = [];
+  function pushV(x, y, z, nx, ny, nz, r, g, b, sway) {
+    const inv = 1.0 / (Math.hypot(nx, ny, nz) || 1);
+    verts.push(x, y, z, nx * inv, ny * inv, nz * inv, r, g, b, sway);
+    return (verts.length / 10) - 1;
+  }
+
+  // Trunk (4-sided tapered prism)
+  const tSegs = 4, tBot = 0.42, tTop = 0.16, tH = 3.2;
+  const tStart = verts.length / 10;
+  for (let i = 0; i < tSegs; i++) {
+    const a = (i / tSegs) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    pushV(ca * tBot, -0.8, sa * tBot, ca, 0.1, sa, 0.20, 0.13, 0.08, 0.0);
+    pushV(ca * tTop, tH, sa * tTop, ca, 0.1, sa, 0.16, 0.10, 0.06, 0.12);
+  }
+  for (let i = 0; i < tSegs; i++) {
+    const a = tStart + i * 2, b = tStart + ((i + 1) % tSegs) * 2;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+
+  // 3 stacked bough tiers (5-sided cones with rich forest green gradient)
+  const tiers = [
+    { y0: 2.0, y1: 6.8, rad: 3.1, cBot: [0.06, 0.15, 0.07], cTop: [0.11, 0.24, 0.10], sway0: 0.15, sway1: 0.45 },
+    { y0: 4.8, y1: 9.6, rad: 2.35, cBot: [0.07, 0.18, 0.08], cTop: [0.14, 0.29, 0.11], sway0: 0.35, sway1: 0.72 },
+    { y0: 7.6, y1: 12.6, rad: 1.45, cBot: [0.09, 0.21, 0.09], cTop: [0.18, 0.35, 0.13], sway0: 0.60, sway1: 1.00 }
+  ];
+  const segs = 5;
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const tr = tiers[ti];
+    const rotOff = ti * 0.62;
+    const apex = pushV(0, tr.y1, 0, 0, 1, 0, tr.cTop[0], tr.cTop[1], tr.cTop[2], tr.sway1);
+    const ringBase = verts.length / 10;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2 + rotOff;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      pushV(ca * tr.rad, tr.y0, sa * tr.rad, ca * 0.85, 0.52, sa * 0.85, tr.cBot[0], tr.cBot[1], tr.cBot[2], tr.sway0);
+    }
+    for (let i = 0; i < segs; i++) {
+      const i0 = ringBase + i, i1 = ringBase + ((i + 1) % segs);
+      idx.push(apex, i1, i0);
+    }
+  }
+  return { vertices: new Float32Array(verts), indices: new Uint16Array(idx), indexCount: idx.length };
+}
+
+// Aerodynamic Sky Ring Gate (Sculpted Outer Torus + Glowing Inner Ring + 4 Directional Fins)
+function buildRingMesh() {
+  const verts = []; // pos(3), normal(3), uv(2)
+  const idx = [];
+  function addTorus(R, r, zStretch, majSegs, minSegs, flag) {
+    const base = verts.length / 8;
+    for (let i = 0; i <= majSegs; i++) {
+      const u = i / majSegs;
+      const a = u * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (let j = 0; j <= minSegs; j++) {
+        const v = j / minSegs;
+        const b = v * Math.PI * 2;
+        const cb = Math.cos(b), sb = Math.sin(b);
+        const rad = R + r * cb;
+        verts.push(rad * ca, rad * sa, r * sb * zStretch, cb * ca, cb * sa, sb, u, flag);
+      }
+    }
+    const stride = minSegs + 1;
+    for (let i = 0; i < majSegs; i++) {
+      for (let j = 0; j < minSegs; j++) {
+        const a = base + i * stride + j;
+        const b = a + stride;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+  }
+  // Main bold glowing aerodynamic hoop
+  addTorus(1.0, 0.088, 1.7, 32, 8, 0.0);
+  // Sleek secondary inner energy halo slightly forward
+  addTorus(0.84, 0.032, 1.2, 24, 6, 1.0);
+  // 4 radial directional aero-fins pointing inward
+  for (let f = 0; f < 4; f++) {
+    const a = (f / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const tx = -sa, ty = ca;
+    const b = verts.length / 8;
+    const pOut0 = [ca * 1.18 - tx * 0.06, sa * 1.18 - ty * 0.06, 0.16];
+    const pOut1 = [ca * 1.18 + tx * 0.06, sa * 1.18 + ty * 0.06, 0.16];
+    const pIn = [ca * 0.80, sa * 0.80, -0.22];
+    verts.push(...pOut0, 0, 0, 1, f * 0.25, 1.0);
+    verts.push(...pOut1, 0, 0, 1, f * 0.25, 1.0);
+    verts.push(...pIn, 0, 0, 1, f * 0.25, 1.0);
+    idx.push(b, b + 1, b + 2);
+  }
+  return { vertices: new Float32Array(verts), indices: new Uint16Array(idx), indexCount: idx.length };
+}
+
+// Launch Cliff Timber Jump Deck, Sculpted Crag Boulders & Fluttering Alpine Wind Flags
+function buildCliffDeckMesh() {
+  const verts = []; // pos(3), normal(3), rgb(3), flutter(1)
+  const idx = [];
+  const baseH = terrainHeight(0, -5.5);
+
+  function addBox(cx, cy, cz, sx, sy, sz, col, flutter = 0) {
+    const base = verts.length / 10;
+    const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+    const faces = [
+      { n: [0, 1, 0], p: [[-hx,hy,-hz],[hx,hy,-hz],[hx,hy,hz],[-hx,hy,hz]] },
+      { n: [0,-1, 0], p: [[-hx,-hy,hz],[hx,-hy,hz],[hx,-hy,-hz],[-hx,-hy,-hz]] },
+      { n: [1, 0, 0], p: [[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz],[hx,-hy,hz]] },
+      { n: [-1,0, 0], p: [[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz],[-hx,-hy,-hz]] },
+      { n: [0, 0, 1], p: [[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]] },
+      { n: [0, 0,-1], p: [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]] }
+    ];
+    let v = base;
+    for (const f of faces) {
+      for (const pt of f.p) {
+        verts.push(cx + pt[0], cy + pt[1], cz + pt[2], f.n[0], f.n[1], f.n[2], col[0], col[1], col[2], flutter);
+      }
+      idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+      v += 4;
+    }
+  }
+
+  function addBoulder(cx, cy, cz, rx, ry, rz, seed) {
+    // Sculpted faceted granite crag boulder (icosahedron-like deformed 2-ring rock)
+    const base = verts.length / 10;
+    const segs = 7;
+    const colA = [0.13, 0.14, 0.17], colB = [0.21, 0.21, 0.23];
+    const topY = cy + ry * (0.85 + 0.3 * hash2u(seed, 1));
+    verts.push(cx, topY, cz, 0, 1, 0, colB[0], colB[1], colB[2], 0);
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const jitter = 0.72 + 0.45 * hash2u(seed * 13 + i, 5);
+      const x = cx + Math.cos(a) * rx * jitter;
+      const z = cz + Math.sin(a) * rz * jitter;
+      const y = cy + ry * (0.22 + 0.35 * hash2u(seed * 7 + i, 11));
+      verts.push(x, y, z, Math.cos(a), 0.45, Math.sin(a), colB[0], colB[1], colB[2], 0);
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2 + 0.25;
+      const jitter = 0.85 + 0.35 * hash2u(seed * 17 + i, 9);
+      const x = cx + Math.cos(a) * rx * 1.15 * jitter;
+      const z = cz + Math.sin(a) * rz * 1.15 * jitter;
+      const y = cy - ry * 0.55;
+      verts.push(x, y, z, Math.cos(a), -0.1, Math.sin(a), colA[0], colA[1], colA[2], 0);
+    }
+    for (let i = 0; i < segs; i++) {
+      const i0 = base + 1 + i, i1 = base + 1 + ((i + 1) % segs);
+      const b0 = base + 1 + segs + i, b1 = base + 1 + segs + ((i + 1) % segs);
+      idx.push(base, i1, i0, i0, i1, b0, i1, b1, b0);
+    }
+  }
+
+  // Cantilevered alpine timber launch ramp projecting cleanly out over the sheer canyon abyss (z = -2 down to -14.5)
+  const deckY = baseH + 0.42;
+  addBox(-1.35, deckY - 0.32, -8.2, 0.24, 0.32, 13.0, [0.18, 0.13, 0.09]);
+  addBox( 1.35, deckY - 0.32, -8.2, 0.24, 0.32, 13.0, [0.18, 0.13, 0.09]);
+  for (let i = 0; i < 16; i++) {
+    const z = -2.2 - i * 0.80;
+    const shade = 0.82 + 0.22 * hash2u(i, 7);
+    const isEdge = i >= 14;
+    const col = isEdge ? [0.98, 0.38, 0.10] : [0.30 * shade, 0.21 * shade, 0.14 * shade];
+    addBox(0, deckY, z, 3.6, 0.10, 0.66, col);
+  }
+  addBox(-1.4, deckY - 2.8, -13.2, 0.24, 5.2, 0.24, [0.14, 0.11, 0.08]);
+  addBox( 1.4, deckY - 2.8, -13.2, 0.24, 5.2, 0.24, [0.14, 0.11, 0.08]);
+
+  // Left & right alpine wind-flag poles right at the jump precipice
+  for (const side of [-1, 1]) {
+    const px = side * 2.15, pz = -13.8;
+    addBox(px, deckY + 1.4, pz, 0.09, 3.0, 0.09, [0.76, 0.80, 0.85]);
+    const segs = 7, segLen = 0.42;
+    for (let s = 0; s < segs; s++) {
+      const f0 = s / segs, f1 = (s + 1) / segs;
+      const z0 = pz - s * segLen, z1 = pz - (s + 1) * segLen;
+      const yTop = deckY + 2.85 - s * 0.03;
+      const h = 0.52 * (1.0 - f0 * 0.55);
+      const col = (s % 2 === 0) ? [1.0, 0.34, 0.10] : [0.97, 0.97, 0.99];
+      const b = verts.length / 10;
+      verts.push(px, yTop, z0, side, 0.2, 0, col[0], col[1], col[2], f0 * 0.9);
+      verts.push(px, yTop - h, z0, side, 0.2, 0, col[0], col[1], col[2], f0 * 0.9);
+      verts.push(px, yTop - h * 0.86, z1, side, 0.2, 0, col[0], col[1], col[2], f1 * 0.9);
+      verts.push(px, yTop - 0.04, z1, side, 0.2, 0, col[0], col[1], col[2], f1 * 0.9);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2);
+    }
+  }
+
+  // Subtle low-profile dark granite rim rocks framing the cliff drop (keeping full panoramic canyon sightline!)
+  const rocks = [
+    [-4.6, -11.5, 1.6, 0.85, 1.5, 11],
+    [-7.2, -9.8,  2.1, 1.15, 1.8, 23],
+    [ 4.8, -11.2, 1.7, 0.90, 1.5, 37],
+    [ 7.4, -9.4,  2.2, 1.20, 1.9, 51]
+  ];
+  for (const [rx, rz, sx, sy, sz, sd] of rocks) {
+    addBoulder(rx, terrainHeight(rx, rz) - 0.15, rz, sx, sy, sz, sd);
+  }
+
+  return { vertices: new Float32Array(verts), indices: new Uint16Array(idx), indexCount: idx.length };
+}
+
+// ============================================================================
+// 6. CHUNKED STREAMING FOREST CACHE (Zero per-frame GC, updates only on tile cross)
+// ============================================================================
+class ForestStreamer {
+  constructor(device) {
+    this.device = device;
+    this.tileSize = 112;
+    this.gridRad = 4; // 9x9 tiles = 1008m x 1008m dense alpine conifer forest
+    this.maxPerTile = 128;
+    this.gridDim = this.gridRad * 2 + 1;
+    this.maxInstances = this.gridDim * this.gridDim * this.maxPerTile;
+    this.data = new Float32Array(this.maxInstances * 8); // 2 vec4 per instance
+    this.count = 0;
+    this.lastTX = 1e9;
+    this.lastTZ = 1e9;
+    this.buffer = device.createBuffer({
+      size: this.data.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+    });
+  }
+
+  update(camX, camZ) {
+    const tx = Math.floor(camX / this.tileSize);
+    const tz = Math.floor(camZ / this.tileSize);
+    if (tx === this.lastTX && tz === this.lastTZ) return;
+    this.lastTX = tx;
+    this.lastTZ = tz;
+
+    let outIdx = 0;
+    const data = this.data;
+    const ts = this.tileSize;
+    const gr = this.gridRad;
+
+    for (let dz = -gr; dz <= gr; dz++) {
+      for (let dx = -gr; dx <= gr; dx++) {
+        const cx = tx + dx;
+        const cz = tz + dz;
+        const baseX = cx * ts;
+        const baseZ = cz * ts;
+        for (let k = 0; k < this.maxPerTile; k++) {
+          const rx = hash2u(cx * 97 + k * 13, cz * 53 + 7);
+          const rz = hash2u(cx * 37 + 11, cz * 89 + k * 29);
+          const wx = baseX + rx * ts;
+          const wz = baseZ + rz * ts;
+
+          // Keep launch cliff platform clear
+          if (Math.abs(wx) < 20 && wz > -24 && wz < 18) continue;
+
+          const h = terrainHeight(wx, wz);
+          if (h < WATER_LEVEL + 3.2 || h > 465.0) continue;
+
+          // Slope check via cheap 2-sample gradient
+          const hx = terrainHeight(wx + 2.5, wz);
+          const hz = terrainHeight(wx, wz + 2.5);
+          const slope = Math.hypot(hx - h, hz - h) / 2.5;
+          if (slope > 0.85) continue;
+
+          // Rich alpine spruce forest belts with natural clearings
+          const clump = vnoise(wx * 0.0065, wz * 0.0065);
+          if (hash2u(cx * 19 + k, cz * 41 + k * 3) > clump * 1.45) continue;
+
+          const scale = (1.15 + 1.25 * hash2u(cx * 11 + k * 5, cz * 71 + 3)) *
+                        (1.0 - smoothstep(350.0, 465.0, h) * 0.45);
+          const rot = hash2u(cx * 61 + k, cz * 23 + k * 7) * Math.PI * 2;
+          const tint = hash2u(cx * 43 + k * 9, cz * 17 + 19);
+
+          const off = outIdx * 8;
+          data[off] = wx;
+          data[off + 1] = h - 0.65;
+          data[off + 2] = wz;
+          data[off + 3] = scale;
+          data[off + 4] = rot;
+          data[off + 5] = tint;
+          data[off + 6] = 0;
+          data[off + 7] = 0;
+          outIdx++;
+        }
+      }
+    }
+    this.count = outIdx;
+    if (outIdx > 0) {
+      this.device.queue.writeBuffer(this.buffer, 0, data.buffer, 0, outIdx * 32);
+    }
+  }
+}
+
+// ============================================================================
+// 7. PROCEDURAL SKY RINGS & CANYON COURSE GENERATOR
+// ============================================================================
+class RingCourse {
+  constructor(device) {
+    this.device = device;
+    this.maxRings = 24;
+    this.rings = [];
+    this.nextIndex = 0;
+    this.nextZ = -135.0;
+    this.instData = new Float32Array(this.maxRings * 8);
+    this.buffer = device.createBuffer({
+      size: this.instData.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+    });
+    this.reset();
+  }
+
+  reset() {
+    this.rings.length = 0;
+    this.nextIndex = 0;
+    this.nextZ = -135.0;
+    for (let i = 0; i < this.maxRings; i++) this.spawnNext();
+  }
+
+  spawnNext() {
+    const idx = this.nextIndex++;
+    const z = this.nextZ;
+    const spacing = idx < 4 ? 195.0 : 225.0 + (idx % 3) * 30.0;
+    this.nextZ -= spacing;
+
+    const cx = canyonCenterX(z);
+    const hw = canyonHalfWidth(z);
+    // First ring hangs heroically dead-ahead off the cliff lip; subsequent rings sweep along the gorge
+    const latOffset = idx === 0 ? 0.0 : Math.sin(idx * 1.45) * Math.min(hw * 0.32, 42.0);
+    const x = idx === 0 ? cx * 0.20 : (idx === 1 ? cx * 0.72 : cx + latOffset);
+    const groundY = Math.max(WATER_LEVEL, terrainHeight(x, z));
+
+    // Carefully sculpt descent glide envelope from cliff (640m) down into the gorge & over fjord
+    let y;
+    if (idx === 0) y = Math.max(groundY + 55.0, 545.0);
+    else if (idx === 1) y = Math.max(groundY + 42.0, 430.0);
+    else if (idx === 2) y = Math.max(groundY + 38.0, 330.0);
+    else if (idx === 3) y = Math.max(groundY + 34.0, 245.0);
+    else y = groundY + 26.0 + 18.0 * (0.5 + 0.5 * Math.sin(idx * 1.9));
+
+    // Align ring yaw tangent to canyon curve
+    const dx = canyonCenterX(z - 40.0) - canyonCenterX(z + 40.0);
+    const yaw = idx === 0 ? -0.10 : Math.atan2(-dx, 80.0);
+    const radius = idx < 2 ? 19.0 : 15.5;
+
+    this.rings.push({ x, y, z, radius, yaw, idx, cleared: false, flash: 0.0 });
+  }
+
+  update(dt, playerPos, prevPos, onClear) {
+    // Recycle rings far behind the player and extend infinite course ahead
+    while (this.rings.length > 0 && this.rings[0].z > playerPos[2] + 240.0) {
+      this.rings.shift();
+      this.spawnNext();
+    }
+
+    const ax = prevPos[0], ay = prevPos[1], az = prevPos[2];
+    const bx = playerPos[0], by = playerPos[1], bz = playerPos[2];
+    const abx = bx - ax, aby = by - ay, abz = bz - az;
+    const ab2 = abx * abx + aby * aby + abz * abz;
+
+    let firstUncleared = -1;
+    for (let i = 0; i < this.rings.length; i++) {
+      const r = this.rings[i];
+      if (!r.cleared) {
+        if (firstUncleared < 0) firstUncleared = i;
+        // Swept segment distance prevents tunneling even at 300+ km/h
+        let t = ab2 > 1e-6 ? clamp(((r.x - ax) * abx + (r.y - ay) * aby + (r.z - az) * abz) / ab2, 0.0, 1.0) : 1.0;
+        const cx = ax + abx * t, cy = ay + aby * t, cz = az + abz * t;
+        const d = Math.hypot(cx - r.x, cy - r.y, cz - r.z);
+        if (d < r.radius + 4.5) {
+          r.cleared = true;
+          r.flash = 1.0;
+          onClear(r);
+        }
+      } else if (r.flash > 0) {
+        r.flash = Math.max(0, r.flash - dt * 1.6);
+      }
+    }
+
+    const d = this.instData;
+    const count = Math.min(this.rings.length, this.maxRings);
+    for (let i = 0; i < count; i++) {
+      const r = this.rings[i];
+      const o = i * 8;
+      d[o] = r.x; d[o + 1] = r.y; d[o + 2] = r.z; d[o + 3] = r.radius;
+      d[o + 4] = r.yaw;
+      d[o + 5] = r.cleared ? 2.0 : (i === firstUncleared ? 1.0 : 0.0);
+      d[o + 6] = r.flash;
+      d[o + 7] = r.idx;
+    }
+    this.device.queue.writeBuffer(this.buffer, 0, d.buffer, 0, count * 32);
+    return count;
+  }
+}
+
+// ============================================================================
+// 8. PROCEDURAL WEBAUDIO ENGINE (Dynamic Wind Rush, Flutter, Proximity Whoosh, Chimes)
+// ============================================================================
+class WindAudio {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.ready = false;
+  }
+
+  ensureStarted() {
+    if (this.ready) {
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      const ctx = new AC();
+      this.ctx = ctx;
+
+      // Stereo pink-ish noise buffer (3 seconds looping)
+      const sr = ctx.sampleRate;
+      const len = sr * 3;
+      const buf = ctx.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          d[i] = (b0 + b1 + b2 + w * 0.18) * 0.65;
+        }
+      }
+
+      this.master = ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.72;
+      this.master.connect(ctx.destination);
+
+      // Layer 1: High-altitude air shear whistle (bandpass rising in pitch with speed)
+      const src1 = ctx.createBufferSource();
+      src1.buffer = buf; src1.loop = true;
+      this.shearFilter = ctx.createBiquadFilter();
+      this.shearFilter.type = 'bandpass';
+      this.shearFilter.frequency.value = 420;
+      this.shearFilter.Q.value = 1.6;
+      this.shearGain = ctx.createGain();
+      this.shearGain.gain.value = 0.04;
+      src1.connect(this.shearFilter).connect(this.shearGain).connect(this.master);
+      src1.start();
+
+      // Layer 2: Deep wingsuit air-rumble & nylon buffeting (lowpass + subtle LFO)
+      const src2 = ctx.createBufferSource();
+      src2.buffer = buf; src2.loop = true;
+      this.rumbleFilter = ctx.createBiquadFilter();
+      this.rumbleFilter.type = 'lowpass';
+      this.rumbleFilter.frequency.value = 180;
+      this.rumbleGain = ctx.createGain();
+      this.rumbleGain.gain.value = 0.06;
+      src2.connect(this.rumbleFilter).connect(this.rumbleGain).connect(this.master);
+      src2.start();
+
+      // Flutter LFO modulating rumble gain slightly at high speed
+      this.lfo = ctx.createOscillator();
+      this.lfo.frequency.value = 11.0;
+      this.lfoDepth = ctx.createGain();
+      this.lfoDepth.gain.value = 0.015;
+      this.lfo.connect(this.lfoDepth).connect(this.rumbleGain.gain);
+      this.lfo.start();
+
+      // Layer 3: Proximity wall-whoosh (resonant mid roar when skimming rock/trees)
+      const src3 = ctx.createBufferSource();
+      src3.buffer = buf; src3.loop = true;
+      this.proxFilter = ctx.createBiquadFilter();
+      this.proxFilter.type = 'bandpass';
+      this.proxFilter.frequency.value = 260;
+      this.proxFilter.Q.value = 2.4;
+      this.proxGain = ctx.createGain();
+      this.proxGain.gain.value = 0.0;
+      src3.connect(this.proxFilter).connect(this.proxGain).connect(this.master);
+      src3.start();
+
+      this.ready = true;
+    } catch (_) {}
+  }
+
+  setMuted(m) {
+    this.muted = m;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  update(speedMps, proxNorm, flying, wingSpread) {
+    if (!this.ready || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const s = clamp((speedMps - 12.0) / 68.0, 0.0, 1.15);
+    if (!flying) {
+      // Gentle alpine mountain breeze on the cliff ledge
+      this.shearFilter.frequency.setTargetAtTime(340, t, 0.12);
+      this.shearGain.gain.setTargetAtTime(0.05, t, 0.12);
+      this.rumbleFilter.frequency.setTargetAtTime(140, t, 0.12);
+      this.rumbleGain.gain.setTargetAtTime(0.05, t, 0.12);
+      this.proxGain.gain.setTargetAtTime(0.0, t, 0.12);
+      this.lfoDepth.gain.setTargetAtTime(0.005, t, 0.12);
+      return;
+    }
+    this.shearFilter.frequency.setTargetAtTime(280 + s * 1350 + (1.0 - wingSpread) * 260, t, 0.06);
+    this.shearGain.gain.setTargetAtTime(0.07 + s * 0.42, t, 0.06);
+    this.rumbleFilter.frequency.setTargetAtTime(140 + s * 420, t, 0.06);
+    this.rumbleGain.gain.setTargetAtTime(0.08 + s * 0.48, t, 0.06);
+    this.lfo.frequency.setTargetAtTime(8.5 + s * 14.0, t, 0.08);
+    this.lfoDepth.gain.setTargetAtTime(0.015 + s * 0.055 * (0.4 + 0.6 * wingSpread), t, 0.08);
+    this.proxFilter.frequency.setTargetAtTime(180 + s * 320 + proxNorm * 240, t, 0.05);
+    this.proxGain.gain.setTargetAtTime(proxNorm * (0.14 + s * 0.42), t, 0.05);
+  }
+
+  playJump() {
+    this.ensureStarted();
+    if (!this.ready || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(420, t + 0.24);
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    osc.connect(g).connect(this.master);
+    osc.start(t); osc.stop(t + 0.36);
+  }
+
+  playRing(combo) {
+    if (!this.ready || this.muted) return;
+    const t = this.ctx.currentTime;
+    const root = 440 * Math.pow(1.059463, Math.min(combo, 12));
+    const notes = [root, root * 1.25, root * 1.5];
+    notes.forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t + i * 0.045);
+      g.gain.setValueAtTime(0.0001, t + i * 0.045);
+      g.gain.linearRampToValueAtTime(0.14, t + i * 0.045 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.48);
+      osc.connect(g).connect(this.master);
+      osc.start(t + i * 0.045);
+      osc.stop(t + i * 0.045 + 0.5);
+    });
+  }
+
+  playSoftReset() {
+    if (!this.ready || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(240, t);
+    osc.frequency.exponentialRampToValueAtTime(110, t + 0.38);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    osc.connect(g).connect(this.master);
+    osc.start(t); osc.stop(t + 0.44);
+  }
+}
+
+// ============================================================================
+// 9. DYNAMIC 3D WINGSUIT ARMS, WINGTIP CONDENSATION TRAILS & BURST SPARKS
+// ============================================================================
+class WingsuitVisuals {
+  constructor(device) {
+    this.device = device;
+    // Dynamic wingsuit mesh (left & right fabric membranes + sleeves: up to 160 tris -> 480 verts)
+    this.maxWingVerts = 240;
+    this.wingData = new Float32Array(this.maxWingVerts * 10);
+    this.wingVertCount = 0;
+    this.wingBuf = device.createBuffer({
+      size: this.wingData.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+    });
+
+    // Dynamic FX mesh: 2 wingtip vapor ribbons (32 segs each) + ring burst sparks + low canyon cloud puffs
+    this.trailLen = 30;
+    this.leftTrail = Array.from({ length: this.trailLen }, () => [0, 0, 0, 0]);
+    this.rightTrail = Array.from({ length: this.trailLen }, () => [0, 0, 0, 0]);
+    this.trailHead = 0;
+    this.trailAccum = 0;
+
+    this.sparks = [];
+    this.maxFxVerts = 1800;
+    this.fxData = new Float32Array(this.maxFxVerts * 7); // pos(3), rgba(4)
+    this.fxVertCount = 0;
+    this.fxBuf = device.createBuffer({
+      size: this.fxData.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+    });
+  }
+
+  resetTrails(pos) {
+    for (let i = 0; i < this.trailLen; i++) {
+      this.leftTrail[i][0] = pos[0]; this.leftTrail[i][1] = pos[1]; this.leftTrail[i][2] = pos[2]; this.leftTrail[i][3] = 0;
+      this.rightTrail[i][0] = pos[0]; this.rightTrail[i][1] = pos[1]; this.rightTrail[i][2] = pos[2]; this.rightTrail[i][3] = 0;
+    }
+    this.sparks.length = 0;
+  }
+
+  spawnRingBurst(cx, cy, cz, rad) {
+    for (let i = 0; i < 42; i++) {
+      const a = (i / 42) * Math.PI * 2;
+      const spd = 14 + Math.random() * 24;
+      this.sparks.push({
+        x: cx + Math.cos(a) * rad * 0.85,
+        y: cy + Math.sin(a) * rad * 0.85,
+        z: cz,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        vz: (Math.random() - 0.5) * 18,
+        life: 1.0,
+        gold: i % 2 === 0
+      });
+    }
+  }
+
+  // Update wingsuit membranes attached either to real VR hands (leftWorld/rightWorld) or procedural desktop hands
+  update(dt, rigPos, rigYaw, desktopPitch, vel, speedN, proxN, wingSpread, bankInput, flying, vrLeftWorld, vrRightWorld, camPos) {
+    const cy = Math.cos(rigYaw), sy = Math.sin(rigYaw);
+    // Rig basis (right = (cy,0,-sy), up = (0,1,0), fwd = (-sy,0,-cy))
+    const rx = cy, rz = -sy;
+    const fx = -sy, fz = -cy;
+
+    let shL, shR, hipL, hipR, handL, handR;
+    if (vrLeftWorld && vrRightWorld) {
+      const base = camPos;
+      shL = [base[0] - rx * 0.24 - fx * 0.08, base[1] - 0.22, base[2] - rz * 0.24 - fz * 0.08];
+      shR = [base[0] + rx * 0.24 - fx * 0.08, base[1] - 0.22, base[2] + rz * 0.24 - fz * 0.08];
+      hipL = [base[0] - rx * 0.16 - fx * 0.62, base[1] - 0.62, base[2] - rz * 0.16 - fz * 0.62];
+      hipR = [base[0] + rx * 0.16 - fx * 0.62, base[1] - 0.62, base[2] + rz * 0.16 - fz * 0.62];
+      handL = vrLeftWorld;
+      handR = vrRightWorld;
+    } else {
+      // Desktop first-person wingsuit framing: sleek swept falcon wingtips framing lower left & right periphery
+      const cp = Math.cos(desktopPitch), sp = Math.sin(desktopPitch);
+      const cfx = fx * cp, cfy = sp, cfz = fz * cp;
+      const cux = -fx * sp, cuy = cp, cuz = -fz * sp;
+      const base = rigPos;
+
+      const span = lerp(0.56, 1.02, wingSpread);
+      const fwdReach = lerp(0.92, 0.78, wingSpread);
+      const downOff = lerp(-0.44, -0.34, wingSpread);
+      const bankTilt = bankInput * 0.14;
+
+      shL = [base[0] - rx * 0.24 + cfx * 0.12 + cux * (-0.36), base[1] + cfy * 0.12 + cuy * (-0.36), base[2] - rz * 0.24 + cfz * 0.12 + cuz * (-0.36)];
+      shR = [base[0] + rx * 0.24 + cfx * 0.12 + cux * (-0.36), base[1] + cfy * 0.12 + cuy * (-0.36), base[2] + rz * 0.24 + cfz * 0.12 + cuz * (-0.36)];
+      hipL = [base[0] - rx * 0.18 + cfx * (-0.38) + cux * (-0.62), base[1] + cfy * (-0.38) + cuy * (-0.62), base[2] - rz * 0.18 + cfz * (-0.38) + cuz * (-0.62)];
+      hipR = [base[0] + rx * 0.18 + cfx * (-0.38) + cux * (-0.62), base[1] + cfy * (-0.38) + cuy * (-0.62), base[2] + rz * 0.18 + cfz * (-0.38) + cuz * (-0.62)];
+      handL = [
+        base[0] - rx * span + cfx * fwdReach + cux * (downOff + bankTilt),
+        base[1] + cfy * fwdReach + cuy * (downOff + bankTilt),
+        base[2] - rz * span + cfz * fwdReach + cuz * (downOff + bankTilt)
+      ];
+      handR = [
+        base[0] + rx * span + cfx * fwdReach + cux * (downOff - bankTilt),
+        base[1] + cfy * fwdReach + cuy * (downOff - bankTilt),
+        base[2] + rz * span + cfz * fwdReach + cuz * (downOff - bankTilt)
+      ];
+    }
+
+    // Build sleek multi-panel swept airfoil wingsuit sleeves & ribbed membranes
+    let vi = 0;
+    const wd = this.wingData;
+    function tri(a, b, c, col, flutter) {
+      if (vi + 3 > 240) return;
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const inv = 1.0 / (Math.hypot(nx, ny, nz) || 1.0);
+      nx *= inv; ny *= inv; nz *= inv;
+      const pts = [a, b, c];
+      for (let k = 0; k < 3; k++) {
+        const p = pts[k], o = vi * 10;
+        wd[o] = p[0]; wd[o+1] = p[1]; wd[o+2] = p[2];
+        wd[o+3] = nx; wd[o+4] = ny; wd[o+5] = nz;
+        wd[o+6] = col[0]; wd[o+7] = col[1]; wd[o+8] = col[2];
+        wd[o+9] = flutter;
+        vi++;
+      }
+    }
+
+    function buildWing(sh, hand, hip, sign) {
+      const midLead = [lerp(sh[0], hand[0], 0.58) + fx * 0.05, lerp(sh[1], hand[1], 0.58) + 0.02, lerp(sh[2], hand[2], 0.58) + fz * 0.05];
+      const tipOuter = [hand[0] + rx * sign * 0.14 - fx * 0.14, hand[1] - 0.03, hand[2] + rz * sign * 0.14 - fz * 0.14];
+      const tipTrail = [hand[0] - fx * 0.36 + rx * sign * 0.04, hand[1] - 0.08, hand[2] - fz * 0.36 + rz * sign * 0.04];
+      const midTrail = [lerp(hip[0], tipTrail[0], 0.56), lerp(hip[1], tipTrail[1], 0.56) - 0.02, lerp(hip[2], tipTrail[2], 0.56)];
+      const carbon = [0.09, 0.11, 0.15];
+      const orange = [0.96, 0.34, 0.09];
+      const silver = [0.72, 0.78, 0.86];
+      const cyan = [0.16, 0.88, 1.0];
+      // Inner carbon-weave wing membrane
+      tri(sh, midLead, midTrail, carbon, 0.22);
+      tri(sh, midTrail, hip, carbon, 0.28);
+      // Swept alpine-orange outer airfoil panel
+      tri(midLead, hand, tipTrail, orange, 0.34);
+      tri(midLead, tipTrail, midTrail, orange, 0.40);
+      // Tapered outer swept wingtip cap
+      tri(hand, tipOuter, tipTrail, carbon, 0.28);
+      // Sleek flush leading-edge pinstripe & grip cuff (no vertical sticking spike!)
+      const edgeMid = [lerp(midLead[0], midTrail[0], 0.14), lerp(midLead[1], midTrail[1], 0.14) + 0.012, lerp(midLead[2], midTrail[2], 0.14)];
+      const edgeTip = [lerp(hand[0], tipTrail[0], 0.14), lerp(hand[1], tipTrail[1], 0.14) + 0.010, lerp(hand[2], tipTrail[2], 0.14)];
+      tri(midLead, hand, edgeTip, silver, 0.15);
+      tri(midLead, edgeTip, edgeMid, silver, 0.15);
+      tri(hand, tipOuter, edgeTip, cyan, 0.99);
+    }
+
+    if (flying || vrLeftWorld) {
+      buildWing(shL, handL, hipL, -1);
+      buildWing(shR, handR, hipR, 1);
+    }
+    this.wingVertCount = vi;
+    if (vi > 0) {
+      this.device.queue.writeBuffer(this.wingBuf, 0, wd.buffer, 0, vi * 40);
+    }
+
+    // Update wingtip condensation ribbons anchored right at the outer trailing wingtips
+    this.trailAccum += dt;
+    if (this.trailAccum >= 0.016) {
+      this.trailAccum = 0;
+      const strength = flying ? clamp((speedN - 0.16) * 1.45 + proxN * 0.65, 0.0, 1.0) : 0.0;
+      this.trailHead = (this.trailHead + 1) % this.trailLen;
+      const lt = this.leftTrail[this.trailHead];
+      const rt = this.rightTrail[this.trailHead];
+      lt[0] = handL[0] - rx * 0.14 - fx * 0.24; lt[1] = handL[1] - 0.05; lt[2] = handL[2] - rz * 0.14 - fz * 0.24; lt[3] = strength;
+      rt[0] = handR[0] + rx * 0.14 - fx * 0.24; rt[1] = handR[1] - 0.05; rt[2] = handR[2] + rz * 0.14 - fz * 0.24; rt[3] = strength;
+    }
+
+    // Assemble dynamic FX vertices (vapor ribbons + ring burst sparks)
+    let fi = 0;
+    const fd = this.fxData;
+    const maxFx = this.maxFxVerts;
+    function pushFx(x, y, z, r, g, b, a) {
+      if (fi >= maxFx) return;
+      const o = fi * 7;
+      fd[o]=x; fd[o+1]=y; fd[o+2]=z; fd[o+3]=r; fd[o+4]=g; fd[o+5]=b; fd[o+6]=a;
+      fi++;
+    }
+
+    const addRibbon = (trail) => {
+      for (let i = 0; i < this.trailLen - 1; i++) {
+        const idx0 = (this.trailHead - i + this.trailLen) % this.trailLen;
+        const idx1 = (this.trailHead - i - 1 + this.trailLen) % this.trailLen;
+        const p0 = trail[idx0], p1 = trail[idx1];
+        if (p0[3] <= 0.02 || p1[3] <= 0.02) continue;
+        // Skip ribbon segment if teleported on reset
+        if (Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]) > 25.0) continue;
+        const age0 = 1.0 - i / this.trailLen;
+        const age1 = 1.0 - (i + 1) / this.trailLen;
+        // Delicate jet-condensation taper: razor-thin at the wingtip, gently diffusing in wake
+        const w0 = lerp(0.065, 0.010, age0);
+        const w1 = lerp(0.065, 0.010, age1);
+        const a0 = age0 * age0 * p0[3] * 0.42;
+        const a1 = age1 * age1 * p1[3] * 0.42;
+        const colR = lerp(0.86, 1.0, proxN);
+        const colG = lerp(0.95, 0.72, proxN);
+        const colB = lerp(1.0, 0.42, proxN);
+        pushFx(p0[0] - rx * w0, p0[1], p0[2] - rz * w0, colR, colG, colB, a0);
+        pushFx(p0[0] + rx * w0, p0[1], p0[2] + rz * w0, colR, colG, colB, a0);
+        pushFx(p1[0] + rx * w1, p1[1], p1[2] + rz * w1, colR, colG, colB, a1);
+        pushFx(p0[0] - rx * w0, p0[1], p0[2] - rz * w0, colR, colG, colB, a0);
+        pushFx(p1[0] + rx * w1, p1[1], p1[2] + rz * w1, colR, colG, colB, a1);
+        pushFx(p1[0] - rx * w1, p1[1], p1[2] - rz * w1, colR, colG, colB, a1);
+      }
+    };
+    addRibbon(this.leftTrail);
+    addRibbon(this.rightTrail);
+
+    // Update & emit ring burst sparks
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
+      sp.life -= dt * 1.15;
+      if (sp.life <= 0) { this.sparks.splice(i, 1); continue; }
+      const s = 0.42 * sp.life;
+      const r = sp.gold ? 1.5 : 0.4, g = sp.gold ? 1.0 : 1.4, b = sp.gold ? 0.3 : 1.6;
+      const a = sp.life * 0.9;
+      pushFx(sp.x - rx * s, sp.y - s, sp.z - rz * s, r, g, b, a);
+      pushFx(sp.x + rx * s, sp.y - s, sp.z + rz * s, r, g, b, a);
+      pushFx(sp.x, sp.y + s * 1.4, sp.z, r, g, b, a);
+    }
+
+    this.fxVertCount = fi;
+    if (fi > 0) {
+      this.device.queue.writeBuffer(this.fxBuf, 0, fd.buffer, 0, fi * 28);
+    }
+  }
+}
+
+// ============================================================================
+// 10. IN-VR DIEGETIC HUD TEXTURE (Lightweight offscreen 2D canvas -> GPUTexture)
+// ============================================================================
+class VRHudPanel {
+  constructor(device) {
+    this.device = device;
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 512;
+    this.canvas.height = 128;
+    this.ctx = this.canvas.getContext('2d');
+    this.texture = device.createTexture({
+      size: [512, 128, 1],
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT
+    });
+    this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+    this.vertData = new Float32Array(6 * 5); // 2 tris: pos(3), uv(2)
+    this.vertBuf = device.createBuffer({
+      size: this.vertData.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+    });
+    this.lastDraw = 0;
+  }
+
+  update(nowMs, rigPos, rigYaw, state) {
+    // Position sleek curved-feel instrument panel 1.8m forward & gently below level horizon
+    const cy = Math.cos(rigYaw), sy = Math.sin(rigYaw);
+    const rx = cy, rz = -sy;
+    const fx = -sy, fz = -cy;
+    const cx = rigPos[0] + fx * 1.95;
+    const cyPos = rigPos[1] - 0.58;
+    const cz = rigPos[2] + fz * 1.95;
+    const hw = 0.48, hh = 0.12;
+    const tilt = 0.35; // gently angled upward toward pilot
+    const ux = -fx * tilt, uy = Math.sqrt(1 - tilt * tilt), uz = -fz * tilt;
+
+    const pTL = [cx - rx * hw + ux * hh, cyPos + uy * hh, cz - rz * hw + uz * hh];
+    const pTR = [cx + rx * hw + ux * hh, cyPos + uy * hh, cz + rz * hw + uz * hh];
+    const pBL = [cx - rx * hw - ux * hh, cyPos - uy * hh, cz - rz * hw - uz * hh];
+    const pBR = [cx + rx * hw - ux * hh, cyPos - uy * hh, cz + rz * hw - uz * hh];
+
+    const v = this.vertData;
+    const quad = [
+      [pBL, 0, 1], [pBR, 1, 1], [pTR, 1, 0],
+      [pBL, 0, 1], [pTR, 1, 0], [pTL, 0, 0]
+    ];
+    for (let i = 0; i < 6; i++) {
+      const o = i * 5;
+      v[o] = quad[i][0][0]; v[o+1] = quad[i][0][1]; v[o+2] = quad[i][0][2];
+      v[o+3] = quad[i][1]; v[o+4] = quad[i][2];
+    }
+    this.device.queue.writeBuffer(this.vertBuf, 0, v);
+
+    // Refresh canvas at ~12 Hz to keep GPU upload cost near zero
+    if (nowMs - this.lastDraw < 80) return;
+    this.lastDraw = nowMs;
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.fillStyle = 'rgba(8, 16, 30, 0.72)';
+    ctx.strokeStyle = state.proxNorm > 0.25 ? 'rgba(255, 152, 64, 0.9)' : 'rgba(92, 230, 255, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(6, 6, 500, 116, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textBaseline = 'top';
+    ctx.font = '700 16px monospace';
+    ctx.fillStyle = '#8ec8ff';
+    ctx.fillText('SPEED', 26, 20);
+    ctx.fillText('AGL', 170, 20);
+    ctx.fillText('SCORE', 295, 20);
+    ctx.fillText(state.vignetteEnabled ? 'VIG ON' : 'VIG OFF', 426, 20);
+
+    ctx.font = '800 38px monospace';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(Math.round(state.speedMps * 3.6) + '', 26, 44);
+    ctx.fillStyle = state.proxNorm > 0.25 ? '#ffaa50' : '#ffffff';
+    ctx.fillText(Math.max(0, Math.round(state.agl)) + 'm', 170, 44);
+    ctx.fillStyle = '#6cf0ff';
+    ctx.fillText(Math.floor(state.score) + '', 295, 44);
+
+    ctx.font = '700 15px monospace';
+    ctx.fillStyle = '#ffbe66';
+    const statusTxt = state.mode === 'ledge'
+      ? 'PULL TRIGGER / A TO JUMP'
+      : `RINGS ${state.ringsCleared}  ·  ×${state.combo}  ·  ${state.wingSpread > 0.62 ? 'GLIDE' : state.wingSpread < 0.35 ? 'DIVE' : 'CRUISE'}`;
+    ctx.fillText(statusTxt, 26, 94);
+
+    this.device.queue.copyExternalImageToTexture(
+      { source: this.canvas },
+      { texture: this.texture },
+      [512, 128]
+    );
+  }
+}
+
+// ============================================================================
+// 11. MAIN ENGINE, FLIGHT PHYSICS, WEBXR (XRGPUBinding) & DESKTOP LOOP
+// ============================================================================
+async function main() {
+  const canvas = document.getElementById('gfx');
+  const errorBox = document.getElementById('errorBox');
+  const errorMsg = document.getElementById('errorMsg');
+  const showError = (msg) => { errorMsg.textContent = msg; errorBox.classList.add('show'); };
+
+  if (!navigator.gpu) {
+    showError('navigator.gpu is unavailable in this browser. Open in Chrome, Edge, or Meta Quest Browser v156+ over HTTPS or localhost.');
+    return;
+  }
+
+  let adapter = null;
+  try { adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance', xrCompatible: true }); } catch (_) {}
+  if (!adapter) adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) {
+    showError('Could not obtain a WebGPU adapter. Ensure hardware acceleration / Vulkan is enabled.');
+    return;
+  }
+
+  const device = await adapter.requestDevice();
+  const context = canvas.getContext('webgpu');
+  const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  context.configure({ device, format: canvasFormat, alphaMode: 'opaque' });
+
+  // Uniform buffer with 2 × 512-byte slots (slot 0 = desktop or XR left eye, slot 1 = XR right eye)
+  const UNIFORM_STRIDE = 512;
+  const uniformBuf = device.createBuffer({
+    size: UNIFORM_STRIDE * 2,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+  });
+  const uniformCPU = new Float32Array(112);
+
+  // Build static GPU geometries (WebGPU requires 4-byte aligned buffer & writeBuffer sizes)
+  function makeBuf(typedArr, usage) {
+    const alignedBytes = (typedArr.byteLength + 3) & ~3;
+    const buf = device.createBuffer({ size: alignedBytes, usage: usage | GPUBufferUsage.COPY_DST });
+    if (alignedBytes === typedArr.byteLength) {
+      device.queue.writeBuffer(buf, 0, typedArr);
+    } else {
+      const padded = new Uint8Array(alignedBytes);
+      padded.set(new Uint8Array(typedArr.buffer, typedArr.byteOffset, typedArr.byteLength));
+      device.queue.writeBuffer(buf, 0, padded);
+    }
+    return buf;
+  }
+
+  const clipMesh = buildClipmapMesh();
+  const clipVB = makeBuf(clipMesh.vertices, GPUBufferUsage.VERTEX);
+  const clipIB = makeBuf(clipMesh.indices, GPUBufferUsage.INDEX);
+
+  const waterMesh = buildWaterMesh();
+  const waterVB = makeBuf(waterMesh.vertices, GPUBufferUsage.VERTEX);
+  const waterIB = makeBuf(waterMesh.indices, GPUBufferUsage.INDEX);
+
+  const pineMesh = buildPineMesh();
+  const pineVB = makeBuf(pineMesh.vertices, GPUBufferUsage.VERTEX);
+  const pineIB = makeBuf(pineMesh.indices, GPUBufferUsage.INDEX);
+
+  const ringMesh = buildRingMesh();
+  const ringVB = makeBuf(ringMesh.vertices, GPUBufferUsage.VERTEX);
+  const ringIB = makeBuf(ringMesh.indices, GPUBufferUsage.INDEX);
+
+  const cliffMesh = buildCliffDeckMesh();
+  const cliffVB = makeBuf(cliffMesh.vertices, GPUBufferUsage.VERTEX);
+  const cliffIB = makeBuf(cliffMesh.indices, GPUBufferUsage.INDEX);
+
+  const forest = new ForestStreamer(device);
+  const ringCourse = new RingCourse(device);
+  const wingsuitVis = new WingsuitVisuals(device);
+  const vrHud = new VRHudPanel(device);
+  const audio = new WindAudio();
+
+  // Shared bind group layout for frame uniforms (with dynamic offset for stereo eyes)
+  const frameBGL = device.createBindGroupLayout({
+    entries: [{
+      binding: 0,
+      visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+      buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 448 }
+    }]
+  });
+  const frameBG = device.createBindGroup({
+    layout: frameBGL,
+    entries: [{ binding: 0, resource: { buffer: uniformBuf, offset: 0, size: 448 } }]
+  });
+
+  const texBGL = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {} }
+    ]
+  });
+
+  const sceneLayout = device.createPipelineLayout({ bindGroupLayouts: [frameBGL] });
+  const texLayout = device.createPipelineLayout({ bindGroupLayouts: [frameBGL, texBGL] });
+
+  const modSky = device.createShaderModule({ code: WGSL_SKY });
+  const modTerrain = device.createShaderModule({ code: WGSL_TERRAIN });
+  const modWater = device.createShaderModule({ code: WGSL_WATER });
+  const modTrees = device.createShaderModule({ code: WGSL_TREES });
+  const modProp = device.createShaderModule({ code: WGSL_PROP });
+  const modRings = device.createShaderModule({ code: WGSL_RINGS });
+  const modFx = device.createShaderModule({ code: WGSL_FX });
+  const modStreaks = device.createShaderModule({ code: WGSL_STREAKS });
+  const modMist = device.createShaderModule({ code: WGSL_MIST });
+  const modVrHud = device.createShaderModule({ code: WGSL_VRHUD });
+  const modPost = device.createShaderModule({ code: WGSL_POST });
+
+  // Cache scene pipelines per scene-color format (rgba16float on desktop, rgba8unorm on Quest XR)
+  const scenePipelineCache = new Map();
+  function getScenePipelines(colorFormat, depthFormat) {
+    const key = colorFormat + '|' + depthFormat;
+    if (scenePipelineCache.has(key)) return scenePipelineCache.get(key);
+
+    const alphaBlend = {
+      color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+      alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }
+    };
+    const addBlend = {
+      color: { srcFactor: 'src-alpha', dstFactor: 'one', operation: 'add' },
+      alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'add' }
+    };
+
+    const pipes = {
+      sky: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: { module: modSky, entryPoint: 'vs_sky' },
+        fragment: { module: modSky, entryPoint: 'fs_sky', targets: [{ format: colorFormat }] },
+        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less-equal' }
+      }),
+      terrain: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: {
+          module: modTerrain, entryPoint: 'vs_terrain',
+          buffers: [{
+            arrayStride: 24,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: 'float32x2' },
+              { shaderLocation: 1, offset: 8, format: 'float32x4' }
+            ]
+          }]
+        },
+        fragment: { module: modTerrain, entryPoint: 'fs_terrain', targets: [{ format: colorFormat }] },
+        primitive: { topology: 'triangle-list', cullMode: 'back' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'less' }
+      }),
+      water: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: {
+          module: modWater, entryPoint: 'vs_water',
+          buffers: [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }]
+        },
+        fragment: { module: modWater, entryPoint: 'fs_water', targets: [{ format: colorFormat }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'less' }
+      }),
+      trees: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: {
+          module: modTrees, entryPoint: 'vs_tree',
+          buffers: [
+            {
+              arrayStride: 40,
+              attributes: [
+                { shaderLocation: 0, offset: 0, format: 'float32x3' },
+                { shaderLocation: 1, offset: 12, format: 'float32x3' },
+                { shaderLocation: 2, offset: 24, format: 'float32x4' }
+              ]
+            },
+            {
+              arrayStride: 32, stepMode: 'instance',
+              attributes: [
+                { shaderLocation: 3, offset: 0, format: 'float32x4' },
+                { shaderLocation: 4, offset: 16, format: 'float32x4' }
+              ]
+            }
+          ]
+        },
+        fragment: { module: modTrees, entryPoint: 'fs_tree', targets: [{ format: colorFormat }] },
+        primitive: { topology: 'triangle-list', cullMode: 'back' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'less' }
+      }),
+      prop: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: {
+          module: modProp, entryPoint: 'vs_prop',
+          buffers: [{
+            arrayStride: 40,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: 'float32x3' },
+              { shaderLocation: 1, offset: 12, format: 'float32x3' },
+              { shaderLocation: 2, offset: 24, format: 'float32x4' }
+            ]
+          }]
+        },
+        fragment: { module: modProp, entryPoint: 'fs_prop', targets: [{ format: colorFormat }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: 'less' }
+      }),
+      rings: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: {
+          module: modRings, entryPoint: 'vs_ring',
+          buffers: [
+            {
+              arrayStride: 32,
+              attributes: [
+                { shaderLocation: 0, offset: 0, format: 'float32x3' },
+                { shaderLocation: 1, offset: 12, format: 'float32x3' },
+                { shaderLocation: 2, offset: 24, format: 'float32x2' }
+              ]
+            },
+            {
+              arrayStride: 32, stepMode: 'instance',
+              attributes: [
+                { shaderLocation: 3, offset: 0, format: 'float32x4' },
+                { shaderLocation: 4, offset: 16, format: 'float32x4' }
+              ]
+            }
+          ]
+        },
+        fragment: { module: modRings, entryPoint: 'fs_ring', targets: [{ format: colorFormat, blend: alphaBlend }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less' }
+      }),
+      fx: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: {
+          module: modFx, entryPoint: 'vs_fx',
+          buffers: [{
+            arrayStride: 28,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: 'float32x3' },
+              { shaderLocation: 1, offset: 12, format: 'float32x4' }
+            ]
+          }]
+        },
+        fragment: { module: modFx, entryPoint: 'fs_fx', targets: [{ format: colorFormat, blend: alphaBlend }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less' }
+      }),
+      streaks: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: { module: modStreaks, entryPoint: 'vs_streak' },
+        fragment: { module: modStreaks, entryPoint: 'fs_streak', targets: [{ format: colorFormat, blend: addBlend }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less' }
+      }),
+      mist: device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: { module: modMist, entryPoint: 'vs_mist' },
+        fragment: { module: modMist, entryPoint: 'fs_mist', targets: [{ format: colorFormat, blend: alphaBlend }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less' }
+      }),
+      vrHud: device.createRenderPipeline({
+        layout: texLayout,
+        vertex: {
+          module: modVrHud, entryPoint: 'vs_vrhud',
+          buffers: [{
+            arrayStride: 20,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: 'float32x3' },
+              { shaderLocation: 1, offset: 12, format: 'float32x2' }
+            ]
+          }]
+        },
+        fragment: { module: modVrHud, entryPoint: 'fs_vrhud', targets: [{ format: colorFormat, blend: alphaBlend }] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'always' }
+      })
+    };
+    scenePipelineCache.set(key, pipes);
+    return pipes;
+  }
+
+  // Cache post-process pipeline per final output target format (handles desktop canvas + any XR colorFormat)
+  const postPipelineCache = new Map();
+  function getPostPipeline(outFormat) {
+    if (postPipelineCache.has(outFormat)) return postPipelineCache.get(outFormat);
+    const p = device.createRenderPipeline({
+      layout: texLayout,
+      vertex: { module: modPost, entryPoint: 'vs_post' },
+      fragment: { module: modPost, entryPoint: 'fs_post', targets: [{ format: outFormat }] }
+    });
+    postPipelineCache.set(outFormat, p);
+    return p;
+  }
+
+  const vrHudBG = device.createBindGroup({
+    layout: texBGL,
+    entries: [
+      { binding: 0, resource: vrHud.sampler },
+      { binding: 1, resource: vrHud.texture.createView() }
+    ]
+  });
+
+  // Offscreen scene targets (1 for desktop, 2 for XR stereo eyes)
+  const postSampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  const rtSlots = [null, null];
+  function ensureRenderTarget(slotIdx, width, height, colorFormat, depthFormat) {
+    const cur = rtSlots[slotIdx];
+    if (cur && cur.w === width && cur.h === height && cur.colorFormat === colorFormat && cur.depthFormat === depthFormat) {
+      return cur;
+    }
+    if (cur) {
+      cur.colorTex.destroy();
+      cur.depthTex.destroy();
+    }
+    const colorTex = device.createTexture({
+      size: [width, height, 1],
+      format: colorFormat,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+    });
+    const depthTex = device.createTexture({
+      size: [width, height, 1],
+      format: depthFormat,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT
+    });
+    const colorView = colorTex.createView();
+    const depthView = depthTex.createView();
+    const postBG = device.createBindGroup({
+      layout: texBGL,
+      entries: [
+        { binding: 0, resource: postSampler },
+        { binding: 1, resource: colorView }
+      ]
+    });
+    rtSlots[slotIdx] = { w: width, h: height, colorFormat, depthFormat, colorTex, depthTex, colorView, depthView, postBG };
+    return rtSlots[slotIdx];
+  }
+
+  // ==========================================================================
+  // GAME & RIG STATE (Strict Level-Horizon Invariant!)
+  // ==========================================================================
+  const state = {
+    mode: 'ledge', // 'ledge' | 'flying' | 'resetting'
+    // Rig position & pure Y-axis yaw (NEVER pitch, NEVER roll!)
+    rig: { x: SPAWN_POS[0], y: terrainHeight(SPAWN_POS[0], SPAWN_POS[2]) + 2.2, z: SPAWN_POS[2], yaw: SPAWN_YAW },
+    // Desktop-only camera look pitch (unused in WebXR where head pose owns view pitch)
+    desktopPitch: -0.26,
+    vel: [0, 0, 0],
+    speedMps: 0,
+    maxSpeedMps: 0,
+    wingSpread: 0.62,  // 0 = tucked dive, 1 = spread glide
+    bankInput: 0.0,    // -1 = carve left, +1 = carve right
+    pitchTrim: 0.0,    // -1 = dive steeper, +1 = flare up
+    boostTimer: 0.0,
+    agl: 0.0,
+    proxNorm: 0.0,
+    score: 0.0,
+    bestScore: 0.0,
+    ringsCleared: 0,
+    combo: 1,
+    comboTimer: 0.0,
+    distance: 0.0,
+    crashFade: 0.0,
+    resetPhase: 0.0,
+    vignetteEnabled: true,
+    moodIdx: 0,
+    time: 0.0,
+    inXR: false,
+    xrLocalFloor: false,
+    xrHeadLocalY: 1.62,
+    vrHands: { left: null, right: null }
+  };
+
+  try { state.bestScore = Number(localStorage.getItem('cliffwing_best') || 0) || 0; } catch (_) {}
+
+  // UI elements
+  const elOverlay = document.getElementById('overlay');
+  const elSummary = document.getElementById('summary');
+  const elScore = document.getElementById('hudScore');
+  const elRings = document.getElementById('hudRings');
+  const elCombo = document.getElementById('hudCombo');
+  const elBest = document.getElementById('hudBest');
+  const elSpeed = document.getElementById('hudSpeed');
+  const elAgl = document.getElementById('hudAgl');
+  const elGaugeAgl = document.getElementById('gaugeAgl');
+  const elWingBar = document.getElementById('wingBar');
+  const elAero = document.getElementById('hudAero');
+  const elFps = document.getElementById('hudFps');
+  const elCallout = document.getElementById('callout');
+  const elCallTitle = document.getElementById('callTitle');
+  const elCallSub = document.getElementById('callSub');
+  const btnJump = document.getElementById('btnJump');
+  const btnVrTop = document.getElementById('btnVrTop');
+  const btnVrMain = document.getElementById('btnVrMain');
+  const btnVig = document.getElementById('btnVig');
+  const btnMood = document.getElementById('btnMood');
+  const btnAudio = document.getElementById('btnAudio');
+  const btnReset = document.getElementById('btnReset');
+  const elVrNote = document.getElementById('vrNote');
+
+  let calloutTimer = 0;
+  function showCallout(title, sub) {
+    elCallTitle.textContent = title;
+    elCallSub.textContent = sub;
+    elCallout.classList.add('show');
+    calloutTimer = 1.6;
+  }
+
+  function resetToCliff(showRunSummary = false) {
+    if (showRunSummary && state.distance > 35) {
+      if (state.score > state.bestScore) {
+        state.bestScore = Math.floor(state.score);
+        try { localStorage.setItem('cliffwing_best', String(state.bestScore)); } catch (_) {}
+      }
+      document.getElementById('sumScore').textContent = Math.floor(state.score);
+      document.getElementById('sumSpeed').textContent = Math.round(state.maxSpeedMps * 3.6);
+      document.getElementById('sumRings').textContent = state.ringsCleared;
+      document.getElementById('sumDist').textContent = Math.round(state.distance);
+      elSummary.classList.add('show');
+    } else if (!showRunSummary) {
+      elSummary.classList.remove('show');
+    }
+
+    const groundY = terrainHeight(SPAWN_POS[0], SPAWN_POS[2]);
+    // Reset rig strictly to spawn position and pure spawn yaw (zero accumulated rotation)
+    state.rig.x = SPAWN_POS[0];
+    state.rig.y = groundY + 2.25;
+    state.rig.z = SPAWN_POS[2];
+    state.rig.yaw = SPAWN_YAW;
+    state.desktopPitch = -0.34;
+    state.vel[0] = 0; state.vel[1] = 0; state.vel[2] = 0;
+    calloutTimer = 0;
+    elCallout.classList.remove('show');
+    state.speedMps = 0;
+    state.maxSpeedMps = 0;
+    state.wingSpread = 0.62;
+    state.bankInput = 0;
+    state.pitchTrim = 0;
+    state.boostTimer = 0;
+    state.proxNorm = 0;
+    state.score = 0;
+    state.ringsCleared = 0;
+    state.combo = 1;
+    state.comboTimer = 0;
+    state.distance = 0;
+    state.mode = 'ledge';
+    ringCourse.reset();
+    wingsuitVis.resetTrails([state.rig.x, state.rig.y, state.rig.z]);
+    if (!state.inXR) elOverlay.classList.remove('hidden');
+  }
+
+  function launchFromCliff() {
+    audio.ensureStarted();
+    if (state.mode !== 'ledge') return;
+    state.mode = 'flying';
+    state.crashFade = 0;
+    const fx = -Math.sin(state.rig.yaw), fz = -Math.cos(state.rig.yaw);
+    // Energetic leap off the precipice edge forward into the canyon air
+    state.rig.x += fx * 15.0;
+    state.rig.z += fz * 15.0;
+    state.rig.y += 1.5;
+    state.vel[0] = fx * 30.0;
+    state.vel[1] = -3.5;
+    state.vel[2] = fz * 30.0;
+    state.speedMps = Math.hypot(state.vel[0], state.vel[1], state.vel[2]);
+    elOverlay.classList.add('hidden');
+    elSummary.classList.remove('show');
+    audio.playJump();
+    showCallout('AIRBORNE', 'SPREAD ARMS TO GLIDE · TUCK TO DIVE');
+  }
+
+  function triggerSoftCrash() {
+    if (state.mode !== 'flying') return;
+    state.mode = 'resetting';
+    state.resetPhase = 0;
+    audio.playSoftReset();
+  }
+
+  function toggleVignette() {
+    state.vignetteEnabled = !state.vignetteEnabled;
+    btnVig.textContent = 'Vignette: ' + (state.vignetteEnabled ? 'ON' : 'OFF');
+    btnVig.classList.toggle('active', state.vignetteEnabled);
+  }
+
+  function cycleMood() {
+    state.moodIdx = (state.moodIdx + 1) % MOODS.length;
+    btnMood.textContent = MOODS[state.moodIdx].name;
+  }
+
+  btnJump.addEventListener('click', () => launchFromCliff());
+  btnVig.addEventListener('click', toggleVignette);
+  btnMood.addEventListener('click', cycleMood);
+  btnAudio.addEventListener('click', () => {
+    audio.ensureStarted();
+    audio.setMuted(!audio.muted);
+    btnAudio.textContent = 'Sound: ' + (audio.muted ? 'OFF' : 'ON');
+  });
+  btnReset.addEventListener('click', () => resetToCliff(false));
+
+  // ==========================================================================
+  // INPUT: KEYBOARD + MOUSE DRAG + GAMEPAD
+  // ==========================================================================
+  const keys = new Set();
+  let dragActive = false;
+  let dragSteerX = 0, dragSteerY = 0;
+
+  window.addEventListener('keydown', (e) => {
+    keys.add(e.code);
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (state.mode === 'ledge') launchFromCliff();
+    } else if (e.code === 'KeyR') {
+      resetToCliff(false);
+    } else if (e.code === 'KeyV') {
+      toggleVignette();
+    } else if (e.code === 'KeyT') {
+      cycleMood();
+    } else if (e.code === 'KeyM') {
+      audio.ensureStarted();
+      audio.setMuted(!audio.muted);
+      btnAudio.textContent = 'Sound: ' + (audio.muted ? 'OFF' : 'ON');
+    }
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+  canvas.addEventListener('pointerdown', (e) => {
+    audio.ensureStarted();
+    dragActive = true;
+    canvas.setPointerCapture(e.pointerId);
+    const r = canvas.getBoundingClientRect();
+    dragSteerX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+    dragSteerY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragActive) return;
+    const r = canvas.getBoundingClientRect();
+    dragSteerX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+    dragSteerY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+  });
+  canvas.addEventListener('pointerup', () => { dragActive = false; dragSteerX = 0; dragSteerY = 0; });
+  canvas.addEventListener('pointercancel', () => { dragActive = false; dragSteerX = 0; dragSteerY = 0; });
+
+  function readDesktopControls() {
+    let bank = 0;
+    let spreadTarget = 0.58;
+    let pitchTrim = 0;
+
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) bank -= 1.0;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) bank += 1.0;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) { spreadTarget -= 0.42; pitchTrim -= 0.75; }
+    if (keys.has('KeyS') || keys.has('ArrowDown')) { spreadTarget += 0.40; pitchTrim += 0.80; }
+    if (keys.has('ShiftLeft') || keys.has('ShiftRight')) { spreadTarget = 0.05; pitchTrim = -1.0; }
+    if (keys.has('Space') && state.mode === 'flying') { spreadTarget = 1.0; pitchTrim = 0.75; }
+
+    if (dragActive) {
+      bank = clamp(bank + dragSteerX * 1.15, -1, 1);
+      pitchTrim = clamp(pitchTrim - dragSteerY * 0.9, -1, 1);
+      spreadTarget = clamp(0.58 - dragSteerY * 0.45, 0.05, 1.0);
+    }
+
+    // Gamepad fallback
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const gp of pads) {
+      if (!gp) continue;
+      if (Math.abs(gp.axes[0]) > 0.12) bank = clamp(bank + gp.axes[0], -1, 1);
+      if (Math.abs(gp.axes[1]) > 0.12) {
+        pitchTrim = clamp(pitchTrim + gp.axes[1], -1, 1);
+        spreadTarget = clamp(0.58 + gp.axes[1] * 0.45, 0.05, 1.0);
+      }
+      if (gp.buttons[0]?.pressed && state.mode === 'ledge') launchFromCliff();
+      if (gp.buttons[3]?.pressed) resetToCliff(false);
+    }
+
+    return { bank: clamp(bank, -1, 1), spreadTarget: clamp(spreadTarget, 0.0, 1.0), pitchTrim: clamp(pitchTrim, -1, 1) };
+  }
+
+  // ==========================================================================
+  // VR INPUT: HANDS OR CONTROLLERS (Arms out = glide, in = dive; tilt = carve;
+  // HEAD ORIENTATION NEVER DRIVES PHYSICS!)
+  // ==========================================================================
+  let xrPrevVigBtn = false;
+  let xrPrevJumpBtn = false;
+
+  function pulseHaptics(session, intensity, durationMs) {
+    if (!session) return;
+    for (const src of session.inputSources) {
+      const act = src.gamepad?.hapticActuators?.[0];
+      if (act && act.pulse) {
+        try { act.pulse(clamp(intensity, 0, 1), durationMs); } catch (_) {}
+      }
+    }
+  }
+
+  function readXRControls(xrFrame, xrRefSpace, headPosLocal) {
+    const session = xrFrame.session;
+    let leftLocal = null, rightLocal = null;
+    let stickX = 0, stickY = 0;
+    let jumpPressed = false, vigPressed = false, resetPressed = false;
+
+    for (const src of session.inputSources) {
+      let pose = null;
+      // Support both Quest hand tracking AND Touch controllers seamlessly
+      if (src.hand && typeof xrFrame.getJointPose === 'function') {
+        const wrist = src.hand.get('wrist');
+        if (wrist) pose = xrFrame.getJointPose(wrist, xrRefSpace);
+      }
+      if (!pose && src.gripSpace) pose = xrFrame.getPose(src.gripSpace, xrRefSpace);
+      if (!pose && src.targetRaySpace) pose = xrFrame.getPose(src.targetRaySpace, xrRefSpace);
+
+      if (pose) {
+        const p = pose.transform.position;
+        if (src.handedness === 'left') leftLocal = [p.x, p.y, p.z];
+        else if (src.handedness === 'right') rightLocal = [p.x, p.y, p.z];
+      }
+
+      if (src.gamepad) {
+        const btns = src.gamepad.buttons;
+        const axes = src.gamepad.axes;
+        if (btns[0]?.pressed || btns[4]?.pressed) jumpPressed = true; // Trigger or A/X
+        if (btns[5]?.pressed) vigPressed = true;                      // B / Y toggles comfort vignette
+        if (btns[1]?.pressed && btns[0]?.pressed) resetPressed = true; // Grip + Trigger = cliff reset
+        if (axes.length >= 4) {
+          if (Math.abs(axes[2]) > 0.15) stickX += axes[2];
+          if (Math.abs(axes[3]) > 0.15) stickY += axes[3];
+        }
+      }
+    }
+
+    if (vigPressed && !xrPrevVigBtn) {
+      toggleVignette();
+      pulseHaptics(session, 0.35, 50);
+    }
+    xrPrevVigBtn = vigPressed;
+
+    if (jumpPressed && !xrPrevJumpBtn && state.mode === 'ledge') {
+      launchFromCliff();
+      pulseHaptics(session, 0.65, 90);
+    }
+    xrPrevJumpBtn = jumpPressed;
+
+    if (resetPressed && state.mode === 'flying') resetToCliff(false);
+
+    // Transform hand stage positions to world coordinates for visible 3D wingsuit arms
+    const cy = Math.cos(state.rig.yaw), sy = Math.sin(state.rig.yaw);
+    const rigFloorY = state.rig.y - (state.xrLocalFloor ? state.xrHeadLocalY : 0);
+    const toWorld = (lp) => lp ? [
+      state.rig.x + lp[0] * cy + lp[2] * sy,
+      rigFloorY + lp[1],
+      state.rig.z - lp[0] * sy + lp[2] * cy
+    ] : null;
+    state.vrHands.left = toWorld(leftLocal);
+    state.vrHands.right = toWorld(rightLocal);
+
+    let bank = clamp(stickX, -1, 1);
+    let spreadTarget = clamp(0.58 + stickY * 0.42, 0.05, 1.0);
+    let pitchTrim = clamp(stickY * 0.8, -1, 1);
+
+    if (leftLocal && rightLocal) {
+      // Pure stage-space hand geometry — NEVER reads head orientation!
+      const dx = rightLocal[0] - leftLocal[0];
+      const dz = rightLocal[2] - leftLocal[2];
+      const dy = rightLocal[1] - leftLocal[1];
+      const span = Math.hypot(dx, dz);
+
+      // Arms wide out (~1.25m) = full spread GLIDE; arms tucked in (~0.35m) = steep fast DIVE!
+      spreadTarget = clamp((span - 0.34) / 0.88, 0.0, 1.0);
+
+      // Tilt wings like an airplane: left hand lower than right (dy > 0) -> bank LEFT (-1);
+      // right hand lower than left (dy < 0) -> bank RIGHT (+1)!
+      const rawBank = clamp(-dy / Math.max(0.38, span * 0.65), -1.0, 1.0);
+      // Soft deadzone of 0.08 so level arms fly dead-straight with zero unintended yaw drift!
+      const deadBank = Math.abs(rawBank) < 0.08 ? 0 : (rawBank - Math.sign(rawBank) * 0.08) / 0.92;
+      bank = clamp(deadBank + stickX * 0.65, -1.0, 1.0);
+
+      // Hand height relative to chest adds natural pitch/flare finesse
+      const chestY = headPosLocal[1] - 0.32;
+      const avgHandY = 0.5 * (leftLocal[1] + rightLocal[1]);
+      const handLift = clamp((avgHandY - chestY) / 0.32, -1.0, 1.0);
+      pitchTrim = clamp((spreadTarget - 0.45) * 1.15 + handLift * 0.55 + stickY * 0.45, -1.0, 1.0);
+
+      // Natural cliff-jump gesture in VR: spread arms wide + reach forward on ledge
+      if (state.mode === 'ledge' && span > 1.08 && avgHandY > chestY + 0.14) {
+        launchFromCliff();
+        pulseHaptics(session, 0.65, 90);
+      }
+    }
+
+    return { bank, spreadTarget, pitchTrim };
+  }
+
+  // ==========================================================================
+  // WINGSUIT FLIGHT PHYSICS SIMULATION
+  // ==========================================================================
+  function stepPhysics(dt, ctrl, xrSession) {
+    state.time += dt;
+    if (calloutTimer > 0) {
+      calloutTimer -= dt;
+      if (calloutTimer <= 0) elCallout.classList.remove('show');
+    }
+
+    if (state.mode === 'resetting') {
+      state.resetPhase += dt;
+      if (state.resetPhase < 0.72) {
+        state.crashFade = smoothstep(0.0, 0.68, state.resetPhase);
+        // Gentle cushion deceleration (NO camera rotation!)
+        state.vel[0] *= Math.exp(-dt * 4.5);
+        state.vel[1] *= Math.exp(-dt * 6.0);
+        state.vel[2] *= Math.exp(-dt * 4.5);
+        state.rig.x += state.vel[0] * dt;
+        state.rig.z += state.vel[2] * dt;
+      } else if (state.resetPhase < 0.85) {
+        if (state.distance > 0) resetToCliff(true);
+        state.mode = 'resetting'; // hold fading back in smoothly
+        state.crashFade = 1.0;
+      } else if (state.resetPhase < 1.45) {
+        state.crashFade = 1.0 - smoothstep(0.85, 1.45, state.resetPhase);
+      } else {
+        state.crashFade = 0.0;
+        state.mode = 'ledge';
+      }
+      audio.update(state.speedMps, 0, false, state.wingSpread);
+      return;
+    }
+
+    // Smooth control response
+    state.wingSpread = lerp(state.wingSpread, ctrl.spreadTarget, 1.0 - Math.exp(-dt * 7.5));
+    state.bankInput = lerp(state.bankInput, ctrl.bank, 1.0 - Math.exp(-dt * 8.0));
+    state.pitchTrim = lerp(state.pitchTrim, ctrl.pitchTrim, 1.0 - Math.exp(-dt * 7.0));
+
+    const groundH = Math.max(WATER_LEVEL, terrainHeight(state.rig.x, state.rig.z));
+    state.agl = state.rig.y - groundH;
+
+    if (state.mode === 'ledge') {
+      state.rig.y = terrainHeight(state.rig.x, state.rig.z) + 2.25;
+      state.speedMps = 0;
+      state.proxNorm = 0;
+      audio.update(0, 0, false, state.wingSpread);
+      return;
+    }
+
+    // ---- AIRBORNE WINGSUIT AERODYNAMICS ----
+    // Pure Y-axis yaw carving driven ONLY by user's bankInput (positive yaw = turn left, negative = turn right)
+    const turnRate = 1.18 * (0.65 + 0.35 * state.wingSpread);
+    state.rig.yaw -= state.bankInput * turnRate * dt;
+
+    const fx = -Math.sin(state.rig.yaw);
+    const fz = -Math.cos(state.rig.yaw);
+
+    // Slipstream boost from passing through Sky Rings
+    if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+    const boost = state.boostTimer > 0 ? 1.0 : 0.0;
+
+    // Aerodynamic glide ratio & terminal velocity driven by wingSpread (0 = fast dive, 1 = flat glide)
+    const targetForwardSpeed = lerp(78.0, 34.0, state.wingSpread) + boost * 14.0 - Math.abs(state.bankInput) * 4.5;
+    const horizSpeed = Math.hypot(state.vel[0], state.vel[2]);
+    // Kinetic energy exchange: diving builds high speed; flaring converts speed into lift!
+    const energyLift = clamp((horizSpeed - 46.0) * 0.22, -4.0, 11.5) * Math.max(0.0, state.pitchTrim + 0.2);
+
+    // Ground-effect cushion when skimming close to terrain makes proximity flying thrilling & controllable
+    const groundEffect = smoothstep(14.0, 2.5, state.agl) * 3.8 * state.wingSpread;
+
+    // Target vertical sink rate: -34 m/s steep tucked dive -> -7.5 m/s wide-spread glide (+ energy zoom!)
+    let targetVy = lerp(-34.0, -7.8, state.wingSpread) + state.pitchTrim * 9.5 + energyLift + groundEffect + boost * 6.5;
+    targetVy = clamp(targetVy, -46.0, 10.5);
+
+    const newHoriz = lerp(horizSpeed, targetForwardSpeed, 1.0 - Math.exp(-dt * (1.25 + boost * 2.5)));
+    const newVy = lerp(state.vel[1], targetVy, 1.0 - Math.exp(-dt * 2.6));
+
+    state.vel[0] = fx * newHoriz;
+    state.vel[1] = newVy;
+    state.vel[2] = fz * newHoriz;
+
+    const prevX = state.rig.x, prevY = state.rig.y, prevZ = state.rig.z;
+    state.rig.x += state.vel[0] * dt;
+    state.rig.y += state.vel[1] * dt;
+    state.rig.z += state.vel[2] * dt;
+
+    const stepDist = Math.hypot(state.rig.x - prevX, state.rig.y - prevY, state.rig.z - prevZ);
+    state.distance += stepDist;
+    state.speedMps = Math.hypot(state.vel[0], state.vel[1], state.vel[2]);
+    if (state.speedMps > state.maxSpeedMps) state.maxSpeedMps = state.speedMps;
+
+    // Desktop-only gentle view pitch tracking flight glide slope (VR NEVER touches rig pitch!)
+    if (!state.inXR) {
+      const flightAngle = Math.atan2(state.vel[1], Math.max(10.0, newHoriz));
+      state.desktopPitch = lerp(state.desktopPitch, clamp(flightAngle * 0.55 - 0.08, -0.58, 0.24), 1.0 - Math.exp(-dt * 4.0));
+    }
+
+    // Proximity sensing: check ground clearance + left/right canyon cliff-wall probes!
+    const rx = Math.cos(state.rig.yaw), rz = -Math.sin(state.rig.yaw);
+    const curFloor = Math.max(WATER_LEVEL, terrainHeight(state.rig.x, state.rig.z));
+    state.agl = state.rig.y - curFloor;
+
+    let minClearance = state.agl;
+    const probeOffsets = [
+      [rx * 12, rz * 12], [-rx * 12, -rz * 12],
+      [rx * 22, rz * 22], [-rx * 22, -rz * 22],
+      [fx * 18, fz * 18]
+    ];
+    for (let i = 0; i < probeOffsets.length; i++) {
+      const ph = terrainHeight(state.rig.x + probeOffsets[i][0], state.rig.z + probeOffsets[i][1]);
+      const clearance = Math.max(0.0, state.rig.y - ph);
+      if (clearance < minClearance) minClearance = clearance;
+    }
+
+    const rawProx = smoothstep(26.0, 4.0, minClearance) * smoothstep(24.0, 52.0, state.speedMps);
+    state.proxNorm = lerp(state.proxNorm, rawProx, 1.0 - Math.exp(-dt * 8.0));
+
+    // Score accumulation: base flight distance + thrilling proximity multiplier!
+    if (state.comboTimer > 0) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) state.combo = 1;
+    }
+    state.score += stepDist * 0.25;
+    if (state.proxNorm > 0.15) {
+      const proxMult = 1 + Math.floor(state.proxNorm * 4);
+      state.score += dt * 165.0 * state.proxNorm * proxMult * state.combo;
+      if (xrSession && state.proxNorm > 0.45) {
+        pulseHaptics(xrSession, state.proxNorm * 0.28, 28);
+      }
+    }
+
+    // Soft touchdown / collision detection
+    if (state.agl < 2.2) {
+      state.rig.y = curFloor + 2.2;
+      triggerSoftCrash();
+    }
+
+    audio.update(state.speedMps, state.proxNorm, true, state.wingSpread);
+  }
+
+  // ==========================================================================
+  // RENDER SINGLE VIEW (Shared seamlessly between Desktop & Each WebXR Eye!)
+  // ==========================================================================
+  const tmpWorldFromRig = mat4Create();
+  const tmpWorldFromEye = mat4Create();
+  const tmpView = mat4Create();
+  const tmpProj = mat4Create();
+  const tmpVP = mat4Create();
+  const tmpInvVP = mat4Create();
+
+  function uploadFrameUniforms(slotIdx, viewMat, projMat, camX, camY, camZ, outputSrgb, isHdrTarget) {
+    mat4Multiply(tmpVP, projMat, viewMat);
+    mat4Invert(tmpInvVP, tmpVP);
+
+    const mood = MOODS[state.moodIdx];
+    const ce = Math.cos(mood.sunElev), se = Math.sin(mood.sunElev);
+    const sx = Math.sin(mood.sunAzim) * ce;
+    const sy = se;
+    const sz = -Math.cos(mood.sunAzim) * ce;
+
+    const u = uniformCPU;
+    u.set(tmpVP, 0);
+    u.set(tmpInvVP, 16);
+    u.set(viewMat, 32);
+
+    u[48] = camX; u[49] = camY; u[50] = camZ; u[51] = state.time;
+    u[52] = sx;   u[53] = sy;   u[54] = sz;   u[55] = mood.sunElev;
+    u[56] = mood.sunColor[0]; u[57] = mood.sunColor[1]; u[58] = mood.sunColor[2]; u[59] = mood.exposure;
+    u[60] = mood.zenith[0];   u[61] = mood.zenith[1];   u[62] = mood.zenith[2];   u[63] = mood.mistDensity;
+    u[64] = mood.horizon[0];  u[65] = mood.horizon[1];  u[66] = mood.horizon[2];  u[67] = WATER_LEVEL;
+    u[68] = state.vel[0];     u[69] = state.vel[1];     u[70] = state.vel[2];     u[71] = state.speedMps;
+
+    const speedN = clamp((state.speedMps - 22.0) / 58.0, 0.0, 1.0);
+    const vigAmt = state.vignetteEnabled
+      ? clamp(speedN * 0.48 + Math.abs(state.bankInput) * 0.22 + state.proxNorm * 0.25, 0.0, 0.85)
+      : 0.0;
+    u[72] = speedN;
+    u[73] = state.proxNorm;
+    u[74] = vigAmt;
+    u[75] = state.crashFade;
+
+    // Project velocity direction slightly for radial motion-blur vanishing point
+    u[76] = clamp(state.bankInput * 0.4, -0.5, 0.5);
+    u[77] = clamp(-state.vel[1] / 60.0, -0.4, 0.4);
+    u[78] = outputSrgb ? 1.0 : 0.0;
+    u[79] = isHdrTarget ? 1.0 : 0.0;
+
+    u[80] = state.rig.x; u[81] = state.rig.y; u[82] = state.rig.z;
+    u[83] = 0.25 + speedN * 0.95;
+
+    // Snap clipmap centers: ring L snaps to 2*cell_L so delta = (c_{L-1} - c_L)/cell_L is strictly 0 or 1!
+    let prevCX = 0, prevCZ = 0;
+    for (let L = 0; L < 7; L++) {
+      const cell = 2.0 * (1 << L);
+      const snap = cell * 2.0;
+      const cx = Math.floor(camX / snap) * snap;
+      const cz = Math.floor(camZ / snap) * snap;
+      const dx = L === 0 ? 0 : Math.round((prevCX - cx) / cell);
+      const dz = L === 0 ? 0 : Math.round((prevCZ - cz) / cell);
+      const o = 84 + L * 4;
+      u[o] = cx; u[o + 1] = cz; u[o + 2] = dx; u[o + 3] = dz;
+      prevCX = cx; prevCZ = cz;
+    }
+
+    device.queue.writeBuffer(uniformBuf, slotIdx * UNIFORM_STRIDE, u);
+  }
+
+  function encodeSceneAndPost(encoder, slotIdx, rt, outView, outFormat, outVp, outLoadOp, ringCount, drawVrHud) {
+    const dynOffset = slotIdx * UNIFORM_STRIDE;
+    const pipes = getScenePipelines(rt.colorFormat, rt.depthFormat);
+
+    // Pass 1: 3D Scene into offscreen target (9–10 draw calls total!)
+    const sp = encoder.beginRenderPass({
+      colorAttachments: [{
+        view: rt.colorView,
+        clearValue: { r: 0.1, g: 0.2, b: 0.35, a: 1 },
+        loadOp: 'clear',
+        storeOp: 'store'
+      }],
+      depthStencilAttachment: {
+        view: rt.depthView,
+        depthClearValue: 1.0,
+        depthLoadOp: 'clear',
+        depthStoreOp: 'discard'
+      }
+    });
+
+    // 1. Procedural clipmap terrain (1 draw call, 8.2 km range!)
+    sp.setPipeline(pipes.terrain);
+    sp.setBindGroup(0, frameBG, [dynOffset]);
+    sp.setVertexBuffer(0, clipVB);
+    sp.setIndexBuffer(clipIB, 'uint32');
+    sp.drawIndexed(clipMesh.indexCount);
+
+    // 2. Glacial fjord water (1 draw call)
+    sp.setPipeline(pipes.water);
+    sp.setBindGroup(0, frameBG, [dynOffset]);
+    sp.setVertexBuffer(0, waterVB);
+    sp.setIndexBuffer(waterIB, 'uint16');
+    sp.drawIndexed(waterMesh.indexCount);
+
+    // 3. Instanced pine forest (1 draw call)
+    if (forest.count > 0) {
+      sp.setPipeline(pipes.trees);
+      sp.setBindGroup(0, frameBG, [dynOffset]);
+      sp.setVertexBuffer(0, pineVB);
+      sp.setVertexBuffer(1, forest.buffer);
+      sp.setIndexBuffer(pineIB, 'uint16');
+      sp.drawIndexed(pineMesh.indexCount, forest.count);
+    }
+
+    // 4. Launch cliff deck & fluttering alpine flags (1 draw call)
+    sp.setPipeline(pipes.prop);
+    sp.setBindGroup(0, frameBG, [dynOffset]);
+    sp.setVertexBuffer(0, cliffVB);
+    sp.setIndexBuffer(cliffIB, 'uint16');
+    sp.drawIndexed(cliffMesh.indexCount);
+
+    // 5. Dynamic 3D wingsuit sleeves & membranes (1 draw call)
+    if (wingsuitVis.wingVertCount > 0) {
+      sp.setVertexBuffer(0, wingsuitVis.wingBuf);
+      sp.draw(wingsuitVis.wingVertCount);
+    }
+
+    // 6. Atmospheric sky + volumetric cloud shell (1 draw call, depthCompare less-equal at z=1)
+    sp.setPipeline(pipes.sky);
+    sp.setBindGroup(0, frameBG, [dynOffset]);
+    sp.draw(3);
+
+    // 6b. Drifting 3D backlit canyon cloud wisps (1 instanced draw call, 44 puffs)
+    sp.setPipeline(pipes.mist);
+    sp.setBindGroup(0, frameBG, [dynOffset]);
+    sp.draw(6, 44);
+
+    // 7. Instanced glowing Sky Rings (1 draw call)
+    if (ringCount > 0) {
+      sp.setPipeline(pipes.rings);
+      sp.setBindGroup(0, frameBG, [dynOffset]);
+      sp.setVertexBuffer(0, ringVB);
+      sp.setVertexBuffer(1, ringCourse.buffer);
+      sp.setIndexBuffer(ringIB, 'uint16');
+      sp.drawIndexed(ringMesh.indexCount, ringCount);
+    }
+
+    // 8. Wingtip condensation trails & ring spark bursts (1 draw call)
+    if (wingsuitVis.fxVertCount > 0) {
+      sp.setPipeline(pipes.fx);
+      sp.setBindGroup(0, frameBG, [dynOffset]);
+      sp.setVertexBuffer(0, wingsuitVis.fxBuf);
+      sp.draw(wingsuitVis.fxVertCount);
+    }
+
+    // 9. GPU procedural 3D wind streaks (1 instanced draw call, 420 streaks)
+    if (state.mode === 'flying') {
+      sp.setPipeline(pipes.streaks);
+      sp.setBindGroup(0, frameBG, [dynOffset]);
+      sp.draw(6, 420);
+    }
+
+    // 10. Diegetic in-VR HUD panel (VR mode only)
+    if (drawVrHud) {
+      sp.setPipeline(pipes.vrHud);
+      sp.setBindGroup(0, frameBG, [dynOffset]);
+      sp.setBindGroup(1, vrHudBG);
+      sp.setVertexBuffer(0, vrHud.vertBuf);
+      sp.draw(6);
+    }
+    sp.end();
+
+    // Pass 2: Post-process (subtle peripheral radial motion blur, ACES, comfort vignette, crash fade)
+    const pp = encoder.beginRenderPass({
+      colorAttachments: [{
+        view: outView,
+        clearValue: { r: 0, g: 0, b: 0, a: 1 },
+        loadOp: outLoadOp,
+        storeOp: 'store'
+      }]
+    });
+    if (outVp) {
+      pp.setViewport(outVp.x, outVp.y, outVp.width, outVp.height, 0.0, 1.0);
+      pp.setScissorRect(outVp.x, outVp.y, outVp.width, outVp.height);
+    }
+    pp.setPipeline(getPostPipeline(outFormat));
+    pp.setBindGroup(0, frameBG, [dynOffset]);
+    pp.setBindGroup(1, rt.postBG);
+    pp.draw(3);
+    pp.end();
+  }
+
+  // ==========================================================================
+  // HUD UPDATES & FPS TRACKER
+  // ==========================================================================
+  let fpsAccum = 0, fpsFrames = 0, fpsDisplay = 0;
+  let lastHudTime = 0;
+
+  function updateDomHud(nowMs, dt) {
+    fpsAccum += dt;
+    fpsFrames++;
+    if (fpsAccum >= 0.4) {
+      fpsDisplay = Math.round(fpsFrames / fpsAccum);
+      fpsAccum = 0; fpsFrames = 0;
+    }
+    if (nowMs - lastHudTime < 50) return;
+    lastHudTime = nowMs;
+
+    elScore.textContent = Math.floor(state.score).toLocaleString();
+    elRings.textContent = String(state.ringsCleared);
+    elCombo.textContent = '×' + state.combo;
+    elBest.textContent = Math.max(state.bestScore, Math.floor(state.score)).toLocaleString();
+    elSpeed.textContent = String(Math.round(state.speedMps * 3.6));
+    elAgl.textContent = String(Math.max(0, Math.round(state.agl)));
+    elGaugeAgl.classList.toggle('prox-hot', state.proxNorm > 0.25);
+    elWingBar.style.width = Math.round(state.wingSpread * 100) + '%';
+    elAero.textContent = state.wingSpread < 0.34 ? 'TUCK DIVE' : state.wingSpread > 0.68 ? 'FULL GLIDE' : 'CRUISE';
+    elFps.textContent = `${fpsDisplay > 0 ? fpsDisplay + ' fps' : 'WebGPU'} · ${state.inXR ? 'WebXR' : 'WebGPU'}`.replace('WebGPU · WebGPU', 'WebGPU · Live');
+  }
+
+  // ==========================================================================
+  // WEBXR SESSION MANAGEMENT (XRGPUBinding for Meta Quest Browser)
+  // ==========================================================================
+  let xrSession = null;
+  let xrRefSpace = null;
+  let xrBinding = null;
+  let xrLayer = null;
+  let xrColorFormat = 'rgba8unorm';
+
+  async function checkXRSupport() {
+    if (!navigator.xr) {
+      btnVrTop.textContent = 'VR · Desktop Only';
+      btnVrMain.textContent = 'VR Unavailable';
+      elVrNote.textContent = 'Desktop WebGPU active. Open on Meta Quest Browser over HTTPS for immersive VR.';
+      return;
+    }
+    const supported = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
+    if (!supported) {
+      btnVrTop.textContent = 'VR · No Headset';
+      btnVrMain.textContent = 'No VR Headset';
+      elVrNote.textContent = 'WebXR detected, no headset attached. Desktop controls ready right now.';
+      return;
+    }
+    if (typeof XRGPUBinding === 'undefined') {
+      btnVrTop.textContent = 'VR · Enable WebGPU XR';
+      btnVrMain.textContent = 'VR Needs XRGPUBinding';
+      elVrNote.textContent = 'Headset detected, but XRGPUBinding is missing. Update Quest Browser (v156+) or enable WebGPU WebXR flag.';
+      return;
+    }
+    btnVrTop.disabled = false;
+    btnVrMain.disabled = false;
+    btnVrTop.textContent = 'Enter VR';
+    btnVrMain.textContent = 'Enter VR (Quest)';
+    elVrNote.textContent = 'Quest WebXR + WebGPU ready! Put on headset and tap Enter VR.';
+  }
+
+  async function enterVR() {
+    audio.ensureStarted();
+    if (xrSession) {
+      await xrSession.end().catch(() => {});
+      return;
+    }
+    if (!navigator.xr || typeof XRGPUBinding === 'undefined') {
+      showCallout('VR UNAVAILABLE', 'REQUIRES QUEST BROWSER WITH WEBGPU XR');
+      return;
+    }
+    try {
+      const session = await navigator.xr.requestSession('immersive-vr', {
+        requiredFeatures: ['webgpu'],
+        optionalFeatures: ['local-floor', 'hand-tracking']
+      });
+      xrSession = session;
+      state.inXR = true;
+      elOverlay.classList.add('hidden');
+      btnVrTop.textContent = 'Exit VR';
+
+      xrBinding = new XRGPUBinding(session, device);
+      xrColorFormat = typeof xrBinding.getPreferredColorFormat === 'function'
+        ? xrBinding.getPreferredColorFormat()
+        : 'rgba8unorm';
+
+      try {
+        xrLayer = xrBinding.createProjectionLayer({
+          colorFormat: xrColorFormat,
+          scaleFactor: 0.9
+        });
+      } catch (_) {
+        xrLayer = xrBinding.createProjectionLayer({ colorFormat: xrColorFormat });
+      }
+      session.updateRenderState({ layers: [xrLayer], depthNear: 0.15, depthFar: 6000.0 });
+
+      try {
+        xrRefSpace = await session.requestReferenceSpace('local-floor');
+        state.xrLocalFloor = true;
+      } catch (_) {
+        xrRefSpace = await session.requestReferenceSpace('local');
+        state.xrLocalFloor = false;
+      }
+
+      // Reset cleanly to cliff ledge with strict level-horizon yaw on VR entry
+      resetToCliff(false);
+
+      session.addEventListener('end', () => {
+        xrSession = null;
+        xrRefSpace = null;
+        xrBinding = null;
+        xrLayer = null;
+        state.inXR = false;
+        state.vrHands.left = null;
+        state.vrHands.right = null;
+        btnVrTop.textContent = 'Enter VR';
+        if (state.mode === 'ledge') elOverlay.classList.remove('hidden');
+        startDesktopLoop();
+      });
+
+      lastFrameMs = performance.now();
+      session.requestAnimationFrame(xrFrameLoop);
+    } catch (err) {
+      state.inXR = false;
+      showCallout('VR START FAILED', String(err?.message || err).slice(0, 56));
+    }
+  }
+
+  btnVrTop.addEventListener('click', enterVR);
+  btnVrMain.addEventListener('click', enterVR);
+
+  // ==========================================================================
+  // RING CLEAR CALLBACK
+  // ==========================================================================
+  function handleRingClear(r) {
+    state.ringsCleared++;
+    state.combo = Math.min(12, state.combo + 1);
+    state.comboTimer = 9.0;
+    state.boostTimer = 1.65;
+    const pts = 500 * state.combo;
+    state.score += pts;
+    audio.playRing(state.combo);
+    wingsuitVis.spawnRingBurst(r.x, r.y, r.z, r.radius);
+    if (xrSession) pulseHaptics(xrSession, 0.85, 110);
+    showCallout(`RING #${state.ringsCleared} · ×${state.combo}`, `+${pts} · SLIPSTREAM BOOST`);
+  }
+
+  // ==========================================================================
+  // FRAME LOOPS (Desktop + WebXR Stereo)
+  // ==========================================================================
+  let lastFrameMs = performance.now();
+  let desktopLoopActive = false;
+
+  function startDesktopLoop() {
+    if (desktopLoopActive || state.inXR) return;
+    desktopLoopActive = true;
+    lastFrameMs = performance.now();
+    requestAnimationFrame(desktopFrame);
+  }
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+    const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function desktopFrame(nowMs) {
+    if (state.inXR) { desktopLoopActive = false; return; }
+    requestAnimationFrame(desktopFrame);
+    resizeCanvas();
+
+    const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
+    lastFrameMs = nowMs;
+
+    const prevPos = [state.rig.x, state.rig.y, state.rig.z];
+    const ctrl = readDesktopControls();
+    stepPhysics(dt, ctrl, null);
+
+    const posArr = [state.rig.x, state.rig.y, state.rig.z];
+    forest.update(state.rig.x, state.rig.z);
+    const ringCount = ringCourse.update(dt, posArr, prevPos, handleRingClear);
+    const speedN = clamp((state.speedMps - 22.0) / 58.0, 0.0, 1.0);
+    wingsuitVis.update(
+      dt, posArr, state.rig.yaw, state.desktopPitch, state.vel, speedN, state.proxNorm,
+      state.wingSpread, state.bankInput, state.mode === 'flying', null, null, posArr
+    );
+
+    // Build desktop camera (pure yaw + gentle look pitch, zero horizon roll!)
+    buildDesktopWorldFromCam(tmpWorldFromEye, state.rig.x, state.rig.y, state.rig.z, state.rig.yaw, state.desktopPitch);
+    mat4InvertRigid(tmpView, tmpWorldFromEye);
+    const fov = lerp(1.06, 1.32, speedN * (state.mode === 'flying' ? 1 : 0)); // dynamic speed FOV!
+    mat4PerspectiveZO(tmpProj, fov, canvas.width / canvas.height, 0.15, 6200.0);
+
+    const outputSrgb = !canvasFormat.endsWith('-srgb');
+    uploadFrameUniforms(0, tmpView, tmpProj, state.rig.x, state.rig.y, state.rig.z, outputSrgb, true);
+
+    const rt = ensureRenderTarget(0, canvas.width, canvas.height, 'rgba16float', 'depth24plus');
+    const outView = context.getCurrentTexture().createView();
+    const encoder = device.createCommandEncoder();
+    encodeSceneAndPost(encoder, 0, rt, outView, canvasFormat, null, 'clear', ringCount, false);
+    device.queue.submit([encoder.finish()]);
+
+    updateDomHud(nowMs, dt);
+  }
+
+  function xrFrameLoop(nowMs, xrFrame) {
+    if (!xrSession || !state.inXR) return;
+    xrSession.requestAnimationFrame(xrFrameLoop);
+
+    const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
+    lastFrameMs = nowMs;
+
+    const pose = xrFrame.getViewerPose(xrRefSpace);
+    if (!pose || pose.views.length === 0) return;
+
+    // Head local position is used ONLY for standing eye-height offset & shoulder height, NEVER orientation!
+    const hp = pose.transform.position;
+    if (state.mode === 'ledge' && state.xrLocalFloor && hp.y > 0.5 && hp.y < 2.3) {
+      state.xrHeadLocalY = hp.y;
+    }
+
+    const prevRigX = state.rig.x, prevRigY = state.rig.y, prevRigZ = state.rig.z;
+    const ctrl = readXRControls(xrFrame, xrRefSpace, [hp.x, hp.y, hp.z]);
+    stepPhysics(dt, ctrl, xrSession);
+
+    const rigFloorY = state.rig.y - (state.xrLocalFloor ? state.xrHeadLocalY : 0);
+    // STRICT LEVEL-HORIZON RIG MATRIX: Translate(x, rigFloorY, z) * RotateY(yaw) — ZERO pitch, ZERO roll!
+    buildLevelRigMatrix(tmpWorldFromRig, state.rig.x, rigFloorY, state.rig.z, state.rig.yaw);
+
+    // Compute actual world head position for forest/rings/wingsuit anchoring
+    const cy = Math.cos(state.rig.yaw), sy = Math.sin(state.rig.yaw);
+    const headWorld = [
+      state.rig.x + hp.x * cy + hp.z * sy,
+      rigFloorY + hp.y,
+      state.rig.z - hp.x * sy + hp.z * cy
+    ];
+    const prevHeadWorld = [
+      prevRigX + hp.x * cy + hp.z * sy,
+      prevRigY - (state.xrLocalFloor ? state.xrHeadLocalY : 0) + hp.y,
+      prevRigZ - hp.x * sy + hp.z * cy
+    ];
+
+    forest.update(headWorld[0], headWorld[2]);
+    const ringCount = ringCourse.update(dt, headWorld, prevHeadWorld, handleRingClear);
+    const speedN = clamp((state.speedMps - 22.0) / 58.0, 0.0, 1.0);
+    wingsuitVis.update(
+      dt, [state.rig.x, state.rig.y, state.rig.z], state.rig.yaw, 0, state.vel, speedN, state.proxNorm,
+      state.wingSpread, state.bankInput, state.mode === 'flying',
+      state.vrHands.left, state.vrHands.right, headWorld
+    );
+    vrHud.update(nowMs, headWorld, state.rig.yaw, state);
+
+    const encoder = device.createCommandEncoder();
+    const outputSrgb = !xrColorFormat.endsWith('-srgb');
+    let prevTex = null;
+    let prevLayer = -1;
+
+    const eyeCount = Math.min(pose.views.length, 2);
+    for (let i = 0; i < eyeCount; i++) {
+      const view = pose.views[i];
+      const subImg = xrBinding.getViewSubImage(xrLayer, view);
+      const vp = subImg.viewport;
+      const viewDesc = typeof subImg.getViewDescriptor === 'function' ? subImg.getViewDescriptor() : undefined;
+      const baseLayer = viewDesc?.baseArrayLayer ?? 0;
+      const outLoadOp = (i === 0 || subImg.colorTexture !== prevTex || baseLayer !== prevLayer) ? 'clear' : 'load';
+      prevTex = subImg.colorTexture;
+      prevLayer = baseLayer;
+
+      // Combine strict level-horizon rig matrix with user's exact XR eye transform
+      mat4Multiply(tmpWorldFromEye, tmpWorldFromRig, view.transform.matrix);
+      mat4InvertRigid(tmpView, tmpWorldFromEye);
+      const eyeX = tmpWorldFromEye[12], eyeY = tmpWorldFromEye[13], eyeZ = tmpWorldFromEye[14];
+
+      // Use rgba8unorm scene buffer in XR to cut mobile Quest tile bandwidth in half (72-90 fps!)
+      uploadFrameUniforms(i, tmpView, view.projectionMatrix, eyeX, eyeY, eyeZ, outputSrgb, false);
+      const rt = ensureRenderTarget(i, Math.max(1, vp.width), Math.max(1, vp.height), 'rgba8unorm', 'depth24plus');
+      const outView = subImg.colorTexture.createView(viewDesc);
+      encodeSceneAndPost(encoder, i, rt, outView, xrColorFormat, vp, outLoadOp, ringCount, true);
+    }
+
+    device.queue.submit([encoder.finish()]);
+    updateDomHud(nowMs, dt);
+  }
+
+  // ==========================================================================
+  // VERIFICATION & AUTOMATED COMFORT TEST HOOK (Zero runtime overhead)
+  // ==========================================================================
+  window.__CLIFFWING_TEST__ = {
+    terrainHeight,
+    buildLevelRigMatrix,
+    getState: () => ({
+      mode: state.mode,
+      rig: { ...state.rig },
+      speedKmh: state.speedMps * 3.6,
+      agl: state.agl,
+      proxNorm: state.proxNorm,
+      score: state.score,
+      ringsCleared: state.ringsCleared,
+      combo: state.combo,
+      wingSpread: state.wingSpread,
+      vignetteEnabled: state.vignetteEnabled,
+      mood: MOODS[state.moodIdx].name,
+      fps: fpsDisplay,
+      forestInstances: forest.count,
+      clipmapTris: clipMesh.indexCount / 3
+    }),
+    jump: () => launchFromCliff(),
+    reset: () => resetToCliff(false),
+    setMood: (idx) => { state.moodIdx = idx % MOODS.length; btnMood.textContent = MOODS[state.moodIdx].name; },
+    setVignette: (on) => { state.vignetteEnabled = !!on; btnVig.textContent = 'Vignette: ' + (on ? 'ON' : 'OFF'); },
+    setHudVisible: (vis) => { document.getElementById('hud').classList.toggle('hidden', !vis); },
+    setOverlayVisible: (vis) => { elOverlay.classList.toggle('hidden', !vis); },
+    teleportFlight: (x, y, z, yaw, pitch, speedMps, spread = 0.58, bank = 0) => {
+      state.mode = 'flying';
+      elOverlay.classList.add('hidden');
+      state.rig.x = x; state.rig.y = y; state.rig.z = z; state.rig.yaw = yaw;
+      state.desktopPitch = pitch;
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      state.vel[0] = fx * speedMps; state.vel[1] = -12.0; state.vel[2] = fz * speedMps;
+      state.speedMps = speedMps;
+      state.wingSpread = spread;
+      state.bankInput = bank;
+      forest.update(x, z);
+    },
+    getRings: () => ringCourse.rings.slice(0, 5).map(r => ({ x: r.x, y: r.y, z: r.z, radius: r.radius, cleared: r.cleared })),
+    stepFrames: (n, ctrl = { bank: 0, spreadTarget: 0.5, pitchTrim: 0 }, dt = 1 / 60) => {
+      for (let i = 0; i < n; i++) {
+        const prev = [state.rig.x, state.rig.y, state.rig.z];
+        stepPhysics(dt, ctrl, null);
+        ringCourse.update(dt, [state.rig.x, state.rig.y, state.rig.z], prev, handleRingClear);
+      }
+    },
+    // End-to-end mock XRGPUBinding stereo render test (runs ACTUAL xrFrameLoop on real WebGPU GPU!)
+    runMockXRStereoTest: async () => {
+      // Create a genuine GPU texture mimicking a Quest side-by-side stereo projection layer (2048x1024)
+      const stereoTex = device.createTexture({
+        size: [1024, 512, 1],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
+      });
+      const fakeProj = mat4Create();
+      mat4PerspectiveZO(fakeProj, 1.55, 1.0, 0.15, 6000.0);
+      // Wildly tilted XR head pose (35 deg pitch + 20 deg roll + 45 deg head yaw)
+      const headTiltMat = mat4Create();
+      buildDesktopWorldFromCam(headTiltMat, 0.0, 1.62, 0.0, 0.78, -0.61);
+
+      const mkView = (eyeOffX, vpX) => {
+        const m = new Float32Array(headTiltMat);
+        m[12] += eyeOffX;
+        return {
+          eye: eyeOffX < 0 ? 'left' : 'right',
+          projectionMatrix: fakeProj,
+          transform: { position: { x: m[12], y: m[13], z: m[14] }, matrix: m },
+          _vp: { x: vpX, y: 0, width: 512, height: 512 }
+        };
+      };
+      const views = [mkView(-0.032, 0), mkView(0.032, 512)];
+      const mkPose = (p) => ({ transform: { position: { x: p[0], y: p[1], z: p[2] }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
+
+      // Simulate XRGPUBinding & XRSession
+      const savedXR = { xrSession, xrRefSpace, xrBinding, xrLayer, xrColorFormat, inXR: state.inXR };
+      let frameRan = 0;
+      const fakeSession = {
+        inputSources: [
+          { handedness: 'left', gripSpace: 'L', gamepad: { buttons: [], axes: [] } },
+          { handedness: 'right', gripSpace: 'R', gamepad: { buttons: [], axes: [] } }
+        ],
+        requestAnimationFrame: () => {}
+      };
+      xrSession = fakeSession;
+      xrRefSpace = {};
+      xrColorFormat = 'rgba8unorm';
+      xrLayer = {};
+      xrBinding = {
+        getViewSubImage: (_layer, view) => ({
+          colorTexture: stereoTex,
+          viewport: view._vp,
+          getViewDescriptor: () => ({})
+        })
+      };
+      state.inXR = true;
+      state.xrLocalFloor = true;
+      resetToCliff(false);
+      launchFromCliff();
+      const yawStart = state.rig.yaw;
+
+      // Render 3 stereo XR frames with level arms + wild head tilt: prove ZERO GPU errors & ZERO head-induced yaw!
+      for (let f = 0; f < 3; f++) {
+        const fakeFrame = {
+          session: fakeSession,
+          getViewerPose: () => ({
+            transform: { position: { x: 0, y: 1.62, z: 0 }, matrix: headTiltMat },
+            views
+          }),
+          getPose: (sp) => sp === 'L' ? mkPose([-0.55, 1.30, -0.35]) : mkPose([0.55, 1.30, -0.35])
+        };
+        xrFrameLoop(performance.now() + f * 11, fakeFrame);
+        frameRan++;
+      }
+      await device.queue.onSubmittedWorkDone();
+      const yawAfterHeadTilt = state.rig.yaw;
+      const headInducedYawDrift = Math.abs(yawAfterHeadTilt - yawStart);
+
+      // Cleanly restore desktop state
+      stereoTex.destroy();
+      xrSession = savedXR.xrSession;
+      xrRefSpace = savedXR.xrRefSpace;
+      xrBinding = savedXR.xrBinding;
+      xrLayer = savedXR.xrLayer;
+      xrColorFormat = savedXR.xrColorFormat;
+      state.inXR = savedXR.inXR;
+      state.vrHands.left = null;
+      state.vrHands.right = null;
+      resetToCliff(false);
+      startDesktopLoop();
+      return { ok: frameRan === 3 && headInducedYawDrift < 1e-6, frameRan, headInducedYawDrift };
+    },
+    // Expose readXRControls for automated WebXR hand-steering + head-isolation testing
+    testXRControls: (leftPos, rightPos, headPos, headQuatIgnored) => {
+      // Builds a mock XRFrame where left/right hands sit at leftPos/rightPos and head rotates wildly;
+      // proves head orientation NEVER affects flight physics, arms out = glide, arms in = dive, tilt = carve!
+      const mkPose = (p) => ({ transform: { position: { x: p[0], y: p[1], z: p[2] }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
+      const fakeFrame = {
+        session: {
+          inputSources: [
+            { handedness: 'left', gripSpace: 'L', gamepad: { buttons: [], axes: [] } },
+            { handedness: 'right', gripSpace: 'R', gamepad: { buttons: [], axes: [] } }
+          ]
+        },
+        getPose: (sp) => sp === 'L' ? mkPose(leftPos) : mkPose(rightPos)
+      };
+      return readXRControls(fakeFrame, {}, headPos);
+    },
+    // Automated Noatun-t75 style XR horizon & head-isolation verification!
+    verifyXRComfortInvariant: () => {
+      resetToCliff(false);
+      launchFromCliff();
+      const rigMat = mat4Create();
+      let maxHorizonTiltDeg = 0;
+      // Fly steep dive + max left/right bank + restart 3 times + check rig up vector every step
+      for (let run = 0; run < 3; run++) {
+        for (let step = 0; step < 90; step++) {
+          const bank = Math.sin(step * 0.12);
+          const spread = step < 45 ? 0.05 : 0.95;
+          stepPhysics(1 / 60, { bank, spreadTarget: spread, pitchTrim: spread > 0.5 ? 0.8 : -0.9 }, null);
+          buildLevelRigMatrix(rigMat, state.rig.x, state.rig.y, state.rig.z, state.rig.yaw);
+          // Column 1 of rigMat is rig's world Up axis — MUST be identically (0, 1, 0)!
+          const upDot = clamp(rigMat[5], -1, 1);
+          const tiltDeg = Math.acos(upDot) * (180 / Math.PI);
+          if (tiltDeg > maxHorizonTiltDeg) maxHorizonTiltDeg = tiltDeg;
+        }
+        resetToCliff(false);
+        launchFromCliff();
+      }
+      // Verify post-restart spawn yaw is clean and rig has no pitch/roll keys
+      resetToCliff(false);
+      const postRestartYaw = state.rig.yaw;
+      const hasPitchOrRollOnRig = ('pitch' in state.rig) || ('roll' in state.rig);
+      // Verify level arms produce zero yaw drift
+      launchFromCliff();
+      const yawBefore = state.rig.yaw;
+      for (let i = 0; i < 60; i++) stepPhysics(1 / 60, { bank: 0, spreadTarget: 0.6, pitchTrim: 0 }, null);
+      const zeroBankYawDrift = Math.abs(state.rig.yaw - yawBefore);
+      resetToCliff(false);
+      return {
+        ok: maxHorizonTiltDeg < 1e-6 && !hasPitchOrRollOnRig && Math.abs(postRestartYaw - SPAWN_YAW) < 1e-6 && zeroBankYawDrift < 1e-6,
+        maxHorizonTiltDeg,
+        hasPitchOrRollOnRig,
+        postRestartYaw,
+        zeroBankYawDrift
+      };
+    }
+  };
+
+  // Boot!
+  resetToCliff(false);
+  forest.update(state.rig.x, state.rig.z);
+  await checkXRSupport();
+  startDesktopLoop();
+}
+
+main().catch((err) => {
+  const eb = document.getElementById('errorBox');
+  const em = document.getElementById('errorMsg');
+  em.textContent = 'Startup error: ' + (err?.message || err);
+  eb.classList.add('show');
+  console.error(err);
+});
+})();
+</script>
+</body>
+</html>

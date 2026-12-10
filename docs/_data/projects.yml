@@ -30,3 +30,10 @@
   post: /2026/11/24/image-forge.html
   image: /assets/img/image-forge-demo.jpg
   cta: Open it
+
+- name: Cliffwing
+  kind: WebGPU · WebXR
+  blurb: Leap from an alpine cliff and carve through granite ravines, pine forests and glacial fjords in a wingsuit. Built for Quest WebXR with desktop fallback. One 160 KB file, everything procedural.
+  url: https://h0bb3.github.io/log/wingsuit/
+  image: /assets/img/cliffwing-hero.jpg
+  cta: Jump in

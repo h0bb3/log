@@ -137,6 +137,7 @@ p, li { text-wrap: pretty; }
 /* ---------- projects: tiled like a window manager ---------- */
 .bento { display: grid; gap: var(--gap); grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(15rem, auto); grid-auto-flow: dense; }
 .bento .tile:nth-child(2) { grid-column: span 2; }
+.bento .tile:nth-child(5):last-child { grid-column: span 4; min-height: 19rem; }
 .tile { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r); background: #111; color: #fff; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; justify-content: flex-end; min-height: 16rem; transition: transform .5s var(--ease); }
 .tile.feature { grid-column: span 2; grid-row: span 2; min-height: 34rem; }
@@ -178,11 +179,11 @@ p, li { text-wrap: pretty; }
 .tile .link:hover { color: #7dcfff; text-decoration-color: #7dcfff; }
 @media (max-width: 1000px) {
   .bento { grid-template-columns: 1fr 1fr; }
-  .tile.feature { grid-column: span 2; grid-row: auto; min-height: 26rem; }
+  .tile.feature, .bento .tile:nth-child(5):last-child { grid-column: span 2; grid-row: auto; min-height: 26rem; }
 }
 @media (max-width: 560px) {
   .bento { grid-template-columns: 1fr; }
-  .tile, .tile.feature, .bento .tile:nth-child(2) { grid-column: auto; min-height: 22rem; }
+  .tile, .tile.feature, .bento .tile:nth-child(2), .bento .tile:nth-child(5):last-child { grid-column: auto; min-height: 22rem; }
 }
 
 /* ---------- latest ---------- */
