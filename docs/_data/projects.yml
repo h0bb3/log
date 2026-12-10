@@ -33,7 +33,7 @@
 
 - name: Cliffwing
   kind: WebGPU · WebXR
-  blurb: Leap from an alpine cliff and carve through granite ravines, pine forests and glacial fjords in a wingsuit. Built for Quest WebXR with desktop fallback. One 160 KB file, everything procedural.
+  blurb: Leap from an alpine cliff and carve through granite ravines, pine forests and glacial fjords in a wingsuit. WebGPU on desktop, 72 Hz WebGL2 with fixed foveation on Quest. One 176 KB file, everything procedural.
   url: https://h0bb3.github.io/log/wingsuit/
   image: /assets/img/cliffwing-hero.jpg
   cta: Jump in
