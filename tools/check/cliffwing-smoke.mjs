@@ -76,7 +76,9 @@ for (const backend of ['webgpu', 'webgl2']) {
       assert.equal(checks.flightMode, 'flying', 'ring crossing must stay in flight');
       assert.equal(checks.ringsCleared, 1, 'stepFrames must clear exactly one ring');
       assert.equal(checks.cleared, true, 'the first ring must be marked cleared');
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      // Allow deferred GPU/console errors to arrive without depending on Wayland frame
+      // callbacks, which can pause even for a visible page when the desktop is inactive.
+      await new Promise(resolve => setTimeout(resolve, 250));
       if (screenshots) await page.screenshot({ path: resolve(screenshots, `${backend}.png`) });
       assert.deepEqual(errors, [], 'no console or page errors');
       return checks;
