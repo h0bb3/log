@@ -332,6 +332,15 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 }
 .prose .cmp-tabs button:hover { border-color: var(--cyan); color: var(--fg); }
 .prose .cmp-tabs button.active { background: var(--blue); border-color: var(--blue); color: var(--accent-ink); }
+.cmp-bar:has(.cmp-tabs[data-side="right"]) {
+  display: grid; grid-template-columns: 1fr; gap: .42rem;
+}
+.cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-tabs { gap: .3rem; }
+.cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-lbl { min-width: 3.35rem; font-weight: 600; }
+.cmp-tabs[data-side="left"] .cmp-lbl { color: var(--red); }
+.cmp-tabs[data-side="right"] .cmp-lbl { color: var(--cyan); }
+.prose .cmp-tabs[data-side="left"] button.active { background: var(--red); border-color: var(--red); color: var(--accent-ink); }
+.prose .cmp-tabs[data-side="right"] button.active { background: var(--cyan); border-color: var(--cyan); color: var(--accent-ink); }
 .cmp-hint { font-size: .73rem; color: var(--faint); }
 .cmp-stage {
   position: relative; overflow: hidden; border-radius: var(--r);
@@ -382,6 +391,8 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 }
 @media (max-width: 600px) {
   .cmp-hint { display: none; }
+  .prose .cmp-tabs button { padding: .26rem .5rem; font-size: .71rem; }
+  .cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-lbl { min-width: 2.9rem; font-size: .72rem; }
   .cmp-tag { font-size: .66rem; padding: .22rem .48rem; top: .5rem; }
   .cmp-knob { width: 36px; height: 36px; }
 }

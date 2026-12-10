@@ -1,6 +1,6 @@
 /* Zero-dependency interactive before/after comparison slider for h0bb3's log.
    Supports mouse drag, touch drag, click-to-jump, double-click reset, keyboard arrows,
-   and optional left-source toggle pills. */
+   and optional single- or dual-side source toggle pills (data-side="left" / "right"). */
 (() => {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -8,7 +8,9 @@
     const stage = fig.querySelector('.cmp-stage');
     const knob = fig.querySelector('.cmp-knob');
     const beforeImg = fig.querySelector('img.cmp-before');
+    const afterImg = fig.querySelector('img.cmp-after') || fig.querySelector('.cmp-stage > img:not(.cmp-before)');
     const tagL = fig.querySelector('.cmp-tag.left');
+    const tagR = fig.querySelector('.cmp-tag.right');
     if (!stage || !knob || !beforeImg) continue;
 
     let pct = parseFloat(stage.dataset.start ?? '50');
@@ -58,17 +60,26 @@
       else if (e.key === 'End') { e.preventDefault(); setPos(100); }
     });
 
-    // Optional source-switcher tabs for the left (before) layer
-    const tabs = Array.from(fig.querySelectorAll('.cmp-tabs button[data-src]'));
-    for (const btn of tabs) {
-      btn.addEventListener('click', () => {
-        for (const b of tabs) {
-          b.classList.toggle('active', b === btn);
-          b.setAttribute('aria-pressed', String(b === btn));
-        }
-        beforeImg.src = btn.dataset.src;
-        if (tagL && btn.dataset.label) tagL.textContent = btn.dataset.label;
-      });
+    // Optional source-switcher tabs (supports data-side="left" [default] and data-side="right")
+    for (const group of fig.querySelectorAll('.cmp-tabs')) {
+      const side = (group.dataset.side || 'left').toLowerCase();
+      const targetImg = side === 'right' ? afterImg : beforeImg;
+      const targetTag = side === 'right' ? tagR : tagL;
+      if (!targetImg) continue;
+
+      const tabs = Array.from(group.querySelectorAll('button[data-src]'));
+      for (const btn of tabs) {
+        btn.addEventListener('click', () => {
+          for (const b of tabs) {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', String(on));
+          }
+          targetImg.src = btn.dataset.src;
+          if (btn.dataset.alt) targetImg.alt = btn.dataset.alt;
+          if (targetTag && btn.dataset.label) targetTag.textContent = btn.dataset.label;
+        });
+      }
     }
   }
 })();
