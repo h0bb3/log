@@ -57,6 +57,10 @@
   }
   .score-sub b { color: #ffad5c; }
   .score-sub .cyan { color: #5ce6ff; }
+  .course-status {
+    grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; margin-top: 7px;
+    font: 600 10px/1.2 ui-monospace, Menlo, monospace; color: #9cdeef; white-space: nowrap;
+  }
 
   .hud-controls { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
   .pill {
@@ -185,6 +189,7 @@
     background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
   }
   #summary.show { display: block; }
+  .summary-meta { margin-top: 6px; font: 600 11px/1.3 ui-monospace, Menlo, monospace; color: #a8dfee; }
   #summary .s-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
   #summary .s-cell b { display: block; font: 800 18px/1.1 ui-monospace, Menlo, monospace; color: #ffbe66; }
   #summary .s-cell span { font: 600 10px/1 ui-monospace, Menlo, monospace; color: rgba(205,224,255,0.7); text-transform: uppercase; }
@@ -226,7 +231,7 @@
   }
   @media (max-width: 600px), (max-width: 950px) and (max-height: 500px) {
     :root {
-      --card-top: calc(132px + env(safe-area-inset-top));
+      --card-top: calc(152px + env(safe-area-inset-top));
       --card-bottom: calc(88px + env(safe-area-inset-bottom));
     }
     #hud { padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
@@ -268,7 +273,7 @@
     #callout .sub { font-size: 10px; letter-spacing: 0.04em; }
   }
   @media (max-width: 950px) and (max-height: 500px) {
-    :root { --card-top: calc(76px + env(safe-area-inset-top)); --card-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    :root { --card-top: calc(96px + env(safe-area-inset-top)); --card-bottom: calc(76px + env(safe-area-inset-bottom)); }
     .hud-top { display: flex; gap: 10px; align-items: center; }
     .score-box { width: 238px; flex-shrink: 0; }
     .hud-controls { flex: 1; margin-top: 0; }
@@ -297,6 +302,7 @@
         <span>COMBO <b id="hudCombo">×1</b></span>
         <span>BEST <span id="hudBest">0</span></span>
       </div>
+      <div class="course-status"><span id="hudTime">0:00.0</span><span id="hudFinish">FINISH 2.2 KM</span></div>
     </div>
     <div class="hud-controls">
       <button class="pill vr-btn" id="btnVrTop" disabled>VR · Checking…</button>
@@ -337,11 +343,12 @@
     <div class="badge" id="engineBadge">WebGPU Desktop · WebGL2 72Hz VR</div>
     <h1>CLIFFWING</h1>
     <p class="lede desktop-copy">
-      Leap straight off an alpine spire into a rushing granite canyon. Pull your hands to your chest to dive fast, stretch your arms wide to glide, and tilt like an airplane to carve through glowing rings down to the fjord.
+      Leap into the canyon, chase ten rings and cross the chequered finish gate at the fjord, 2.2 km away. Aim for ring centres for a bonus; a miss breaks your combo. Pull hands to your chest to dive, stretch wide to glide, and tilt to carve.
     </p>
-    <p class="lede touch-copy">Chase the rings down the canyon. After jumping, touch anywhere to place your flight stick.</p>
+    <p class="lede touch-copy">Ten rings, then the chequered finish gate at 2.2 km. Aim for the centres; a miss breaks your combo. After jumping, touch to place your flight stick.</p>
     <div id="summary">
-      <div class="score-label">SOFT TOUCHDOWN · READY TO JUMP AGAIN</div>
+      <div class="score-label" id="sumStatus">LAST FLIGHT · READY TO JUMP AGAIN</div>
+      <div class="summary-meta">TIME <span id="sumTime">0:00.0</span> · BEST <span id="sumBest">0</span></div>
       <div class="s-grid">
         <div class="s-cell"><b id="sumScore">0</b><span>Score</span></div>
         <div class="s-cell"><b id="sumSpeed">0</b><span>Max km/h</span></div>
@@ -391,6 +398,12 @@
 const WATER_LEVEL = 28.0;
 const SPAWN_POS = [0.0, 542.0, -7.2];
 const SPAWN_YAW = 0.0;
+const FINISH_Z = -2200.0;
+
+function formatRaceTime(seconds) {
+  const tenths = Math.max(0, Math.floor(seconds * 10 + 1e-6));
+  return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
+}
 
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -992,7 +1005,13 @@ class RingCourseData {
     this.rings.length = 0;
     this.nextIndex = 0;
     this.nextZ = -115.0;
-    for (let i = 0; i < this.maxRings; i++) this.spawnNext();
+    while (this.nextZ > FINISH_Z && this.rings.length < this.maxRings - 1) this.spawnNext();
+    this.totalRings = this.rings.length;
+    const x = canyonCenterX(FINISH_Z);
+    this.finish = { x, y: Math.max(WATER_LEVEL, terrainHeight(x, FINISH_Z)) + 40,
+      z: FINISH_Z, radius: 32, yaw: 0, nx: 0, nz: 1, idx: this.totalRings,
+      finish: true, cleared: false, missed: false, flash: 0 };
+    this.rings.push(this.finish);
     this.pack();
   }
   spawnNext() {
@@ -1013,41 +1032,45 @@ class RingCourseData {
     const dx = canyonCenterX(z - 40.0) - canyonCenterX(z + 40.0);
     const yaw = idx === 0 ? -0.06 : Math.atan2(-dx, 80.0);
     const radius = idx < 2 ? 19.5 : 16.0;
-    this.rings.push({ x, y, z, radius, yaw, idx, cleared: false, flash: 0.0 });
+    this.rings.push({ x, y, z, radius, yaw, nx: Math.sin(yaw), nz: Math.cos(yaw), idx,
+      cleared: false, missed: false, flash: 0.0 });
   }
   pack() {
     let firstUncleared = -1;
-    for (let i = 0; i < this.rings.length; i++) if (!this.rings[i].cleared) { firstUncleared = i; break; }
+    for (let i = 0; i < this.rings.length; i++) if (!this.rings[i].cleared && !this.rings[i].missed) { firstUncleared = i; break; }
     const n = Math.min(this.rings.length, this.maxRings);
     const d = this.instData;
     for (let i = 0; i < n; i++) {
       const r = this.rings[i], o = i * 8;
       d[o] = r.x; d[o+1] = r.y; d[o+2] = r.z; d[o+3] = r.radius;
-      d[o+4] = r.yaw; d[o+5] = r.cleared ? 2.0 : (i === firstUncleared ? 1.0 : 0.0);
+      d[o+4] = r.yaw; d[o+5] = r.finish ? 4.0 : r.missed ? 3.0 : r.cleared ? 2.0 : (i === firstUncleared ? 1.0 : 0.0);
       d[o+6] = r.flash; d[o+7] = r.idx;
     }
     this.count = n;
   }
-  update(dt, playerPos, prevPos, onClear) {
-    while (this.rings.length > 0 && this.rings[0].z > playerPos[2] + 210.0) {
-      this.rings.shift();
-      this.spawnNext();
-    }
-    const ax = prevPos[0], ay = prevPos[1], az = prevPos[2];
-    const abx = playerPos[0] - ax, aby = playerPos[1] - ay, abz = playerPos[2] - az;
-    const ab2 = abx * abx + aby * aby + abz * abz;
-    for (let i = 0; i < this.rings.length; i++) {
-      const r = this.rings[i];
-      if (!r.cleared) {
-        const t = ab2 > 1e-6 ? clamp(((r.x - ax) * abx + (r.y - ay) * aby + (r.z - az) * abz) / ab2, 0, 1) : 1;
-        const dist = Math.hypot(ax + abx * t - r.x, ay + aby * t - r.y, az + abz * t - r.z);
-        if (dist < r.radius + 5.0) {
-          r.cleared = true; r.flash = 1.0;
-          onClear(r);
-        }
-      } else if (r.flash > 0) {
+  update(dt, playerPos, prevPos, onClear, onMiss = () => {}, onFinish = () => {}) {
+    for (const r of this.rings) {
+      if (r.cleared || r.missed) {
         r.flash = Math.max(0, r.flash - dt * 1.6);
+        continue;
       }
+      // Same RotateY(yaw) as both ring vertex shaders: local +Z is the approach side.
+      const before = (prevPos[0] - r.x) * r.nx + (prevPos[2] - r.z) * r.nz;
+      const after = (playerPos[0] - r.x) * r.nx + (playerPos[2] - r.z) * r.nz;
+      const crossed = before > 0 && after <= 0;
+      const passed = playerPos[2] < r.z - r.radius;
+      if (!crossed && !passed) continue;
+      const t = crossed ? before / (before - after) : 1;
+      const x = lerp(prevPos[0], playerPos[0], t) - r.x;
+      const y = lerp(prevPos[1], playerPos[1], t) - r.y;
+      const z = lerp(prevPos[2], playerPos[2], t) - r.z;
+      const radial = Math.hypot(x * r.nz - z * r.nx, y) / r.radius;
+      const inside = crossed && radial < 1;
+      r.cleared = inside; r.missed = !inside;
+      r.flash = inside ? 1 : 0;
+      if (r.finish) onFinish(r, inside, t);
+      else if (inside) onClear(r, radial);
+      else onMiss(r);
     }
     this.pack();
   }
@@ -1306,21 +1329,42 @@ class VRPanelCanvas {
 
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.font = '800 32px sans-serif'; ctx.fillStyle = '#ffffff';
-      ctx.fillText('CLIFFWING VR', 320, 26);
+      const run = state.lastRun;
+      const heading = !run ? 'CLIFFWING VR' : run.outcome === 'finished' ? 'FINISH · WELL FLOWN!'
+        : run.outcome === 'missed-finish' ? 'FINISH MISSED' : run.outcome === 'crashed' ? 'SOFT TOUCHDOWN' : 'LAST FLIGHT';
+      ctx.fillText(heading, 320, 26);
 
       ctx.font = '700 18px monospace'; ctx.fillStyle = '#ffad54';
       ctx.fillText('PULL TRIGGER  OR  PRESS A  TO JUMP', 320, 66);
-
-      // 3 crisp control instructions
-      ctx.textAlign = 'left';
-      ctx.font = '700 20px sans-serif';
-      ctx.fillStyle = '#6cf0ff'; ctx.fillText('1. TILT ARMS LIKE A PLANE', 42, 114);
-      ctx.fillStyle = '#d8e8ff'; ctx.font = '500 17px sans-serif';
-      ctx.fillText('Carve smoothly left & right (level horizon)', 66, 140);
-
-      ctx.font = '700 20px sans-serif';
-      ctx.fillStyle = '#ff9d4d'; ctx.fillText('2. HANDS TO CHEST  →  DIVE FAST', 42, 174);
-      ctx.fillStyle = '#73f5b2'; ctx.fillText('3. STRETCH ARMS WIDE  →  GLIDE / FLARE', 42, 206);
+      if (run) {
+        // Results survive the fade/reset and remain here until another flight ends.
+        const stats = [
+          ['SCORE', run.score.toLocaleString()], ['TOP KM/H', String(run.topSpeedKmh)],
+          [`RINGS · ${run.missed} MISSED`, `${run.rings}/${run.totalRings}`],
+          ['DISTANCE', `${run.distance} m`], ['TIME', formatRaceTime(run.time)],
+          ['RECORD', state.bestScore.toLocaleString()]
+        ];
+        ctx.textAlign = 'left';
+        for (let i = 0; i < stats.length; i++) {
+          const x = 42 + (i % 3) * 194, y = 104 + Math.floor(i / 3) * 68;
+          ctx.font = '700 14px monospace'; ctx.fillStyle = '#9ac6f5';
+          ctx.fillText(stats[i][0], x, y);
+          ctx.font = '800 28px monospace'; ctx.fillStyle = i === 5 ? '#ffbe66' : '#ffffff';
+          ctx.fillText(stats[i][1], x, y + 23, 174);
+        }
+      } else {
+        ctx.font = '600 14px monospace'; ctx.fillStyle = '#9ac6f5';
+        ctx.fillText('10 RINGS · CENTRE BONUS · FINISH AT 2.2 KM', 320, 92);
+        // 3 crisp control instructions
+        ctx.textAlign = 'left';
+        ctx.font = '700 20px sans-serif';
+        ctx.fillStyle = '#6cf0ff'; ctx.fillText('1. TILT ARMS LIKE A PLANE', 42, 118);
+        ctx.fillStyle = '#d8e8ff'; ctx.font = '500 17px sans-serif';
+        ctx.fillText('Carve smoothly left & right (level horizon)', 66, 144);
+        ctx.font = '700 20px sans-serif';
+        ctx.fillStyle = '#ff9d4d'; ctx.fillText('2. HANDS TO CHEST  →  DIVE FAST', 42, 178);
+        ctx.fillStyle = '#73f5b2'; ctx.fillText('3. STRETCH ARMS WIDE  →  GLIDE / FLARE', 42, 210);
+      }
 
       // Live interactive wing-attitude indicator so user feels the steering BEFORE jumping!
       ctx.fillStyle = 'rgba(255,255,255,0.07)';
@@ -1364,10 +1408,13 @@ class VRPanelCanvas {
       ctx.fillStyle = '#ffffff'; ctx.fillText(Math.round(state.speedMps * 3.6) + '', 28, 42);
       ctx.fillStyle = state.proxNorm > 0.25 ? '#ffaa50' : '#ffffff'; ctx.fillText(Math.max(0, Math.round(state.agl)) + 'm', 178, 42);
       ctx.fillStyle = '#6cf0ff'; ctx.fillText(Math.floor(state.score) + '', 306, 42);
-      ctx.fillStyle = '#ffbe66'; ctx.fillText(state.ringsCleared + ' ×' + state.combo, 466, 42);
+      ctx.fillStyle = '#ffbe66'; ctx.fillText(state.ringsCleared + '/' + state.totalRings, 466, 42);
       ctx.font = '700 14px monospace'; ctx.fillStyle = '#a8ccf0';
       const aero = state.wingSpread < 0.34 ? 'CHEST DIVE' : state.wingSpread > 0.68 ? 'FULL GLIDE' : 'CRUISE';
-      ctx.fillText(`${aero}   ·   B/Y: VIGNETTE ${state.vignetteEnabled ? 'ON' : 'OFF'}   ·   ${state.fpsDisplay} FPS`, 28, 92);
+      ctx.fillText(formatRaceTime(state.raceTime), 28, 92);
+      const notice = state.noticeUntil > state.time ? `${state.notice} · ${state.noticeDetail}`
+        : `FINISH ${(Math.max(0, state.rig.z - FINISH_Z) / 1000).toFixed(1)} KM · ×${state.combo} · ${aero}`;
+      ctx.fillText(notice, 150, 92, 460);
     }
     this.dirty = true;
     return true;
@@ -1855,6 +1902,11 @@ struct VSOut { @builtin(position) pos: vec4<f32>, @location(0) worldPos: vec3<f3
     let gold = vec3<f32>(1.0, 0.58, 0.10) * 2.7;
     let cyan = vec3<f32>(0.24, 0.96, 1.0) * 2.5;
     col = select(mix(gold, cyan, smoothstep(0.45, 0.92, pulse)), cyan * 1.25, isInner);
+  } else if (state >= 3.5) {
+    let checker = step(0.5, fract(in.uv.x * 12.0));
+    col = mix(vec3<f32>(0.12, 1.0, 0.48), vec3<f32>(1.0, 0.96, 0.78), checker) * 2.4;
+  } else if (state >= 2.5) {
+    col = vec3<f32>(0.85, 0.16, 0.12);
   } else if (state >= 1.5) {
     col = vec3<f32>(0.35, 1.0, 0.68) * (0.4 + flash * 3.2);
   } else if (isInner) {
@@ -1862,7 +1914,7 @@ struct VSOut { @builtin(position) pos: vec4<f32>, @location(0) worldPos: vec3<f3
   }
   col += vec3<f32>(1.0, 0.95, 0.84) * flash * 3.8;
   col = applyAerialFog(col, in.worldPos);
-  let a = select(select(0.95, 0.78, isInner), max(0.0, 0.15 + flash * 0.85), state >= 1.5);
+  let a = select(select(0.95, 0.78, isInner), max(0.0, 0.15 + flash * 0.85), state >= 1.5 && state < 3.5);
   return vec4<f32>(encodeSceneColor(col), a);
 }
 `;
@@ -2350,10 +2402,12 @@ class WebGL2VRRenderer {
         float pulse = 0.55 + 0.45 * sin(vUV.x * 50.265 - uCamPosTime.w * 7.5);
         vec3 col = mix(vec3(0.15, 0.80, 1.0), vec3(0.65, 0.98, 1.0), pulse) * 1.9;
         if (st > 0.5 && st < 1.5) col = inner ? vec3(0.28, 0.98, 1.0) * 2.8 : mix(vec3(1.0, 0.58, 0.10) * 2.7, vec3(0.24, 0.96, 1.0) * 2.5, smoothstep(0.45, 0.92, pulse));
+        else if (st >= 3.5) col = mix(vec3(0.12, 1.0, 0.48), vec3(1.0, 0.96, 0.78), step(0.5, fract(vUV.x * 12.0))) * 2.4;
+        else if (st >= 2.5) col = vec3(0.85, 0.16, 0.12);
         else if (st >= 1.5) col = vec3(0.35, 1.0, 0.68) * (0.4 + fl * 3.2);
         else if (inner) col = vec3(1.0, 0.72, 0.25) * 1.8;
         col += vec3(1.0, 0.95, 0.84) * fl * 3.8;
-        float a = (st >= 1.5) ? max(0.0, 0.15 + fl * 0.85) : (inner ? 0.78 : 0.95);
+        float a = (st >= 1.5 && st < 3.5) ? max(0.0, 0.15 + fl * 0.85) : (inner ? 0.78 : 0.95);
         fragColor = vec4(finalizeSrgb(applyAerialFog(col, vWP)), a);
       }`
     );
@@ -2854,6 +2908,14 @@ async function main() {
     score: 0.0,
     bestScore: 0.0,
     ringsCleared: 0,
+    ringsMissed: 0,
+    totalRings: ringData.totalRings,
+    raceTime: 0,
+    lastRun: null,
+    runRecorded: false,
+    notice: '',
+    noticeDetail: '',
+    noticeUntil: 0,
     combo: 1,
     comboTimer: 0.0,
     distance: 0.0,
@@ -2898,26 +2960,41 @@ async function main() {
 
   let calloutTimer = 0;
   function showCallout(title, sub) {
+    state.notice = title; state.noticeDetail = sub; state.noticeUntil = state.time + 1.6;
     elCallTitle.textContent = title; elCallSub.textContent = sub;
     elCallout.classList.add('show'); calloutTimer = 1.6;
   }
 
-  function resetToCliff(showRunSummary = false) {
-    clearPointerInput();
-    const runScore = Math.floor(state.score);
-    if (runScore > state.bestScore) {
-      state.bestScore = runScore;
+  function recordRun(outcome) {
+    if (state.runRecorded || (state.distance <= 0 && state.raceTime <= 0)) return;
+    const score = Math.floor(state.score);
+    if (score > state.bestScore) {
+      state.bestScore = score;
       try { localStorage.setItem('cliffwing_best', String(state.bestScore)); } catch (_) {}
     }
-    if (showRunSummary && state.distance > 35) {
-      document.getElementById('sumScore').textContent = Math.floor(state.score);
-      document.getElementById('sumSpeed').textContent = Math.round(state.maxSpeedMps * 3.6);
-      document.getElementById('sumRings').textContent = state.ringsCleared;
-      document.getElementById('sumDist').textContent = Math.round(state.distance);
-      elSummary.classList.add('show');
-    } else if (!showRunSummary) {
-      elSummary.classList.remove('show');
+    state.lastRun = { outcome, score, topSpeedKmh: Math.round(state.maxSpeedMps * 3.6),
+      rings: state.ringsCleared, missed: state.ringsMissed, totalRings: ringData.totalRings,
+      distance: Math.round(state.distance), time: state.raceTime };
+    state.runRecorded = true;
+  }
+
+  function resetToCliff() {
+    clearPointerInput();
+    recordRun('aborted');
+    const run = state.lastRun;
+    if (run) {
+      document.getElementById('sumStatus').textContent = run.outcome === 'finished' ? 'FINISH · READY TO FLY AGAIN'
+        : run.outcome === 'missed-finish' ? 'FINISH MISSED · TRY AGAIN'
+        : run.outcome === 'crashed' ? 'SOFT TOUCHDOWN · TRY AGAIN' : 'LAST FLIGHT · READY TO JUMP';
+      document.getElementById('sumScore').textContent = run.score;
+      document.getElementById('sumSpeed').textContent = run.topSpeedKmh;
+      document.getElementById('sumRings').textContent = `${run.rings}/${run.totalRings}`;
+      document.getElementById('sumDist').textContent = run.distance;
+      document.getElementById('sumTime').textContent = formatRaceTime(run.time);
+      document.getElementById('sumBest').textContent = state.bestScore.toLocaleString();
     }
+    elSummary.classList.toggle('show', !!run);
+    vrPanel.lastDraw = -999;
 
     const groundY = terrainHeight(SPAWN_POS[0], SPAWN_POS[2]);
     // Strict reset: ONLY spawn position and pure spawn yaw (zero pitch/roll/residual turn)
@@ -2930,7 +3007,8 @@ async function main() {
     state.speedMps = 0; state.maxSpeedMps = 0;
     state.wingSpread = 0.58; state.turnInput = 0;
     state.boostTimer = 0; state.proxNorm = 0;
-    state.score = 0; state.ringsCleared = 0; state.combo = 1; state.comboTimer = 0; state.distance = 0;
+    state.score = 0; state.ringsCleared = 0; state.ringsMissed = 0; state.combo = 1; state.comboTimer = 0; state.distance = 0;
+    state.raceTime = 0; state.runRecorded = false; state.notice = ''; state.noticeUntil = 0;
     state.mode = 'ledge';
     calloutTimer = 0; elCallout.classList.remove('show');
     ringData.reset();
@@ -2958,10 +3036,13 @@ async function main() {
     showCallout('AIRBORNE', matchMedia('(pointer: coarse)').matches && !state.inXR ? 'DRAG TO TURN · UP TO DIVE · DOWN TO GLIDE' : 'ARMS OUT = GLIDE · HANDS TO CHEST = DIVE');
   }
 
-  function triggerSoftCrash() {
+  function endRun(outcome) {
     if (state.mode !== 'flying') return;
+    recordRun(outcome);
+    clearPointerInput();
     state.mode = 'resetting'; state.resetPhase = 0;
-    audio.playSoftReset();
+    if (outcome === 'finished') audio.playRing(12);
+    else audio.playSoftReset();
   }
 
   function toggleVignette() {
@@ -2981,7 +3062,7 @@ async function main() {
     audio.ensureStarted(); audio.setMuted(!audio.muted);
     btnAudio.textContent = 'Sound: ' + (audio.muted ? 'OFF' : 'ON');
   });
-  btnReset.addEventListener('click', () => resetToCliff(false));
+  btnReset.addEventListener('click', () => resetToCliff());
 
   // ---- DESKTOP KEYBOARD + MOUSE + GAMEPAD ----
   const keys = new Set();
@@ -3005,7 +3086,7 @@ async function main() {
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
     if (e.code === 'Space') { e.preventDefault(); if (state.mode === 'ledge') launchFromCliff(); }
-    else if (e.code === 'KeyR') resetToCliff(false);
+    else if (e.code === 'KeyR') resetToCliff();
     else if (e.code === 'KeyV') toggleVignette();
     else if (e.code === 'KeyT') cycleMood();
     else if (e.code === 'KeyM') { audio.ensureStarted(); audio.setMuted(!audio.muted); btnAudio.textContent = 'Sound: ' + (audio.muted ? 'OFF' : 'ON'); }
@@ -3072,7 +3153,7 @@ async function main() {
       if (Math.abs(gp.axes[0]) > 0.12) turn = clamp(turn + gp.axes[0], -1, 1);
       if (Math.abs(gp.axes[1]) > 0.12) spreadTarget = clamp(0.56 + gp.axes[1] * 0.52, 0.0, 1.0);
       if (gp.buttons[0]?.pressed && state.mode === 'ledge') launchFromCliff();
-      if (gp.buttons[3]?.pressed) resetToCliff(false);
+      if (gp.buttons[3]?.pressed) resetToCliff();
     }
     return { turn: clamp(turn, -1, 1), spreadTarget: clamp(spreadTarget, 0, 1) };
   }
@@ -3127,7 +3208,7 @@ async function main() {
     xrPrevVigBtn = vigPressed;
     if (jumpPressed && !xrPrevJumpBtn && state.mode === 'ledge') { launchFromCliff(); pulseHaptics(session, 0.65, 90); }
     xrPrevJumpBtn = jumpPressed;
-    if (resetPressed && state.mode === 'flying') resetToCliff(false);
+    if (resetPressed && state.mode === 'flying') resetToCliff();
 
     // Map stage hands -> world space for prominently visible 3D wingsuit arms
     const cy = Math.cos(state.rig.yaw), sy = Math.sin(state.rig.yaw);
@@ -3193,7 +3274,7 @@ async function main() {
         state.vel[0] *= Math.exp(-dt * 4.5); state.vel[1] *= Math.exp(-dt * 6.0); state.vel[2] *= Math.exp(-dt * 4.5);
         state.rig.x += state.vel[0] * dt; state.rig.z += state.vel[2] * dt;
       } else if (state.resetPhase < 0.85) {
-        if (state.distance > 0) resetToCliff(true);
+        if (state.distance > 0) resetToCliff();
         state.mode = 'resetting'; state.crashFade = 1.0;
       } else if (state.resetPhase < 1.45) {
         state.crashFade = 1.0 - smoothstep(0.85, 1.45, state.resetPhase);
@@ -3217,6 +3298,8 @@ async function main() {
       audio.update(0, 0, false, state.wingSpread);
       return;
     }
+
+    state.raceTime += dt;
 
     // Pure Y-axis yaw turn driven ONLY by user's smooth airplane-roll input
     const turnRate = 1.05 * (0.72 + 0.28 * state.wingSpread);
@@ -3280,21 +3363,37 @@ async function main() {
 
     if (state.agl < 2.2) {
       state.rig.y = curFloor + 2.2;
-      triggerSoftCrash();
+      endRun('crashed');
     }
     audio.update(state.speedMps, state.proxNorm, true, state.wingSpread);
   }
 
-  function handleRingClear(r) {
+  function handleRingClear(r, radial) {
     state.ringsCleared++;
     state.combo = Math.min(12, state.combo + 1);
-    state.comboTimer = 9.0; state.boostTimer = 1.65;
-    const pts = 500 * state.combo;
+    state.comboTimer = 9.0; state.boostTimer = 3.5;
+    const centre = radial <= 0.30;
+    const pts = (500 + (centre ? 250 : 0)) * state.combo;
     state.score += pts;
     audio.playRing(state.combo);
     wingsuitGeo.spawnRingBurst(r.x, r.y, r.z, r.radius);
     if (xrSession) pulseHaptics(xrSession, 0.85, 100);
-    showCallout(`RING #${state.ringsCleared} · ×${state.combo}`, `+${pts} · SLIPSTREAM BOOST`);
+    showCallout(`RING #${r.idx + 1} · ×${state.combo}`, `+${pts}${centre ? ' · CENTRE BONUS' : ''} · SLIPSTREAM BOOST`);
+  }
+
+  function handleRingMiss(r) {
+    state.ringsMissed++; state.combo = 1; state.comboTimer = 0;
+    showCallout(`RING #${r.idx + 1} MISSED`, 'COMBO RESET');
+    if (xrSession) pulseHaptics(xrSession, 0.2, 45);
+  }
+
+  function updateCourse(dt, pos, prev) {
+    ringData.update(dt, pos, prev, handleRingClear, handleRingMiss, (gate, inside, t) => {
+      // Stop at the actual plane intersection, independent of the frame step length.
+      state.raceTime -= dt * (1 - t);
+      showCallout(inside ? 'FINISH' : 'FINISH MISSED', formatRaceTime(state.raceTime));
+      endRun(inside ? 'finished' : 'missed-finish');
+    });
   }
 
   // ---- HUD & FPS TRACKER ----
@@ -3308,7 +3407,9 @@ async function main() {
     if (nowMs - lastHudMs < 55) return;
     lastHudMs = nowMs;
     elScore.textContent = Math.floor(state.score).toLocaleString();
-    elRings.textContent = String(state.ringsCleared);
+    elRings.textContent = `${state.ringsCleared}/${state.totalRings}`;
+    document.getElementById('hudTime').textContent = formatRaceTime(state.raceTime);
+    document.getElementById('hudFinish').textContent = `FINISH ${(Math.max(0, state.rig.z - FINISH_Z) / 1000).toFixed(1)} KM`;
     elCombo.textContent = '×' + state.combo;
     elBest.textContent = Math.max(state.bestScore, Math.floor(state.score)).toLocaleString();
     elSpeed.textContent = String(Math.round(state.speedMps * 3.6));
@@ -3373,7 +3474,7 @@ async function main() {
       try { xrRefSpace = await session.requestReferenceSpace('local-floor'); state.xrLocalFloor = true; }
       catch (_) { xrRefSpace = await session.requestReferenceSpace('local'); state.xrLocalFloor = false; }
 
-      resetToCliff(false);
+      resetToCliff();
 
       session.addEventListener('end', () => {
         xrSession = null; xrRefSpace = null; xrLayer = null;
@@ -3426,7 +3527,7 @@ async function main() {
     const posArr = [state.rig.x, state.rig.y, state.rig.z];
     forestData.update(state.rig.x, state.rig.z);
     // Reset teleports (including gamepad input earlier in this frame) are not ring crossings.
-    if (state.mode === 'flying') ringData.update(dt, posArr, prevPos, handleRingClear);
+    if (state.mode === 'flying') updateCourse(dt, posArr, prevPos);
     const speedN = clamp((state.speedMps - 20.0) / 56.0, 0.0, 1.0);
     wingsuitGeo.update(dt, posArr, state.rig.yaw, state.desktopPitch, speedN, state.proxNorm,
       state.wingSpread, state.turnInput, state.mode === 'flying', null, null, posArr);
@@ -3488,7 +3589,7 @@ async function main() {
     ];
 
     forestData.update(headWorld[0], headWorld[2]);
-    if (state.mode === 'flying') ringData.update(dt, headWorld, prevHeadWorld, handleRingClear);
+    if (state.mode === 'flying') updateCourse(dt, headWorld, prevHeadWorld);
     const speedN = clamp((state.speedMps - 20.0) / 56.0, 0.0, 1.0);
     wingsuitGeo.update(dt, [state.rig.x, state.rig.y, state.rig.z], state.rig.yaw, 0, speedN, state.proxNorm,
       state.wingSpread, state.turnInput, true, state.vrHands.left, state.vrHands.right, headWorld);
@@ -3521,11 +3622,16 @@ async function main() {
       proxNorm: state.proxNorm, score: state.score, bestScore: state.bestScore, ringsCleared: state.ringsCleared, combo: state.combo,
       wingSpread: state.wingSpread, turnInput: state.turnInput, vignetteEnabled: state.vignetteEnabled,
       mood: MOODS[state.moodIdx].name, fps: state.fpsDisplay, backend: state.activeBackend,
-      forestInstances: forestData.count, clipmapTris: meshes.clip.indexCount / 3
+      forestInstances: forestData.count, clipmapTris: meshes.clip.indexCount / 3,
+      raceTime: state.raceTime, distance: state.distance, topSpeedKmh: state.maxSpeedMps * 3.6,
+      ringsMissed: state.ringsMissed, totalRings: state.totalRings,
+      lastRun: state.lastRun ? { ...state.lastRun } : null
     }),
-    getRings: () => ringData.rings.slice(0, 5).map(r => ({ x: r.x, y: r.y, z: r.z, radius: r.radius, cleared: r.cleared })),
+    getRings: () => ringData.rings.filter(r => !r.finish).map(r => ({ x: r.x, y: r.y, z: r.z,
+      radius: r.radius, yaw: r.yaw, normal: [r.nx, 0, r.nz], idx: r.idx, cleared: r.cleared, missed: r.missed })),
+    getFinish: () => ({ ...ringData.finish }),
     jump: launchFromCliff,
-    reset: () => resetToCliff(false),
+    reset: () => resetToCliff(),
     setMood: (idx) => { state.moodIdx = idx % MOODS.length; btnMood.textContent = MOODS[state.moodIdx].name; },
     setVignette: (on) => { state.vignetteEnabled = !!on; btnVig.textContent = 'Vignette: ' + (on ? 'ON' : 'OFF'); },
     setHudVisible: (v) => document.getElementById('hud').classList.toggle('hidden', !v),
@@ -3542,7 +3648,7 @@ async function main() {
       for (let i = 0; i < n; i++) {
         const prev = [state.rig.x, state.rig.y, state.rig.z];
         stepPhysics(dt, ctrl, null);
-        if (state.mode === 'flying') ringData.update(dt, [state.rig.x, state.rig.y, state.rig.z], prev, handleRingClear);
+        if (state.mode === 'flying') updateCourse(dt, [state.rig.x, state.rig.y, state.rig.z], prev);
       }
     },
     testXRControls: (leftPos, rightPos, headPos, buttons = []) => {
@@ -3553,7 +3659,7 @@ async function main() {
       }, {}, headPos);
     },
     verifyXRComfortInvariant: () => {
-      resetToCliff(false); launchFromCliff();
+      resetToCliff(); launchFromCliff();
       const rigMat = mat4Create();
       let maxTiltDeg = 0;
       for (let run = 0; run < 3; run++) {
@@ -3563,16 +3669,16 @@ async function main() {
           const tilt = Math.acos(clamp(rigMat[5], -1, 1)) * (180 / Math.PI);
           if (tilt > maxTiltDeg) maxTiltDeg = tilt;
         }
-        resetToCliff(false); launchFromCliff();
+        resetToCliff(); launchFromCliff();
       }
-      resetToCliff(false);
+      resetToCliff();
       const postRestartYaw = state.rig.yaw;
       const hasPitchRoll = ('pitch' in state.rig) || ('roll' in state.rig);
       launchFromCliff();
       const y0 = state.rig.yaw;
       for (let i = 0; i < 60; i++) stepPhysics(1 / 60, { turn: 0, spreadTarget: 0.6 }, null);
       const drift = Math.abs(state.rig.yaw - y0);
-      resetToCliff(false);
+      resetToCliff();
       return { ok: maxTiltDeg < 1e-6 && !hasPitchRoll && Math.abs(postRestartYaw - SPAWN_YAW) < 1e-6 && drift < 1e-6, maxTiltDeg, hasPitchRoll, postRestartYaw, drift };
     },
     // Also update readPixels inside benchmarkWebGL2Stereo so gl.finish() truly synchronizes Adreno tile execution!
@@ -3590,7 +3696,7 @@ async function main() {
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, eyeW * 2, eyeH);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dep);
 
-      resetToCliff(false);
+      resetToCliff();
       if (testMode === 'flying') {
         launchFromCliff();
         for (let i = 0; i < 65; i++) stepPhysics(1 / 72, { turn: 0.06, spreadTarget: 0.62 }, null);
@@ -3656,7 +3762,7 @@ async function main() {
       gl.deleteRenderbuffer(col); gl.deleteRenderbuffer(dep); gl.deleteFramebuffer(fbo);
       times.sort((a, b) => a - b);
       const avg = times.reduce((a, b) => a + b, 0) / times.length;
-      resetToCliff(false);
+      resetToCliff();
       return {
         ok: glErr === 0, glErr, resPerEye: `${eyeW}x${eyeH}`, frames,
         avgMs: +avg.toFixed(2), p50Ms: +times[Math.floor(times.length * 0.5)].toFixed(2),
@@ -3666,7 +3772,7 @@ async function main() {
     },
     benchmarkWebGPUSingle: async (w = 1408, h = 1472, frames = 8) => {
       if (!gpu) return { ok: false, reason: 'no webgpu' };
-      resetToCliff(false); launchFromCliff();
+      resetToCliff(); launchFromCliff();
       for (let i = 0; i < 55; i++) stepPhysics(1 / 72, { turn: 0.15, spreadTarget: 0.55 }, null);
       forestData.update(state.rig.x, state.rig.z);
       const pos = [state.rig.x, state.rig.y, state.rig.z];
@@ -3689,12 +3795,12 @@ async function main() {
       }
       times.sort((a, b) => a - b);
       const avg = times.reduce((a, b) => a + b, 0) / times.length;
-      resetToCliff(false);
+      resetToCliff();
       return { ok: true, res: `${w}x${h}`, frames, avgMs: +avg.toFixed(2), p50Ms: +times[Math.floor(times.length * 0.5)].toFixed(2), estMaxFps: +(1000 / avg).toFixed(1) };
     }
   };
 
-  resetToCliff(false);
+  resetToCliff();
   forestData.update(state.rig.x, state.rig.z);
   await checkXRSupport();
   startDesktopLoop();
