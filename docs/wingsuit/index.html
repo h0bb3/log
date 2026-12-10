@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Cliffwing — VR Wingsuit</title>
+<meta name="description" content="Fly a wingsuit through alpine canyons, skim the forest and chase glowing rings. Play with touch, keyboard, gamepad or in Quest VR.">
+<meta property="og:title" content="Cliffwing — Wingsuit through the fjords">
+<meta property="og:description" content="Leap off the cliff, carve through glowing rings and glide down to the fjord. Play on your phone, desktop or in VR.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://h0bb3.github.io/log/wingsuit/">
+<meta property="og:image" content="https://h0bb3.github.io/log/assets/img/cliffwing-hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23ff8a3d'/%3E%3Cstop offset='1' stop-color='%2338d6ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230d1524'/%3E%3Cpath d='M4 17 L16 9 L28 17 L21 18 L16 24 L11 18 Z' fill='url(%23g)'/%3E%3C/svg%3E">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -11,11 +18,11 @@
     width: 100%; height: 100%; overflow: hidden;
     background: #0a101c; color: #f2f6ff;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    user-select: none; -webkit-user-select: none; touch-action: none;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
   }
   #gfx {
     position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
-    background: #0b1322;
+    background: #0b1322; touch-action: none;
   }
   #xrgl {
     position: fixed; width: 1px; height: 1px; left: -10px; top: -10px; opacity: 0; pointer-events: none;
@@ -193,11 +200,92 @@
   }
   #errorBox h2 { color: #ff8c7a; margin-bottom: 10px; font-size: 20px; }
   #errorBox p { font-size: 14px; line-height: 1.55; color: #d5e2f8; margin-bottom: 8px; }
+  .touch-copy { display: none; }
+  .back-link {
+    display: inline-flex; align-items: center; justify-content: center; padding: 8px;
+    color: #a8dfee; font: 600 12px/1.2 ui-monospace, Menlo, monospace;
+    text-underline-offset: 3px; min-height: 44px;
+  }
+  #touchOverlay { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
+  #touchStick {
+    position: absolute; width: 112px; height: 112px; border-radius: 50%;
+    transform: translate(-50%, -50%); opacity: 0;
+    border: 1px solid rgba(126, 234, 255, 0.6); background: rgba(8, 24, 40, 0.28);
+    box-shadow: inset 0 0 24px rgba(71, 232, 255, 0.1);
+  }
+  #touchStick.active { opacity: 1; }
+  #touchStick i {
+    position: absolute; left: 42px; top: 42px; width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(116, 234, 255, 0.7); border: 1px solid #c7f7ff;
+    box-shadow: 0 0 14px rgba(71, 232, 255, 0.3);
+  }
+  @media (pointer: coarse) {
+    .desktop-copy { display: none; }
+    .touch-copy { display: block; }
+    .keys-grid.touch-copy { display: grid; }
+  }
+  @media (max-width: 600px), (max-width: 950px) and (max-height: 500px) {
+    :root {
+      --card-top: calc(132px + env(safe-area-inset-top));
+      --card-bottom: calc(88px + env(safe-area-inset-bottom));
+    }
+    #hud { padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+    .hud-top { display: block; }
+    .score-box {
+      min-width: 0; width: 100%; padding: 8px 12px;
+      display: grid; grid-template-columns: max-content 1fr; column-gap: 16px;
+    }
+    .score-label { font-size: 8px; }
+    .score-val { grid-column: 1; font-size: 24px; }
+    .score-sub { grid-column: 2; grid-row: 1 / 3; align-items: center; justify-content: space-between; margin: 0; gap: 8px; font-size: 10px; }
+    .score-sub > span { display: flex; flex-direction: column; gap: 4px; white-space: nowrap; }
+    .hud-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+    .hud-controls:has(.vr-btn:not(:disabled)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .pill { min-height: 44px; padding: 8px 6px; font-size: 10px; line-height: 1.2; letter-spacing: 0; }
+    .vr-btn:disabled, .btn-vr:disabled { display: none; }
+    .hud-bottom { display: block; }
+    .gauge-strip { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 6px; }
+    .gauge { min-width: 0; padding: 8px 10px; }
+    .gauge .k { font-size: 8px; letter-spacing: 0.04em; white-space: nowrap; }
+    .gauge .v { font-size: 20px; }
+    .gauge .u { font-size: 10px; }
+    .wing-meter { width: auto; }
+    .wing-labels { font-size: 7px; letter-spacing: 0; gap: 4px; }
+    .fps-tag { display: none; }
+    #overlay { align-items: center; padding: var(--card-top) 12px var(--card-bottom); }
+    .card {
+      max-width: 440px; width: 100%; padding: 16px;
+      max-height: calc(100dvh - var(--card-top) - var(--card-bottom));
+      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    }
+    .card .badge, #vrNote { display: none; }
+    .card p.lede { margin-bottom: 12px; }
+    .cta-row { margin-bottom: 10px; gap: 8px; }
+    .btn-main, .btn-vr { min-height: 44px; padding: 12px 16px; }
+    .keys-grid { font-size: 11px; gap: 8px; }
+    #callout, #callout.show { top: var(--card-top); transform: translateX(-50%); max-width: calc(100% - 32px); }
+    #callout .title { font-size: 20px; }
+    #callout .sub { font-size: 10px; letter-spacing: 0.04em; }
+  }
+  @media (max-width: 950px) and (max-height: 500px) {
+    :root { --card-top: calc(76px + env(safe-area-inset-top)); --card-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .hud-top { display: flex; gap: 10px; align-items: center; }
+    .score-box { width: 238px; flex-shrink: 0; }
+    .hud-controls { flex: 1; margin-top: 0; }
+    .card { max-width: 600px; padding: 12px 16px; }
+    .card h1 { font-size: 28px; margin-bottom: 4px; }
+    .card p.lede { font-size: 12px; line-height: 1.4; margin-bottom: 8px; }
+    .cta-row { margin-bottom: 8px; }
+    .keys-grid { padding-top: 8px; gap: 6px 12px; }
+    #callout .title { font-size: 17px; }
+    #callout .sub { font-size: 9px; }
+  }
 </style>
 </head>
 <body>
 <canvas id="gfx"></canvas>
 <canvas id="xrgl" width="16" height="16"></canvas>
+<div id="touchOverlay" aria-hidden="true"><div id="touchStick"><i></i></div></div>
 
 <div id="hud">
   <div class="hud-top">
@@ -232,7 +320,7 @@
       <div class="gauge wing-meter">
         <div class="k">Wings · <span id="hudAero">GLIDE</span></div>
         <div class="bar-track"><div class="bar-fill" id="wingBar"></div></div>
-        <div class="wing-labels"><span>CHEST DIVE</span><span>ARMS OUT</span></div>
+        <div class="wing-labels"><span class="desktop-copy">CHEST DIVE</span><span class="touch-copy">↑ DIVE</span><span class="desktop-copy">ARMS OUT</span><span class="touch-copy">↓ GLIDE</span></div>
       </div>
     </div>
     <div class="fps-tag" id="hudFps">WebGPU · Live</div>
@@ -248,9 +336,10 @@
   <div class="card">
     <div class="badge" id="engineBadge">WebGPU Desktop · WebGL2 72Hz VR</div>
     <h1>CLIFFWING</h1>
-    <p class="lede">
+    <p class="lede desktop-copy">
       Leap straight off an alpine spire into a rushing granite canyon. Pull your hands to your chest to dive fast, stretch your arms wide to glide, and tilt like an airplane to carve through glowing rings down to the fjord.
     </p>
+    <p class="lede touch-copy">Chase the rings down the canyon. After jumping, touch anywhere to place your flight stick.</p>
     <div id="summary">
       <div class="score-label">SOFT TOUCHDOWN · READY TO JUMP AGAIN</div>
       <div class="s-grid">
@@ -261,16 +350,23 @@
       </div>
     </div>
     <div class="cta-row">
-      <button class="btn-main" id="btnJump">Jump Off Cliff (Space)</button>
+      <button class="btn-main" id="btnJump"><span class="desktop-copy">Jump Off Cliff (Space)</span><span class="touch-copy">Jump Off Cliff</span></button>
       <button class="btn-vr" id="btnVrMain" disabled>Enter VR</button>
+      <a class="back-link" id="backToLog" href="/log/">← Back to log</a>
     </div>
-    <div class="keys-grid">
+    <div class="keys-grid desktop-copy">
       <div><kbd>VR</kbd> Tilt arms like plane: Carve</div>
       <div><kbd>VR</kbd> Chest = Dive · Arms out = Glide</div>
       <div><kbd>A</kbd><kbd>D</kbd> / Drag: Carve turn</div>
       <div><kbd>W</kbd><kbd>S</kbd> / <kbd>Shift</kbd>: Dive / Flare</div>
       <div><kbd>V</kbd> / VR <kbd>B/Y</kbd>: Comfort vignette</div>
       <div><kbd>R</kbd> Cliff edge · <kbd>T</kbd> Sky lighting</div>
+    </div>
+    <div class="keys-grid touch-copy">
+      <div><kbd>← →</kbd> Drag to turn</div>
+      <div><kbd>↑</kbd> Dive faster</div>
+      <div><kbd>↓</kbd> Spread wings &amp; glide</div>
+      <div>Lift your finger to cruise</div>
     </div>
     <div id="vrNote">Checking VR headset support…</div>
   </div>
@@ -2666,6 +2762,7 @@ async function main() {
   const wingsuitGeo = new WingsuitGeometry();
   const vrPanel = new VRPanelCanvas();
   const audio = new WindAudio();
+  const touchDevice = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
 
   // Keep the WebGL2 canvas unbound until VR entry or fallback. A canvas that has
   // acquired a WebGPU context cannot later acquire a WebGL2 context.
@@ -2806,6 +2903,7 @@ async function main() {
   }
 
   function resetToCliff(showRunSummary = false) {
+    clearPointerInput();
     const runScore = Math.floor(state.score);
     if (runScore > state.bestScore) {
       state.bestScore = runScore;
@@ -2857,7 +2955,7 @@ async function main() {
     elOverlay.classList.add('hidden');
     elSummary.classList.remove('show');
     audio.playJump();
-    showCallout('AIRBORNE', 'ARMS OUT = GLIDE · HANDS TO CHEST = DIVE');
+    showCallout('AIRBORNE', touchDevice && !state.inXR ? 'DRAG TO TURN · UP TO DIVE · DOWN TO GLIDE' : 'ARMS OUT = GLIDE · HANDS TO CHEST = DIVE');
   }
 
   function triggerSoftCrash() {
@@ -2888,10 +2986,22 @@ async function main() {
   // ---- DESKTOP KEYBOARD + MOUSE + GAMEPAD ----
   const keys = new Set();
   let dragActive = false, dragX = 0, dragY = 0;
+  let dragPointerId = null, dragTouch = false, dragOriginX = 0, dragOriginY = 0;
+  const touchStick = document.getElementById('touchStick');
+  const touchKnob = touchStick.querySelector('i');
+  function clearPointerInput() {
+    const pointerId = dragPointerId;
+    dragActive = false; dragPointerId = null; dragTouch = false; dragX = 0; dragY = 0;
+    touchStick.classList.remove('active');
+    touchKnob.style.transform = '';
+    if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  }
   function clearDesktopInput() {
-    keys.clear(); dragActive = false; dragX = 0; dragY = 0;
+    keys.clear(); clearPointerInput();
   }
   window.addEventListener('blur', clearDesktopInput);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearDesktopInput(); });
+  window.addEventListener('resize', () => { if (dragTouch) clearPointerInput(); });
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
     if (e.code === 'Space') { e.preventDefault(); if (state.mode === 'ledge') launchFromCliff(); }
@@ -2902,20 +3012,40 @@ async function main() {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   function bindPointerControls() {
+    const updateDrag = (e) => {
+      if (dragTouch) {
+        // The finger's landing point is neutral; use CSS pixels, independent of DPR.
+        const dx = (e.clientX - dragOriginX) / 56, dy = (e.clientY - dragOriginY) / 56;
+        const distance = Math.hypot(dx, dy);
+        const amount = clamp((distance - 0.08) / 0.92, 0, 1);
+        dragX = distance > 0 ? dx / distance * amount : 0;
+        dragY = distance > 0 ? dy / distance * amount : 0;
+        touchKnob.style.transform = `translate(${dragX * 40}px, ${dragY * 40}px)`;
+      } else {
+        const r = canvas.getBoundingClientRect();
+        dragX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+        dragY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+      }
+    };
     canvas.addEventListener('pointerdown', (e) => {
-      audio.ensureStarted(); dragActive = true; canvas.setPointerCapture(e.pointerId);
-      const r = canvas.getBoundingClientRect();
-      dragX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
-      dragY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+      if (dragPointerId !== null || state.inXR) return;
+      const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      if (isTouch && state.mode !== 'flying') return;
+      audio.ensureStarted(); dragActive = true; dragPointerId = e.pointerId; dragTouch = isTouch;
+      canvas.setPointerCapture(e.pointerId);
+      dragOriginX = e.clientX; dragOriginY = e.clientY;
+      if (isTouch) {
+        touchStick.style.left = `${dragOriginX}px`; touchStick.style.top = `${dragOriginY}px`;
+        touchStick.classList.add('active');
+      }
+      updateDrag(e);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!dragActive) return;
-      const r = canvas.getBoundingClientRect();
-      dragX = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
-      dragY = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+      if (e.pointerId === dragPointerId) updateDrag(e);
     });
-    canvas.addEventListener('pointerup', () => { dragActive = false; dragX = 0; dragY = 0; });
-    canvas.addEventListener('pointercancel', () => { dragActive = false; dragX = 0; dragY = 0; });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, (e) => {
+      if (e.pointerId === dragPointerId) clearPointerInput();
+    });
   }
   bindPointerControls();
   onBackendChange = () => {
@@ -3224,6 +3354,7 @@ async function main() {
         optionalFeatures: ['local-floor', 'hand-tracking']
       });
       xrSession = session;
+      clearPointerInput();
       state.inXR = true;
       state.activeBackend = 'webgl2-vr';
       elOverlay.classList.add('hidden');
@@ -3268,7 +3399,7 @@ async function main() {
   const tmpView = mat4Create(), tmpProj = mat4Create(), tmpVP = mat4Create(), tmpInvVP = mat4Create();
 
   function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, touchDevice ? 1.5 : 2);
     const w = Math.max(1, Math.floor(window.innerWidth * dpr));
     const h = Math.max(1, Math.floor(window.innerHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
