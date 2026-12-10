@@ -3,7 +3,6 @@ layout: post
 title:  "Hidden Dependencies"
 description: "The Road to Hell is Paved with Good Intentions"
 author: "h0bb3"
-comments_id: 19
 tags: "programming coding dev"
 ---
 

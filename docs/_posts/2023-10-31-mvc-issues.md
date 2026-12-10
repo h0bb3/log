@@ -3,7 +3,6 @@ layout: post
 title:  "MVC Problems"
 description: "Model View Controller and common issues"
 author: "h0bb3"
-comments_id: 20
 tags: "programming coding dev archtecture MVC"
 ---
 

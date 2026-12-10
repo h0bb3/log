@@ -16,6 +16,8 @@ Project facts and non-obvious design decisions for agents working in this reposi
 - **Front-page projects:** Listed in `docs/_data/projects.yml` and rendered as a 4-column bento grid in `docs/index.html` + `docs/assets/css/log.css`. Tile 1 is `.feature` (2×2), tile 2 spans 2 columns, and a lone 5th tile spans the full row. Note that `p.url` in `projects.yml` is emitted verbatim (not passed through `relative_url`), whereas `p.image` and `p.post` use `relative_url`.
 - **Self-contained apps in `docs/`:** Standalone HTML apps without YAML front matter (e.g. `docs/wingsuit/index.html`, `docs/assets/wasm-demos/*/index.html`) are copied verbatim by Jekyll and served under `/log/<path>/`.
 - **Pre-existing local untracked files:** `docs/assets/vid/iron-tide-reel.mp4` and `docs/assets/vid/irontide-sailing-poster.jpg` may exist locally untracked; do not stage or commit large video files into git history.
+- **Comment thread IDs:** A post's `comments_id` must identify its actual GitHub issue; IDs are not a sequence of posts. Check both issue title and body/post URL, especially for similarly titled self-evaluations. If no thread exists, omit the ID: `docs/_includes/comments.html` searches for the exact title `Comments: <post title>` when scrolled into view and offers the reader a new-issue link if none is found. Rendering a post does not create an issue.
+- **Post assets and filenames:** Jekyll does not publish images kept under `docs/_posts/img/`; put them under `docs/assets/img/` and use `relative_url` in posts. Files in `_posts` need a dated filename to be rendered as posts; undated copies can still be found by the duplicate-comments check.
 
 ## Cliffwing (`docs/wingsuit/index.html`) Decisions & Invariants
 

@@ -2,7 +2,6 @@
 layout: post
 title:  "Retro Article: Detecting if a game pad is plugged in"
 author: "h0bb3"
-comments_id: 18
 description: "Old retro C++ article from my game dev days..."
 tags: "work"
 ---

@@ -1,1 +1,1 @@
-# [log](https://tobias-dv-lnu.github.io/log)
+# [log](https://h0bb3.github.io/log/)
