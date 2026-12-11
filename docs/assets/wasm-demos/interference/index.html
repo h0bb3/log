@@ -316,11 +316,15 @@
     </div>
 
     <link rel="stylesheet" href="../loader.css">
+    <div id="motionStatus" hidden>
+        <p id="motionMessage" role="status"></p>
+        <button id="motionStartBtn" type="button" disabled>Start</button>
+    </div>
     <p id="loadStatus" role="status" data-state="loading">
         <span id="loadMessage">Loading demo…</span>
         <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
     </p>
-    <script src="../loader.js?v=visibility-1" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
+    <script src="../loader.js?v=motion-1" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         // JavaScript interface for the WASM effect
         let wasmModule = null;
@@ -743,6 +747,7 @@
                 return;
             }
             
+            lifecycle?.manualStart();
             try {
                 // Call _initDemo directly (not through safe wrapper) to handle unwind properly
                 Module._initDemo();
@@ -806,6 +811,7 @@
             console.log('resumeDemo called, isPaused:', isPaused);
             
             if (safeWasmCall('_resumeDemo') !== null) {
+                lifecycle?.manualStart();
                 isPaused = false;
                 
                 document.getElementById('startBtn').disabled = true;
@@ -898,6 +904,7 @@
         if (typeof startWasmDemo === 'function') {
             lifecycle = createWasmDemoLifecycle({
                 running: () => isRunning, paused: () => isPaused,
+                pause: pauseDemo,
                 startDisplay: startRenderingLoop, stopDisplay: stopRenderingLoop
             });
             startWasmDemo({ script: 'interference.js', binary: 'interference.wasm', setup: setupDemo });

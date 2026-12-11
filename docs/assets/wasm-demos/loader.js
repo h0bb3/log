@@ -4,12 +4,51 @@
 (() => {
     // Keep reader intent in each page's existing running/paused state. Hiding a
     // tab suspends Emscripten's scheduler, not just the browser's display rAF.
-    window.createWasmDemoLifecycle = ({ running, paused = () => false, startDisplay, stopDisplay }) => {
-        let automaticStartCancelled = false;
-        const canRender = () => !document.hidden && running();
+    window.createWasmDemoLifecycle = ({ running, paused = () => false, pause, startDisplay, stopDisplay }) => {
+        const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        let motionBlocked = !!preference?.matches;
+        let automaticStartCancelled = motionBlocked;
+        let automaticStartInProgress = false;
+        let manualPlayback = false;
+        let ready = false;
+        let failed = false;
+        const status = document.getElementById('motionStatus');
+        const message = document.getElementById('motionMessage');
+        const start = document.getElementById('motionStartBtn');
+        // All four demos use a fixed full-screen canvas. Keep the ready state
+        // above it and directly actionable, including Fireworks' closed menu.
+        const style = document.createElement('style');
+        style.textContent = `
+            #motionStatus { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1100; width: min(28rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-sizing: border-box; padding: 1rem; border: 1px solid #666; border-radius: 10px; background: #181818; color: #fff; font: 1rem/1.5 Arial, sans-serif; text-align: center; }
+            #motionStatus[hidden] { display: none; }
+            #motionMessage { margin: 0 0 .75rem; }
+            #motionStartBtn { min-width: 6rem; min-height: 44px; margin: 0; padding: .5rem 1rem; border: 1px solid #aaa; border-radius: 5px; background: #eee; color: #111; font: inherit; cursor: pointer; }
+            #motionStartBtn:disabled { opacity: .5; cursor: default; }
+            #motionStartBtn:focus-visible { outline: 3px solid #78c9ff; outline-offset: 3px; }
+        `;
+        document.head.append(style);
+        function updateStatus() {
+            if (!status) return;
+            status.hidden = failed || !motionBlocked;
+            message.textContent = !ready ? (preference?.matches ? 'Reduced motion is on. Loading demo…' : 'Loading demo. Animation will wait for Start.') :
+                preference?.matches ? 'Reduced motion is on. Press Start to play.' :
+                'Animation is waiting. Press Start to play.';
+            start.disabled = !ready || document.getElementById('startBtn').disabled;
+        }
+        start?.addEventListener('click', () => {
+            const control = document.getElementById('startBtn');
+            if (!control.disabled) control.click();
+            if (status.hidden) {
+                const canvas = document.getElementById('canvas');
+                canvas.tabIndex = -1;
+                canvas.focus({ preventScroll: true });
+            }
+        });
+        const canRender = () => !document.hidden && !motionBlocked && running();
         function sync() {
+            updateStatus();
             const loop = window.MainLoop;
-            if (document.hidden) {
+            if (document.hidden || motionBlocked) {
                 stopDisplay();
                 if (loop?.func && loop.scheduler) loop.pause();
                 return;
@@ -22,10 +61,41 @@
             }
         }
         document.addEventListener('visibilitychange', sync);
+        window.addEventListener('wasm-demo-ready', () => { ready = true; sync(); });
+        window.addEventListener('wasm-demo-error', () => { failed = true; updateStatus(); });
+        function motionChanged() {
+            if (preference.matches && !manualPlayback) {
+                // Latch the stop: turning the preference off, becoming visible
+                // or completing a delayed runtime must never restart it.
+                automaticStartCancelled = true;
+                motionBlocked = true;
+                if (running() && !paused()) pause?.();
+            }
+            sync();
+        }
+        if (preference?.addEventListener) preference.addEventListener('change', motionChanged);
+        else preference?.addListener?.(motionChanged);
+        updateStatus();
         return {
             canRender, sync,
-            cancelAutomaticStart() { automaticStartCancelled = true; },
-            startAutomatically(start) { if (!automaticStartCancelled) start(); }
+            cancelAutomaticStart() {
+                automaticStartCancelled = true;
+                manualPlayback = false;
+                if (preference?.matches) motionBlocked = true;
+                updateStatus();
+            },
+            manualStart() {
+                if (automaticStartInProgress) return;
+                automaticStartCancelled = true;
+                manualPlayback = true;
+                motionBlocked = false;
+                updateStatus();
+            },
+            startAutomatically(startDemo) {
+                if (automaticStartCancelled || preference?.matches) return;
+                automaticStartInProgress = true;
+                try { startDemo(); } finally { automaticStartInProgress = false; }
+            }
         };
     };
 
@@ -56,6 +126,7 @@
             status.dataset.state = 'error';
             message.textContent = `${detail} Check your connection and retry.`;
             retry.hidden = false;
+            window.dispatchEvent(new Event('wasm-demo-error'));
         }
 
         function initialize() {
@@ -67,6 +138,7 @@
                 setup();
                 status.dataset.state = 'ready';
                 status.hidden = true;
+                window.dispatchEvent(new Event('wasm-demo-ready'));
             } catch (error) {
                 fail(`Could not start the demo: ${error.message || error}.`);
             }

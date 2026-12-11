@@ -13,7 +13,8 @@ if (screenshots) await mkdir(screenshots, { recursive: true });
 const demos = { fireworks: 'fireworks', interference: 'interference', plazma: 'plasma', 'random-noise': 'demo' };
 const scenarios = ['cache', 'before-load', 'before-dom', 'slow', 'wasm-404', 'wasm-abort',
   'js-404', 'js-abort', 'loader-404', 'invalid-wasm', 'timeout', 'aspect-ratio',
-  'visibility', 'hidden-load', 'hidden-cancel'];
+  'visibility', 'hidden-load', 'hidden-cancel',
+  'motion-initial', 'motion-loading', 'motion-change', 'motion-wasm-404'];
 assert(!selected || scenarios.includes(selected) || selected === 'visibility-baseline', `unknown scenario: ${selected}`);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await puppeteer.launch({
@@ -343,6 +344,87 @@ async function visibility(page, demo, baseline = false) {
   } finally { await other.close(); }
 }
 
+async function reducedMotion(page, demo, scenario) {
+  const automatic = ['fireworks', 'interference'].includes(demo);
+  const measurements = [];
+  let readyViews = 0;
+  const preference = value => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: value ? 'reduce' : 'no-preference' }]);
+  async function sample(label, active = false) {
+    await delay(250); // Let an invalidated Emscripten timer drain once.
+    const before = await page.evaluate(() => ({ ...wasmProbe.work }));
+    await delay(400);
+    const after = await page.evaluate(() => ({ ...wasmProbe.work, loops: wasmProbe.loops() }));
+    const result = { label, display: after.displaySteps - before.displaySteps,
+      simulation: after.simulationSteps - before.simulationSteps, loops: after.loops };
+    if (active) {
+      assert(result.display > 0 && result.simulation > 0, `${label}: both real loops advance`);
+      assert.deepEqual(result.loops, { display: 1, simulation: 1 });
+    } else {
+      assert.deepEqual([result.display, result.simulation], [0, 0], `${label}: no automatic work`);
+      assert.deepEqual(result.loops, { display: 0, simulation: 0 });
+    }
+    measurements.push(result);
+  }
+  async function startFromReady(touch = false) {
+    assert(await page.$eval('#motionStatus', el => !el.hidden));
+    assert.match(await page.$eval('#motionMessage', el => el.textContent), /Start/);
+    assert(await page.$eval('#motionStartBtn', el => {
+      const r = el.getBoundingClientRect();
+      return !el.disabled && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#motionStartBtn');
+    }), 'direct Start remains visible above the canvas/menu');
+    if (screenshots) await page.screenshot({ path: resolve(screenshots, `${demo}-${scenario}-ready-${++readyViews}.png`) });
+    if (touch) await page.tap('#motionStartBtn');
+    else { await page.focus('#motionStartBtn'); await page.keyboard.press('Enter'); }
+    await page.waitForFunction(() => document.getElementById('motionStatus').hidden);
+    await playing(page, demo, false);
+  }
+  if (scenario === 'motion-change') {
+    await playing(page, demo, false);
+    await preference(true);
+    await sample('preference-on-during-play', !automatic);
+    if (!automatic) await page.evaluate(() => stopDemo());
+    else assert(await page.evaluate(() => isPaused), 'automatic play is paused by the preference');
+  } else {
+    assert.equal(await page.evaluate(() => wasmProbe.inits), 0, 'runtime ready without starting the effect');
+    await sample('ready-without-start');
+  }
+  for (let cycle = 0; cycle < 2; cycle++) {
+    await preference(false); await sample(`off-keeps-stop-${cycle}`);
+    await preference(true); await sample(`on-keeps-stop-${cycle}`);
+  }
+  const other = await page.browserContext().newPage();
+  try {
+    await other.bringToFront();
+    await page.waitForFunction(() => document.hidden, { polling: 50 });
+    await sample('hidden-before-start');
+    await page.bringToFront();
+    await page.waitForFunction(() => !document.hidden, { polling: 50 });
+    await sample('visible-before-start');
+    await startFromReady();
+    await sample('explicit-start-with-reduced-motion', true);
+    await other.bringToFront();
+    await page.waitForFunction(() => document.hidden, { polling: 50 });
+    await sample('manual-play-hidden');
+    await page.bringToFront();
+    await page.waitForFunction(() => !document.hidden, { polling: 50 });
+    await sample('manual-play-visible', true);
+    // Preference changes never create another loop or revoke an explicit Start.
+    for (let cycle = 0; cycle < 2; cycle++) {
+      await preference(false); await preference(true);
+      await sample(`explicit-play-toggle-${cycle}`, true);
+    }
+    await page.evaluate(automatic => automatic ? pauseDemo() : stopDemo(), automatic);
+    await sample('explicit-pause-or-stop');
+    await preference(false); await preference(true);
+    await other.bringToFront(); await page.bringToFront();
+    await sample('pause-survives-preference-and-visibility');
+    await startFromReady(scenario === 'motion-initial');
+    await sample('explicit-resume', true);
+    assert.equal(await page.evaluate(() => wasmProbe.maxDisplayLoops), 1);
+    return measurements;
+  } finally { await other.close(); }
+}
+
 try {
   for (const [demo, stem] of Object.entries(demos)) {
     for (const scenario of selected ? [selected] : scenarios) {
@@ -366,6 +448,10 @@ try {
       });
       try {
         await page.evaluateOnNewDocument(instrument, scenario);
+        if (scenario === 'motion-initial' || scenario === 'motion-wasm-404') {
+          await page.setViewport({ width: 390, height: 844, hasTouch: true });
+          await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+        }
         const cdp = await page.createCDPSession();
         await cdp.send('Network.enable');
         await cdp.send('Network.clearBrowserCache');
@@ -401,7 +487,7 @@ try {
               if (scenario.startsWith('loader') && new URL(request.url()).origin === new URL(faultURL).origin &&
                   new URL(request.url()).pathname === new URL(faultURL).pathname) faultURL = request.url();
               if (request.url() !== faultURL) return request.continue();
-              if (scenario === 'slow' || scenario === 'timeout' || scenario.startsWith('hidden-')) { held = request; return; }
+              if (scenario === 'slow' || scenario === 'timeout' || scenario.startsWith('hidden-') || scenario === 'motion-loading') { held = request; return; }
               if (scenario.endsWith('-404')) return request.respond({ status: 404, contentType: 'text/plain', body: 'Missing test resource' });
               if (scenario.endsWith('-abort')) return request.abort('aborted');
               if (scenario === 'invalid-wasm') return request.respond({ status: 200, contentType: 'application/wasm', body: 'Not a WebAssembly binary' });
@@ -427,6 +513,15 @@ try {
         const { response, error } = await navigation;
         if (error) throw error;
         assert.equal(response.status(), 200);
+        if (scenario === 'motion-loading') {
+          for (let i = 0; i < 100 && !held; i++) await delay(20);
+          assert(held, 'hold actual WASM before runtime readiness');
+          await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+          await page.waitForFunction(() => !document.getElementById('motionStatus').hidden);
+          await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+          assert.equal(await page.evaluate(() => wasmProbe.runtimes), 0);
+          await held.continue();
+        }
         if (scenario.startsWith('hidden-')) {
           await page.waitForFunction(() => document.hidden && window.wasmProbe && wasmProbe.runtimes === 0, { polling: 50 });
           // Wait for the intercepted binary, rather than assuming DOM readiness
@@ -466,12 +561,14 @@ try {
             retry: !document.getElementById('retryBtn').hidden,
             useful: /retry/i.test(document.getElementById('loadMessage').textContent), unhandled: wasmProbe.unhandled })),
           { setups: 0, runtimes: 0, retry: true, useful: true, unhandled: [] });
+          if (scenario === 'motion-wasm-404') assert(await page.$eval('#motionStatus', el => el.hidden), 'ready overlay cannot cover load error/Retry');
           if (screenshots && scenario === 'wasm-404') await page.screenshot({ path: resolve(screenshots, `${demo}-error.png`) });
           fault = false;
           if (held && !held.isInterceptResolutionHandled()) await held.abort();
           await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('#retryBtn')]);
         }
         await ready(page);
+        const motion = scenario.startsWith('motion-') ? await reducedMotion(page, demo, scenario) : undefined;
         const pixels = await playing(page, demo);
         const geometry = scenario === 'aspect-ratio' ? await aspectRatios(page) : undefined;
         const activity = scenario.startsWith('visibility') ? await visibility(page, demo, scenario === 'visibility-baseline') : undefined;
@@ -496,7 +593,7 @@ try {
         }
         assert.deepEqual(errors, [], 'no unexpected console, JavaScript or browser errors');
         assert(!warnings.some(message => /WASM function|Error calling WASM/.test(message)), 'no missing or failing WASM exports');
-        console.log(JSON.stringify({ result: 'PASS', demo, scenario, url, pixels, geometry, activity, cachedWasm, networkErrors, warnings }));
+        console.log(JSON.stringify({ result: 'PASS', demo, scenario, url, pixels, geometry, activity, motion, cachedWasm, networkErrors, warnings }));
       } catch (error) {
         process.exitCode = 1;
         console.error(JSON.stringify({ result: 'FAIL', demo, scenario, url, message: error.message, errors, warnings }));

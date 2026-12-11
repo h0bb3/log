@@ -277,11 +277,15 @@
     </div>
 
     <link rel="stylesheet" href="../loader.css">
+    <div id="motionStatus" hidden>
+        <p id="motionMessage" role="status"></p>
+        <button id="motionStartBtn" type="button" disabled>Start</button>
+    </div>
     <p id="loadStatus" role="status" data-state="loading">
         <span id="loadMessage">Loading demo…</span>
         <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
     </p>
-    <script src="../loader.js?v=visibility-1" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
+    <script src="../loader.js?v=motion-1" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         let isRunning = false;
         let isPaused = false;
@@ -559,6 +563,7 @@
         function startDemo() {
             if (isRunning) return;
             if (Module && Module._initDemo) {
+                lifecycle?.manualStart();
                 try {
                     Module._initDemo();
                     isRunning = true;
@@ -599,6 +604,7 @@
         function resumeDemo() {
             if (!isRunning || !isPaused) return;
             if (Module && Module._resumeDemo) {
+                lifecycle?.manualStart();
                 try {
                     Module._resumeDemo();
                     isPaused = false;
@@ -613,6 +619,7 @@
         if (typeof startWasmDemo === 'function') {
             lifecycle = createWasmDemoLifecycle({
                 running: () => isRunning, paused: () => isPaused,
+                pause: pauseDemo,
                 startDisplay: startRenderingLoop, stopDisplay: stopRenderingLoop
             });
             startWasmDemo({ script: 'fireworks.js', binary: 'fireworks.wasm', setup: setupDemo });
