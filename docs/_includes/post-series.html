@@ -1,0 +1,47 @@
+{%- if page.series -%}
+  {%- assign series_config = site.data.series[page.series] -%}
+  {%- if series_config.name -%}
+    {%- assign series_candidates = site.posts | where: 'series', page.series | where_exp: 'part', 'part.published != false' | where_exp: 'part', 'part.date <= site.time' | where_exp: 'part', "part.path contains '_posts/'" | sort: 'date' -%}
+    {%- assign series_parts = '' | split: '' -%}
+    {%- assign series_group_date = nil -%}
+    {%- comment -%}Sort equal dates by URL explicitly; do not rely on sort stability.{%- endcomment -%}
+    {%- for part in series_candidates -%}
+      {%- unless part.date == series_group_date -%}
+        {%- assign same_date = series_candidates | where_exp: 'candidate', 'candidate.date == part.date' | sort: 'url' -%}
+        {%- assign series_parts = series_parts | concat: same_date -%}
+        {%- assign series_group_date = part.date -%}
+      {%- endunless -%}
+    {%- endfor -%}
+    {%- assign series_index = nil -%}
+    {%- for part in series_parts -%}
+      {%- if part.url == page.url -%}{%- assign series_index = forloop.index0 -%}{%- endif -%}
+    {%- endfor -%}
+    {%- if series_index != nil -%}
+<nav class="post-series" aria-label="{{ series_config.name | escape }} series">
+  <p class="series-heading"><strong>{{ series_config.name | escape }}</strong> <span>Part {{ series_index | plus: 1 }} of {{ series_parts.size }}</span></p>
+      {%- if series_parts.size > 1 -%}
+  <div class="series-links">
+        {%- if series_index > 0 -%}
+          {%- assign previous_index = series_index | minus: 1 -%}
+          {%- assign previous_part = series_parts[previous_index] -%}
+    <a rel="prev" href="{{ previous_part.url | relative_url }}"><small>Previous in series</small>{{ previous_part.title | escape }}</a>
+        {%- endif -%}
+        {%- assign next_index = series_index | plus: 1 -%}
+        {%- assign next_part = series_parts[next_index] -%}
+        {%- if next_part -%}
+    <a rel="next" href="{{ next_part.url | relative_url }}"><small>Next in series</small>{{ next_part.title | escape }}</a>
+        {%- endif -%}
+  </div>
+  <details>
+    <summary>All {{ series_parts.size }} parts</summary>
+    <ol>
+        {%- for part in series_parts %}
+      <li><a href="{{ part.url | relative_url }}"{% if part.url == page.url %} aria-current="page"{% endif %}>{{ part.title | escape }}</a></li>
+        {%- endfor %}
+    </ol>
+  </details>
+      {%- endif %}
+</nav>
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}

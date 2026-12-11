@@ -1,5 +1,6 @@
 ---
 layout: post
+series: iron-tide
 title: "The Wind Has an Opinion"
 date: 2026-07-29 16:20:00 +0200
 tags: [ai, development, gamedev, rust, bevy, aigamedev]

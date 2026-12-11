@@ -1,5 +1,6 @@
 ---
 layout: post
+series: iron-tide
 title: "The Shallows"
 date: 2026-07-22 23:45:00 +0200
 tags: [ai, development, gamedev, rust, bevy]

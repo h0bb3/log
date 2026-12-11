@@ -1,5 +1,6 @@
 ---
 layout: post
+series: iron-tide
 title: "The Agent Points the Camera"
 date: 2026-07-28 15:40:00 +0200
 tags: [ai, development, gamedev, rust, bevy, aigamedev]

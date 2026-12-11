@@ -1,5 +1,6 @@
 ---
 layout: post
+series: iron-tide
 title: "One Week at Full Sail"
 date: 2026-07-19
 tags: [ai, development, gamedev, rust, bevy]

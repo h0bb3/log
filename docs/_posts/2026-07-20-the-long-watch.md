@@ -1,5 +1,6 @@
 ---
 layout: post
+series: iron-tide
 title: "The Long Watch"
 date: 2026-07-20
 tags: [ai, development, gamedev, rust, bevy]

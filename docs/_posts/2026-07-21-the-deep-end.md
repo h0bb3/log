@@ -1,5 +1,6 @@
 ---
 layout: post
+series: iron-tide
 title: "The Deep End"
 date: 2026-07-21
 tags: [ai, development, gamedev, rust, bevy]

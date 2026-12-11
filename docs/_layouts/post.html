@@ -6,6 +6,7 @@ layout: default
 <link rel="stylesheet" href="{{ '/assets/css/post-toc.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/post-code.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/post-images-viewer.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/post-series.css' | relative_url }}">
 <article class="post">
   <header class="post-head wrap">
     <p class="meta">
@@ -23,6 +24,7 @@ layout: default
 {{ content }}
   </div>
   <footer class="post-foot wrap">
+    {% include post-series.html %}
     {% include comments.html issue_id=page.comments_id %}
     <nav class="pager" aria-label="More posts">
       {% if page.previous %}<a class="prev" href="{{ page.previous.url | relative_url }}"><small>Older</small>{{ page.previous.title }}</a>{% else %}<span></span>{% endif %}

@@ -1,0 +1,12 @@
+.post-series { margin-bottom: 2rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); overflow-wrap: anywhere; }
+.series-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem 1rem; margin: 0; }
+.series-heading strong { font-family: var(--mono); }
+.series-heading span { font-size: .85rem; color: var(--muted); }
+.series-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .8rem; margin: 1rem 0 .4rem; }
+.series-links a { display: block; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; line-height: 1.4; }
+.series-links small { display: block; margin-bottom: .3rem; color: var(--muted); }
+.post-series summary { min-height: 44px; padding-block: .5rem; cursor: pointer; }
+.post-series summary::marker { color: var(--accent); }
+.post-series ol { margin: .4rem 0; padding-left: 1.8rem; font-size: .95rem; }
+.post-series li { padding: .3rem 0; }
+.post-series [aria-current="page"] { font-weight: 700; text-decoration: none; }

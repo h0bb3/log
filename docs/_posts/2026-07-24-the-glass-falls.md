@@ -1,5 +1,6 @@
 ---
 layout: post
+series: iron-tide
 title: "The Glass Falls"
 date: 2026-07-24 23:40:00 +0200
 tags: [ai, development, gamedev, rust, bevy]
