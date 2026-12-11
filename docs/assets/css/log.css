@@ -335,6 +335,9 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 }
 .prose .cmp-tabs button:hover { border-color: var(--cyan); color: var(--fg); }
 .prose .cmp-tabs button.active { background: var(--blue); border-color: var(--blue); color: var(--accent-ink); }
+.prose .cmp-tabs button.pending { border-style: dashed; border-color: var(--cyan); }
+.cmp-status { flex-basis: 100%; color: var(--muted); font: 400 .75rem/1.5 var(--sans); }
+.cmp-status:empty { display: none; }
 .cmp-bar:has(.cmp-tabs[data-side="right"]) {
   display: grid; grid-template-columns: 1fr; gap: .42rem;
 }
