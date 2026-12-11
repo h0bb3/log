@@ -1,0 +1,9 @@
+/* The toolbar never covers code or moves with its horizontal scrollbar. */
+.post-code { min-width: 0; margin: 1.25rem 0; }
+.post-code-bar { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; margin-bottom: .35rem; }
+.post-code-bar button { flex: 0 0 auto; min-height: 44px; padding: .35rem .85rem; border: 1px solid var(--line); border-radius: 6px; background: var(--code-bg); color: var(--fg); font: inherit; cursor: pointer; }
+.post-code-bar button:focus-visible, .post-code pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.post-code-status { font-size: .85rem; color: var(--muted); line-height: 1.4; }
+.prose .post-code pre { margin: 0; }
+.prose .highlighter-rouge:has(.post-code)::before { display: none; }
+.prose .highlighter-rouge .post-code pre { padding-top: 1rem; }
