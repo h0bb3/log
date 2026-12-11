@@ -1,0 +1,8 @@
+.post-toc { margin-block: .5rem 1.8rem; font: .9rem/1.5 var(--mono); }
+.post-toc details { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.post-toc summary { cursor: pointer; padding: .75rem 1rem; font-weight: 600; }
+.post-toc nav { padding: 0 1rem .75rem; }
+.post-toc ul { margin: 0; padding-left: 1.2rem; }
+.post-toc li::marker { color: var(--muted); }
+.post-toc a { display: block; padding-block: .35rem; overflow-wrap: anywhere; }
+.post .prose :is(h2, h3) { scroll-margin-top: .5rem; }
