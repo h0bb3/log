@@ -1,0 +1,25 @@
+---
+layout: default
+title: Page not found
+description: This page could not be found. Find your way back to the projects, archive or latest posts on h0bb3's log.
+permalink: /404.html
+sitemap: false
+---
+<section class="page-head wrap" aria-labelledby="not-found-title">
+  <p class="meta">404</p>
+  <h1 id="not-found-title">Page not found</h1>
+  <p>This link may be old, or the address may have a typo. There is still plenty to explore.</p>
+  <nav class="actions" aria-label="Find your way back">
+    <a class="btn" href="{{ '/' | relative_url }}">Home</a>
+    <a href="{{ '/' | relative_url }}#archive">Archive by year</a>
+    <a href="{{ '/tags.html' | relative_url }}">Browse tags</a>
+  </nav>
+</section>
+<section class="wrap" aria-labelledby="latest-posts-title">
+  <h2 id="latest-posts-title" class="section-title">Latest posts</h2>
+  <ol class="list">
+    {% for post in site.posts limit: 3 %}
+    <li><a href="{{ post.url | relative_url }}"><span class="t">{{ post.title | escape }}</span><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d" }}</time></a></li>
+    {% endfor %}
+  </ol>
+</section>
