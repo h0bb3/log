@@ -1,0 +1,30 @@
+---
+layout: default
+title: Search posts
+description: Search the posts in h0bb3's log by words and tag.
+---
+<link rel="stylesheet" href="{{ '/assets/css/search.css' | relative_url }}">
+<section class="page-head wrap">
+  <h1>Search posts</h1>
+  <p>Find a project, an idea or something from the archive.</p>
+</section>
+<section class="wrap search-page" data-search data-index="{{ '/search-index.json' | relative_url }}" aria-label="Post search">
+  <form id="search-form" action="{{ '/search.html' | relative_url }}" role="search" hidden>
+    <label for="search-query">Words</label>
+    <input id="search-query" name="q" type="search" maxlength="200" placeholder="Title or words from a post" aria-describedby="search-help">
+    <p id="search-help" class="muted">Use several words and choose a tag to narrow the results.</p>
+    <div class="search-controls">
+      <div>
+        <label for="search-tag">Tag</label>
+        <select id="search-tag" name="tag"><option value="">All tags</option></select>
+      </div>
+      <button class="btn" type="submit">Search</button>
+    </div>
+  </form>
+  <noscript><p>Search needs JavaScript. Every post is also listed in the archive.</p></noscript>
+  <p class="search-fallback">Browse the <a href="{{ '/' | relative_url }}#archive">archive by year</a> or <a href="{{ '/tags.html' | relative_url }}">all tags</a>.</p>
+  <p id="search-status" role="status" aria-live="polite"></p>
+  <button id="search-retry" class="btn" type="button" hidden>Try again</button>
+  <ol id="search-results" class="search-results" aria-label="Search results"></ol>
+</section>
+<script src="{{ '/assets/js/search.js' | relative_url }}" defer></script>

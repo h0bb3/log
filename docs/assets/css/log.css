@@ -90,7 +90,8 @@ p, li { text-wrap: pretty; }
   .site-head nav { flex-wrap: nowrap; gap: 0; }
   .site-head nav a { padding: .38rem .45rem; font-size: .8rem; }
 }
-@media (max-width: 400px) { .brand .dim { display: none; } }
+@media (max-width: 460px) { .brand .dim { display: none; } }
+@media (max-width: 360px) { .brand > span:last-child { display: none; } }
 .site-foot { margin-top: 7rem; padding: 2.5rem 1.25rem 3rem; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font: .8rem/1.8 var(--mono); }
 .site-foot .h0 { width: 1.6rem; height: 1.6rem; font-size: .72rem; margin-bottom: .6rem; }
 

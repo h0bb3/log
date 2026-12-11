@@ -1,0 +1,37 @@
+{%- comment -%}Filter rendered HTML using only Pages-supported Liquid. Keep inline
+text/case; discard raw script/style, block code and whole comparison widgets.
+Entities are decoded once by the search reader, after JSON parsing.{%- endcomment -%}
+{%- assign search_parts = include.html | split: '<' -%}
+{%- assign search_ignored = '' -%}
+{%- assign search_breaks = 'p,/p,div,/div,li,/li,h1,/h1,h2,/h2,h3,/h3,h4,/h4,h5,/h5,h6,/h6,br,br/,hr,hr/,tr,/tr,td,/td,th,/th,section,/section,blockquote,/blockquote' | split: ',' -%}
+{%- capture search_filtered -%}
+  {%- for part in search_parts -%}
+    {%- assign search_markup = part | split: '>' | first -%}
+    {%- assign search_tag = search_markup | normalize_whitespace | split: ' ' | first | downcase -%}
+    {%- assign search_tail = part | remove_first: search_markup | remove_first: '>' -%}
+    {%- if forloop.first -%}
+      {{- part -}}
+    {%- elsif search_ignored == 'comment' -%}
+      {%- if part contains '-->' -%}
+        {%- assign search_ignored = '' -%}
+        {%- assign search_comment = part | split: '-->' | first -%}{{- part | remove_first: search_comment | remove_first: '-->' -}}
+      {%- endif -%}
+    {%- elsif search_ignored != '' -%}
+      {%- if search_tag == search_ignored -%}
+        {%- assign search_ignored = '' -%}{{- ' ' -}}{{- search_tail -}}
+      {%- endif -%}
+    {%- elsif search_tag == '!--' or search_tag contains '!--' -%}
+      {%- if part contains '-->' -%}
+        {%- assign search_comment = part | split: '-->' | first -%}{{- part | remove_first: search_comment | remove_first: '-->' -}}
+      {%- else -%}{%- assign search_ignored = 'comment' -%}{%- endif -%}
+    {%- elsif search_tag == 'script' or search_tag == 'style' or search_tag == 'pre' -%}
+      {%- assign search_ignored = '/' | append: search_tag -%}{{- ' ' -}}
+    {%- elsif search_tag == 'figure' and search_markup contains 'cmp' -%}
+      {%- assign search_ignored = '/figure' -%}{{- ' ' -}}
+    {%- else -%}
+      {%- if search_breaks contains search_tag -%}{{- ' ' -}}{%- endif -%}
+      <{{- part -}}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{{- search_filtered | strip_html | normalize_whitespace -}}

@@ -1,0 +1,14 @@
+.search-page [hidden] { display: none; }
+.search-page label { display: block; font: 600 .85rem/1.5 var(--mono); margin-bottom: .4rem; }
+.search-page input, .search-page select { width: 100%; min-height: 44px; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); font: inherit; }
+.search-page #search-help { margin: .5rem 0 1.1rem; font-size: .9rem; }
+.search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .8rem; align-items: end; }
+.search-page button { min-height: 44px; border: 0; cursor: pointer; }
+.search-page button:disabled { opacity: .6; cursor: wait; }
+.search-fallback { font-size: .9rem; margin-block: 1.5rem; }
+#search-status { min-height: 1.7em; font-weight: 600; }
+.search-results { list-style: none; margin: 0; padding: 0; }
+.search-results li { padding-block: 1.3rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.search-results h2 { font: 700 1.12rem/1.4 var(--mono); margin: 0 0 .45rem; }
+.search-results .search-meta { font: .78rem/1.5 var(--mono); color: var(--muted); }
+.search-results p { margin: .5rem 0 0; font-size: .98rem; line-height: 1.65; }

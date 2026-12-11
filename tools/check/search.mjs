@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import puppeteer from 'puppeteer-core';
+
+const base = new URL(process.argv[2] || 'http://127.0.0.1:18769/log/');
+const indexURL = new URL('search-index.json', base).href;
+const searchURL = new URL('search.html', base).href;
+const actual = await (await fetch(indexURL)).json();
+assert.equal(actual.version, 1);
+assert(actual.posts.length > 10);
+for (const entry of actual.posts) {
+  const url = new URL(entry.url, base);
+  assert.equal(url.origin, base.origin);
+  assert(url.pathname.startsWith(base.pathname));
+  assert(!url.pathname.includes('/log/log/'));
+  const response = await fetch(url);
+  assert.equal(response.status, 200, url.href);
+  await response.body?.cancel();
+}
+const fixture = process.env.SEARCH_FIXTURE_INDEX ? JSON.parse(await readFile(process.env.SEARCH_FIXTURE_INDEX, 'utf8')) : null;
+const shots = process.env.SEARCH_SCREENSHOT_DIR;
+if (shots) await mkdir(shots, { recursive: true });
+const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
+async function open({ width = 390, js = true, data = null, fault = null, url = searchURL } = {}) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  const requests = [], errors = [];
+  let indexRequests = 0;
+  await page.setViewport({ width, height: 844 });
+  await page.setJavaScriptEnabled(js);
+  await page.setRequestInterception(true);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    requests.push(request.url());
+    if (request.url() === indexURL) {
+      indexRequests++;
+      if (fault && indexRequests === 1) {
+        if (fault === 'abort') return request.abort();
+        return request.respond({ status: fault === 'http' ? 503 : 200, contentType: 'application/json', body: fault === 'schema' ? JSON.stringify({ version: 1, posts: [{ ...actual.posts[0], url: 'https://search-fixture.invalid/' }] }) : 'unavailable' });
+      }
+      if (data) return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    }
+    request.continue();
+  });
+  await page.goto(url, { waitUntil: 'networkidle2' });
+  const checkRequests = ({ external = true } = {}) => {
+    const thirdParty = requests.filter(url => url.startsWith('http') && new URL(url).origin !== base.origin);
+    if (external) assert(thirdParty.every(url => ['gc.zgo.at', 'h0bb3.goatcounter.com'].includes(new URL(url).hostname)), thirdParty.join('\n'));
+    assert.deepEqual(errors, []);
+  };
+  return { page, context, checkRequests, count: () => indexRequests };
+}
+async function ready(page) {
+  await page.waitForFunction(() => /^\d+ posts?/.test(document.querySelector('#search-status')?.textContent));
+}
+async function submitQuery(page, value) {
+  await page.focus('#search-query');
+  await page.keyboard.down('Control');
+  await page.keyboard.press('A');
+  await page.keyboard.up('Control');
+  await page.keyboard.press('Backspace');
+  if (value) await page.type('#search-query', value);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(value => (new URL(location.href).searchParams.get('q') || '') === value, {}, value);
+  await ready(page);
+}
+const titles = page => page.$$eval('#search-results h2', nodes => nodes.map(node => node.textContent));
+async function bounds(page) {
+  const outside = await page.$$eval('.site-head a, [data-search] input, [data-search] select, [data-search] button', nodes => nodes.flatMap(node => {
+    const r = node.getBoundingClientRect();
+    return r.width && (r.left < 0 || r.right > innerWidth) ? [{ label: node.textContent || node.id, left: r.left, right: r.right, width: innerWidth }] : [];
+  }));
+  assert.deepEqual(outside, [], 'navigation and search controls fit the viewport');
+}
+try {
+  const corecad = actual.posts.find(post => post.url.endsWith('/corecad.html'));
+  const chosenTag = corecad.tags[0];
+  let shared;
+  {
+    const test = await open();
+    const { page } = test;
+    await ready(page);
+    assert.equal((await titles(page)).length, actual.posts.length);
+    await bounds(page);
+    for (let i = 0; i < 15 && !(await page.evaluate(() => document.activeElement.id === 'search-query')); i++) await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'search-query');
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
+    await submitQuery(page, 'corecad');
+    assert.equal(await page.$eval('#search-results a', el => el.getAttribute('href')), new URL(corecad.url, base).href);
+    await page.select('#search-tag', chosenTag);
+    shared = page.url();
+    assert.equal(new URL(shared).searchParams.get('tag'), chosenTag);
+    await page.goBack();
+    assert.equal(await page.$eval('#search-tag', el => el.value), '');
+    assert.equal(await page.$eval('#search-query', el => el.value), 'corecad');
+    await page.goForward();
+    assert.equal(await page.$eval('#search-tag', el => el.value), chosenTag);
+    assert.equal(test.count(), 1, 'query/filter/history use the same local index');
+    if (shots) await page.screenshot({ path: `${shots}/phone.png` });
+    for (const width of [320, 360, 361, 420, 461, 720, 721]) {
+      await page.setViewport({ width, height: 844 });
+      await bounds(page);
+    }
+    test.checkRequests();
+    await test.context.close();
+    console.log('PASS real posts: keyboard, mobile, title priority, combined tag, sharing and Back/Forward');
+  }
+  {
+    const test = await open({ width: 1280, url: shared });
+    const { page } = test;
+    await ready(page);
+    assert.equal(await page.$eval('#search-query', el => el.value), 'corecad');
+    assert.equal(await page.$eval('#search-tag', el => el.value), chosenTag);
+    await bounds(page);
+    if (shots) await page.screenshot({ path: `${shots}/desktop.png` });
+    await submitQuery(page, 'zz-no-such-post-197');
+    assert.equal((await titles(page)).length, 0);
+    assert.match(await page.$eval('#search-status', el => el.textContent), /^0 posts/);
+    await page.select('#search-tag', '');
+    await submitQuery(page, '');
+    assert.equal((await titles(page)).length, actual.posts.length);
+    assert.equal(new URL(page.url()).search, '');
+    test.checkRequests();
+    await test.context.close();
+    console.log('PASS shared first load, desktop, zero results and empty search');
+  }
+  if (fixture) {
+    const test = await open({ data: fixture });
+    const { page } = test;
+    await ready(page);
+    await submitQuery(page, 'RÄKSMÖRGÅS motor');
+    assert.deepEqual(await titles(page), ['Räksmörgås & motor', 'Newest notes', 'Older notes']);
+    await page.select('#search-tag', 'svenska');
+    assert.deepEqual(await titles(page), ['Räksmörgås & motor']);
+    await page.select('#search-tag', '');
+    await submitQuery(page, 'räksmörgås lighthouse');
+    assert.equal((await titles(page)).length, 0, 'all words must match the same post');
+    await submitQuery(page, 'deepmatch');
+    assert.deepEqual(await titles(page), ['Newest notes', 'Older notes']);
+    assert(await page.$$eval('#search-results p', nodes => nodes.every(node => node.textContent.startsWith('…') && node.textContent.includes('deepmatch'))));
+    for (const word of ['uniktagg', 'beskrivningsord']) {
+      await submitQuery(page, word);
+      assert.deepEqual(await titles(page), ['Tagged post']);
+    }
+    for (const word of ['🦋', 'CoreCAD', 'search-fixture.invalid']) {
+      await submitQuery(page, word);
+      assert.deepEqual(await titles(page), ['Räksmörgås & motor']);
+    }
+    assert.equal(await page.$$eval('#search-results img, #search-results script', nodes => nodes.length), 0);
+    await submitQuery(page, 'CODE_ONLY');
+    assert.equal((await titles(page)).length, 0);
+    await page.goto(searchURL + '?tag=unknown-tag', { waitUntil: 'networkidle2' });
+    await ready(page);
+    assert.equal(await page.$eval('#search-tag', el => el.value), 'unknown-tag');
+    assert.equal((await titles(page)).length, 0);
+    test.checkRequests();
+    await test.context.close();
+    console.log('PASS Jekyll fixtures: Swedish, entities, AND words, title/body/description/tag, date ties, excerpts and safe text');
+  }
+  for (const fault of ['http', 'json', 'schema', 'abort']) {
+    const test = await open({ fault, url: searchURL + '?q=corecad' });
+    const { page } = test;
+    await page.waitForFunction(() => !document.querySelector('#search-retry').hidden);
+    assert.match(await page.$eval('#search-status', el => el.textContent), /unavailable/);
+    assert.equal(await page.$eval('.search-fallback a', el => el.href), new URL('#archive', base).href);
+    assert.equal(test.count(), 1, 'no automatic retries');
+    if (shots && fault === 'http') await page.screenshot({ path: `${shots}/retry.png` });
+    await page.focus('#search-retry');
+    await page.keyboard.press('Enter');
+    await ready(page);
+    assert.equal(test.count(), 2);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'search-query');
+    assert.equal(await page.$eval('#search-retry', el => el.hidden), true);
+    test.checkRequests();
+    await test.context.close();
+    console.log(`PASS ${fault} index failure: retained query/archive and keyboard retry`);
+  }
+  {
+    const test = await open({ js: false });
+    const { page } = test;
+    assert.equal(await page.$eval('form', el => getComputedStyle(el).display), 'none');
+    assert.equal(test.count(), 0);
+    if (shots) await page.screenshot({ path: `${shots}/no-js.png` });
+    await page.focus('.search-fallback a');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.keyboard.press('Enter')]);
+    assert.equal(page.url(), new URL('#archive', base).href);
+    assert(await page.$('#archive'));
+    test.checkRequests();
+    await test.context.close();
+    console.log('PASS no JavaScript: no index request and keyboard archive navigation');
+  }
+  for (const url of [base.href, new URL(corecad.url, base).href]) {
+    const test = await open({ url });
+    assert.equal(test.count(), 0, 'index is requested only on the search page');
+    assert.equal(await test.page.$eval('a[aria-label="Search posts"]', el => el.href), searchURL);
+    // Existing article embeds are outside search's network budget.
+    test.checkRequests({ external: url === base.href });
+    await test.context.close();
+  }
+  console.log(`PASS all ${actual.posts.length} real post URLs and no external search requests`);
+} finally { await browser.close(); }

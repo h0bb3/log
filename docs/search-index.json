@@ -1,0 +1,13 @@
+---
+layout: null
+permalink: /search-index.json
+sitemap: false
+---
+{"version":1,"posts":[
+{%- for post in site.posts -%}
+  {%- capture search_text -%}{%- include search-text.html html=post.content -%}{%- endcapture -%}
+  {%- assign search_description_source = post.description | default: post.excerpt -%}
+  {%- capture search_description -%}{%- include search-text.html html=search_description_source -%}{%- endcapture -%}
+  {"title":{{ post.title | strip_html | normalize_whitespace | jsonify }},"date":{{ post.date | date_to_xmlschema | jsonify }},"url":{{ post.url | relative_url | jsonify }},"tags":{{ post.tags | jsonify }},"description":{{ search_description | jsonify }},"text":{{ search_text | jsonify }}}{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+]}
