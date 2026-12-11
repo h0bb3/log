@@ -1,1 +1,36 @@
 # [log](https://h0bb3.github.io/log/)
+
+## Site checks
+
+From a clean clone, install Ruby **3.3.14** (also in `.ruby-version`), Bash,
+Python 3.9+ and a C/C++ toolchain for native gems. Then run from the repo root:
+
+```sh
+gem install bundler -v 2.5.22 --no-document
+export BUNDLE_PATH="${XDG_CACHE_HOME:-$HOME/.cache}/h0bb3-log/bundle"
+BUNDLE_FROZEN=true bundle _2.5.22_ install
+tools/check/site.sh
+python3 tools/check/site-srcset.py
+python3 tools/check/site-comparisons.py
+python3 tools/check/post-images.py
+```
+
+`Gemfile.lock` fixes the validation dependencies. `tools/check/jekyll.sh` always
+uses that bundle, including when a fixture supplies a different source folder to
+`site.sh`. Broken local links or duplicate `comments_id` values exit 1. Builds
+use a temporary directory removed on exit; dependency storage stays outside the
+checkout with the command above. Keep `BUNDLE_PATH` exported in later shells.
+
+For browser checks, keep the same Ruby environment and build a preview outside
+the checkout:
+
+```sh
+tools/check/jekyll.sh build --source docs --destination /tmp/log-preview/log --baseurl /log --disable-disk-cache
+python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/log-preview
+```
+
+In another terminal, `npm ci --prefix tools/check` installs the locked browser
+test driver (Node 22.12+). See [AGENTS.md](AGENTS.md) for individual browser
+checks and `CLIFFWING_CHROMIUM`. The Actions **Site checks** job runs the build,
+link and fixture checks on pushes and pull requests; it needs no browser or GPU.
+GitHub Pages continues to publish `docs/` using its existing build service.

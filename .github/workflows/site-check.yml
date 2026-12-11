@@ -1,0 +1,32 @@
+name: Site checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          bundler-cache: true
+      - name: Build and check the published source
+        run: tools/check/site.sh
+      - name: Exercise existing link and image fixtures
+        run: |
+          python3 tools/check/site-srcset.py
+          python3 tools/check/site-comparisons.py
+          python3 tools/check/post-images.py
+      - name: Check that validation left no build files
+        run: |
+          test ! -e docs/_site
+          test ! -e docs/.jekyll-cache
+          test ! -e _site
+          test ! -e .jekyll-cache
+          test -z "$(git status --porcelain --untracked-files=all)"

@@ -46,7 +46,7 @@ class Images(HTMLParser):
     def handle_endtag(self, tag):
         if tag == 'a': self.card = None
 
-command = ['jekyll'] if shutil.which('jekyll') else ['ruby', '-e', 'load Gem.bin_path("jekyll", "jekyll")', '--']
+command = [str(repo / 'tools/check/jekyll.sh')]
 with tempfile.TemporaryDirectory(prefix='log-post-images-') as temporary:
     root = Path(temporary)
     source = root / 'source'

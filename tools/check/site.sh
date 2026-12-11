@@ -6,19 +6,13 @@ source_dir=$(cd -- "${1:-$check_dir/../../docs}" && pwd)
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/log-site-check.XXXXXX")
 trap 'rm -rf -- "$build_dir"' EXIT
 
-if command -v jekyll >/dev/null 2>&1; then
-  jekyll_cmd=(jekyll)
-else
-  # User-installed Ruby gems may be available even when their bin directory is not on PATH.
-  jekyll_cmd=(ruby -e 'load Gem.bin_path("jekyll", "jekyll")' --)
-fi
 (
   cd -- "$source_dir"
-  "${jekyll_cmd[@]}" build --baseurl /log --disable-disk-cache -d "$build_dir/site"
+  "$check_dir/jekyll.sh" build --baseurl /log --disable-disk-cache -d "$build_dir/site"
 )
 
 # Parse real YAML front matter, including unpublished/undated source files.
-ruby -ryaml -rjson -rdate - "$source_dir" > "$build_dir/metadata.json" <<'RUBY'
+BUNDLE_GEMFILE="$check_dir/../../Gemfile" BUNDLE_FROZEN=true ruby -rbundler/setup -ryaml -rjson -rdate - "$source_dir" > "$build_dir/metadata.json" <<'RUBY'
 source = ARGV.fetch(0)
 config = YAML.safe_load_file(File.join(source, '_config.yml'), permitted_classes: [Date, Time], aliases: true)
 comments = Hash.new { |hash, key| hash[key] = [] }
