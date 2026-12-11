@@ -5,6 +5,13 @@
   url: https://h0bb3.github.io/butterfly-garden/
   post: /2026/12/02/butterfly-meadow.html
   image: /assets/img/butterfly-hero.jpg
+  image_width: 2048
+  image_height: 1152
+  image_sources:
+    - {path: /assets/img/projects/butterfly-hero-480.webp, width: 480}
+    - {path: /assets/img/projects/butterfly-hero-960.webp, width: 960}
+    - {path: /assets/img/projects/butterfly-hero-1440.webp, width: 1440}
+    - {path: /assets/img/projects/butterfly-hero-2048.webp, width: 2048}
   cta: Fly it
 
 - name: "Noatun: Sunken Gardens"
@@ -13,6 +20,12 @@
   url: https://h0bb3.github.io/noatun/
   post: /2026/11/22/noatun-sunken-gardens.html
   image: /assets/img/noatun-whale.jpg
+  image_width: 1280
+  image_height: 720
+  image_sources:
+    - {path: /assets/img/projects/noatun-whale-480.webp, width: 480}
+    - {path: /assets/img/projects/noatun-whale-960.webp, width: 960}
+    - {path: /assets/img/projects/noatun-whale-1280.webp, width: 1280}
   cta: Dive in
 
 - name: CoreCAD
@@ -21,6 +34,11 @@
   url: https://h0bb3.github.io/corecad/
   source: https://github.com/h0bb3/corecad
   image: /assets/img/corecad.jpg
+  image_width: 1368
+  image_height: 776
+  # Shared with the recent-post card: a second smaller file would add a fetch.
+  image_sources:
+    - {path: /assets/img/corecad.jpg, width: 1368}
   cta: Open it
 
 - name: Image Forge
@@ -29,6 +47,12 @@
   url: https://h0bb3.github.io/image-forge/
   post: /2026/11/24/image-forge.html
   image: /assets/img/image-forge-demo.jpg
+  image_width: 1280
+  image_height: 720
+  image_sources:
+    - {path: /assets/img/projects/image-forge-demo-480.webp, width: 480}
+    - {path: /assets/img/projects/image-forge-demo-960.webp, width: 960}
+    - {path: /assets/img/projects/image-forge-demo-1280.webp, width: 1280}
   cta: Open it
 
 - name: Cliffwing
@@ -36,4 +60,10 @@
   blurb: Leap from an alpine cliff and carve through granite ravines, pine forests and glacial fjords in a wingsuit. WebGPU on desktop, 72 Hz WebGL2 with fixed foveation on Quest. One 176 KB file, everything procedural.
   url: https://h0bb3.github.io/log/wingsuit/
   image: /assets/img/cliffwing-hero.jpg
+  image_width: 1600
+  image_height: 900
+  image_sources:
+    - {path: /assets/img/projects/cliffwing-hero-480.webp, width: 480}
+    - {path: /assets/img/projects/cliffwing-hero-960.webp, width: 960}
+    - {path: /assets/img/projects/cliffwing-hero-1600.webp, width: 1600}
   cta: Jump in

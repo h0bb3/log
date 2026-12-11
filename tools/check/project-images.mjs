@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import puppeteer from 'puppeteer-core';
+
+const base = process.argv[2] || 'http://127.0.0.1:18769/log/';
+const baseline = process.argv.includes('--baseline');
+const shots = process.env.PROJECT_SCREENSHOT_DIR;
+if (shots) await mkdir(shots, { recursive: true });
+const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
+try {
+  for (const [width, dpr, js] of [[390, 1, true], [390, 2, true], [390, 3, true], [560, 1, true], [561, 1, true], [1000, 1, true], [1001, 1, true], [1440, 1, true], [1440, 2, true], [390, 3, false]]) {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    await page.setViewport({ width, height: 900, deviceScaleFactor: dpr });
+    await page.setJavaScriptEnabled(js);
+    await page.setCacheEnabled(false);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    const pending = [], requests = [], errors = [];
+    let released = false;
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setRequestInterception(true);
+    page.on('request', request => {
+      if (request.resourceType() === 'image') {
+        requests.push(request.url());
+        if (!released) { pending.push(request); return; }
+      }
+      request.continue();
+    });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    const geometry = () => page.$$eval('.bento .tile', tiles => tiles.map(tile => {
+      const r = tile.getBoundingClientRect();
+      return [r.left, r.top + scrollY, r.width, r.height];
+    }));
+    const before = await geometry();
+    assert.equal(before.length, 5);
+    released = true;
+    await Promise.all(pending.map(request => request.continue()));
+    const selected = [];
+    for (let i = 0; i < 5; i++) {
+      await page.$$eval('.bento .tile', (tiles, i) => tiles[i].scrollIntoView({ behavior: 'instant', block: 'center' }), i);
+      await page.waitForFunction(i => { const img = document.querySelectorAll('.bento img')[i]; return img.complete && img.naturalWidth > 0; }, {}, i);
+      const data = await page.$$eval('.bento img', (imgs, i) => {
+        const img = imgs[i], rect = img.getBoundingClientRect();
+        return { src: img.currentSrc, srcset: img.srcset, sizes: img.sizes, width: img.getAttribute('width'), height: img.getAttribute('height'), slot: rect.width, alt: img.alt, loading: img.loading, priority: img.fetchPriority, fit: getComputedStyle(img).objectFit };
+      }, i);
+      assert.equal(data.alt, '');
+      assert.equal(data.loading, i === 0 ? 'eager' : 'lazy');
+      assert.equal(data.fit, 'cover');
+      if (!baseline) {
+        assert(Number(data.width) > 0 && Number(data.height) > 0);
+        assert(data.sizes);
+        const candidates = data.srcset.split(',').map(part => { const [path, width] = part.trim().split(/\s+/); return { path: new URL(path, base).href, width: parseInt(width) }; });
+        const wanted = candidates.find(candidate => candidate.width >= data.slot * dpr - .01) || candidates.at(-1);
+        assert.equal(data.src, wanted.path, `${width}px DPR${dpr}, tile ${i + 1}: sizes must match its actual grid width`);
+        if (!i) assert.equal(data.priority, 'high');
+      }
+      selected.push(new URL(data.src).pathname.split('/').pop());
+    }
+    const after = await geometry();
+    before.forEach((rect, i) => rect.forEach((value, j) => assert(Math.abs(value - after[i][j]) < 1, `tile ${i + 1} geometry shifts when images arrive`)));
+    await page.$eval('.latest', el => el.scrollIntoView({ behavior: 'instant' }));
+    await page.waitForFunction(() => [...document.querySelectorAll('.latest img')].every(img => img.complete && img.naturalWidth));
+    assert.equal(requests.filter(url => url.endsWith('/corecad.jpg')).length, 1, 'CoreCAD tile and latest card share one fetch');
+    if (shots && js && ((width === 390 && dpr === 3) || (width === 1440 && dpr === 1))) {
+      await (await page.$('.bento')).screenshot({ path: `${shots}/${width}.png` });
+    }
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ width, dpr, js, selected, reservedGeometry: true, sharedCorecad: true, ok: true }));
+    await context.close();
+  }
+} finally { await browser.close(); }
