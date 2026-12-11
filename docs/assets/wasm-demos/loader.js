@@ -2,6 +2,33 @@
 // DOM readiness are independent; neither window.load nor export presence is a
 // runtime-ready signal. Each page owns one Module and one UI setup.
 (() => {
+    // Keep reader intent in each page's existing running/paused state. Hiding a
+    // tab suspends Emscripten's scheduler, not just the browser's display rAF.
+    window.createWasmDemoLifecycle = ({ running, paused = () => false, startDisplay, stopDisplay }) => {
+        let automaticStartCancelled = false;
+        const canRender = () => !document.hidden && running();
+        function sync() {
+            const loop = window.MainLoop;
+            if (document.hidden) {
+                stopDisplay();
+                if (loop?.func && loop.scheduler) loop.pause();
+                return;
+            }
+            if (running()) {
+                if (!paused() && loop?.func && !loop.scheduler) loop.resume();
+                startDisplay();
+            } else {
+                stopDisplay();
+            }
+        }
+        document.addEventListener('visibilitychange', sync);
+        return {
+            canRender, sync,
+            cancelAutomaticStart() { automaticStartCancelled = true; },
+            startAutomatically(start) { if (!automaticStartCancelled) start(); }
+        };
+    };
+
     let started = false;
     window.startWasmDemo = ({ script, binary, setup }) => {
         if (started) return;

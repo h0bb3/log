@@ -12,8 +12,9 @@ const screenshots = process.env.WASM_SCREENSHOT_DIR;
 if (screenshots) await mkdir(screenshots, { recursive: true });
 const demos = { fireworks: 'fireworks', interference: 'interference', plazma: 'plasma', 'random-noise': 'demo' };
 const scenarios = ['cache', 'before-load', 'before-dom', 'slow', 'wasm-404', 'wasm-abort',
-  'js-404', 'js-abort', 'loader-404', 'invalid-wasm', 'timeout', 'aspect-ratio'];
-assert(!selected || scenarios.includes(selected), `unknown scenario: ${selected}`);
+  'js-404', 'js-abort', 'loader-404', 'invalid-wasm', 'timeout', 'aspect-ratio',
+  'visibility', 'hidden-load', 'hidden-cancel'];
+assert(!selected || scenarios.includes(selected) || selected === 'visibility-baseline', `unknown scenario: ${selected}`);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await puppeteer.launch({
   executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
@@ -29,6 +30,7 @@ function instrument(scenario) {
   const probe = window.wasmProbe = {
     setups: 0, runtimes: 0, inits: 0, setupStates: [], loaded: false,
     maxDisplayLoops: 0, unhandled: [],
+    work: { displaySteps: 0, simulationSteps: 0, displayMs: 0, simulationMs: 0 },
     loops: () => ({
       display: [...pending.values()].filter(fn => fn.name === 'renderFrame').length,
       simulation: [...pending.values(), ...timers.values()].filter(fn => fn === window.MainLoop?.runner).length
@@ -39,7 +41,13 @@ function instrument(scenario) {
   const raf = window.requestAnimationFrame.bind(window);
   const cancel = window.cancelAnimationFrame.bind(window);
   window.requestAnimationFrame = fn => {
-    const id = raf(time => { pending.delete(id); fn(time); });
+    const id = raf(time => {
+      pending.delete(id);
+      if (fn.name !== 'renderFrame') return fn(time);
+      probe.work.displaySteps++;
+      const start = performance.now();
+      try { return fn(time); } finally { probe.work.displayMs += performance.now() - start; }
+    });
     pending.set(id, fn);
     probe.maxDisplayLoops = Math.max(probe.maxDisplayLoops, probe.loops().display);
     return id;
@@ -96,6 +104,15 @@ function instrument(scenario) {
             probe.runtimes++;
             const init = Module._initDemo;
             Module._initDemo = (...args) => { probe.inits++; return init(...args); };
+            // Count actual simulation iterations, not a pending scheduler or a
+            // C++ running flag. This also distinguishes a cancelled stale timer.
+            const iterate = MainLoop.runIter;
+            MainLoop.runIter = function(...args) {
+              probe.work.simulationSteps++;
+              const start = performance.now();
+              try { return iterate.apply(this, args); }
+              finally { probe.work.simulationMs += performance.now() - start; }
+            };
             ready();
           };
         }
@@ -112,7 +129,7 @@ function instrument(scenario) {
 }
 
 async function ready(page) {
-  await page.waitForFunction(() => document.getElementById('loadStatus')?.dataset.state === 'ready', { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('loadStatus')?.dataset.state === 'ready', { timeout: 15000, polling: 50 });
   const state = await page.evaluate(() => ({
     setups: wasmProbe.setups, runtimes: wasmProbe.runtimes,
     states: wasmProbe.setupStates, hidden: document.getElementById('loadStatus').hidden
@@ -252,6 +269,80 @@ async function aspectRatios(page) {
   return measurements;
 }
 
+async function visibility(page, demo, baseline = false) {
+  const other = await page.browserContext().newPage();
+  const measurements = [];
+  async function foreground(visible) {
+    await (visible ? page : other).bringToFront();
+    await page.waitForFunction(expected => document.hidden !== expected, { polling: 50 }, visible);
+    await delay(250); // Allow a stale Emscripten timer to drain after pause().
+  }
+  async function measure(label, expected) {
+    const before = await page.evaluate(() => ({ ...wasmProbe.work }));
+    const started = performance.now();
+    await delay(700);
+    const after = await page.evaluate(() => ({ ...wasmProbe.work, loops: wasmProbe.loops(), hidden: document.hidden,
+      timing: [MainLoop.timingMode, MainLoop.timingValue] }));
+    const sample = { label, durationMs: Math.round(performance.now() - started), hidden: after.hidden,
+      loops: after.loops, timing: after.timing };
+    for (const key of Object.keys(before)) sample[key] = Math.round((after[key] - before[key]) * 1000) / 1000;
+    measurements.push(sample);
+    if (expected === 'active') {
+      assert(sample.displaySteps > 0 && sample.simulationSteps > 0, `${label}: both real loops must advance`);
+      assert.deepEqual(sample.loops, { display: 1, simulation: 1 });
+    } else if (expected === 'hidden' || expected === 'stopped') {
+      assert.equal(sample.displaySteps, 0, `${label}: no display work`);
+      assert.equal(sample.simulationSteps, 0, `${label}: no simulation work`);
+      assert.deepEqual(sample.loops, { display: 0, simulation: 0 });
+    }
+    return sample;
+  }
+  try {
+    await foreground(true);
+    await measure('active-before', 'active');
+    await foreground(false);
+    await measure('hidden', baseline ? undefined : 'hidden');
+    await foreground(true);
+    const active = await measure('active-after', 'active');
+    assert.deepEqual(active.timing, measurements[0].timing, 'preserve Emscripten speed/timing mode');
+    if (baseline) return measurements;
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await foreground(false);
+      await measure(`hidden-${cycle}`, 'hidden');
+      await foreground(true);
+      await measure(`visible-${cycle}`, 'active');
+    }
+    const pauses = ['fireworks', 'interference'].includes(demo);
+    // Explicit controls while hidden override automatic resume.
+    await foreground(false);
+    await page.evaluate(pauses => pauses ? pauseDemo() : stopDemo(), pauses);
+    await measure('manual-hidden', 'hidden');
+    await foreground(true);
+    assert(await page.evaluate(pauses => pauses ? isPaused : !isRunning, pauses), 'manual Pause/Stop must survive return');
+    const manual = await measure('manual-visible', pauses ? undefined : 'stopped');
+    assert.equal(manual.simulationSteps, 0, 'manual Pause/Stop must not resume the simulation');
+    await foreground(false);
+    await foreground(true);
+    assert(await page.evaluate(pauses => pauses ? isPaused : !isRunning, pauses));
+    await page.evaluate(() => document.getElementById('startBtn').click());
+    await measure('manual-start', 'active');
+    // Stop/start while hidden can install a new Emscripten loop; suspend that
+    // generation too, then resume it once. Fireworks exposes Pause/Resume only.
+    await foreground(false);
+    await page.evaluate(() => {
+      if (typeof stopDemo === 'function') { stopDemo(); startDemo(); startDemo(); }
+      else { pauseDemo(); resumeDemo(); resumeDemo(); }
+      startRenderingLoop(); startRenderingLoop();
+    });
+    await delay(250);
+    await measure('restart-hidden', 'hidden');
+    await foreground(true);
+    await measure('restart-visible', 'active');
+    await playing(page, demo, false);
+    return measurements;
+  } finally { await other.close(); }
+}
+
 try {
   for (const [demo, stem] of Object.entries(demos)) {
     for (const scenario of selected ? [selected] : scenarios) {
@@ -260,9 +351,9 @@ try {
       const page = await context.newPage();
       const url = new URL(`${demo}/`, base).href;
       const errors = [], warnings = [], networkErrors = [];
-      let fault = true, held;
+      let fault = true, held, foregroundTab;
       const isFault = /404|abort|invalid|timeout/.test(scenario);
-      const faultURL = new URL(scenario.startsWith('loader') ? '../loader.js' :
+      let faultURL = new URL(scenario.startsWith('loader') ? '../loader.js' :
         scenario.startsWith('js-') ? `${stem}.js` : `${stem}.wasm`, url).href;
       page.on('pageerror', error => errors.push(`JavaScript: ${error.message}`));
       page.on('error', error => errors.push(`crash: ${error.message}`));
@@ -306,8 +397,11 @@ try {
                 return request.respond({ status: 200, contentType: 'text/html',
                   body: html.replace('</body>', '<script defer src="hold-dom.js"></script></body>') });
               }
+              // Follow the page's actual loader version query for failure tests.
+              if (scenario.startsWith('loader') && new URL(request.url()).origin === new URL(faultURL).origin &&
+                  new URL(request.url()).pathname === new URL(faultURL).pathname) faultURL = request.url();
               if (request.url() !== faultURL) return request.continue();
-              if (scenario === 'slow' || scenario === 'timeout') { held = request; return; }
+              if (scenario === 'slow' || scenario === 'timeout' || scenario.startsWith('hidden-')) { held = request; return; }
               if (scenario.endsWith('-404')) return request.respond({ status: 404, contentType: 'text/plain', body: 'Missing test resource' });
               if (scenario.endsWith('-abort')) return request.abort('aborted');
               if (scenario === 'invalid-wasm') return request.respond({ status: 200, contentType: 'application/wasm', body: 'Not a WebAssembly binary' });
@@ -317,6 +411,11 @@ try {
         }
         // Keep navigation pending while a real defer script blocks DOM readiness.
         // Attach both handlers now so a navigation timeout cannot go unhandled.
+        if (scenario.startsWith('hidden-')) {
+          foregroundTab = await context.newPage();
+          await foregroundTab.bringToFront();
+          await page.waitForFunction(() => document.hidden, { polling: 50 });
+        }
         const navigation = page.goto(url, { waitUntil: 'domcontentloaded' })
           .then(response => ({ response }), error => ({ error }));
         if (scenario === 'before-dom') {
@@ -328,6 +427,31 @@ try {
         const { response, error } = await navigation;
         if (error) throw error;
         assert.equal(response.status(), 200);
+        if (scenario.startsWith('hidden-')) {
+          await page.waitForFunction(() => document.hidden && window.wasmProbe && wasmProbe.runtimes === 0, { polling: 50 });
+          // Wait for the intercepted binary, rather than assuming DOM readiness
+          // means the asynchronous script has already requested it.
+          for (let i = 0; i < 100 && !held; i++) await delay(20);
+          assert(held, 'cold WASM request must be held in a genuinely hidden tab');
+          if (scenario === 'hidden-cancel') {
+            await page.evaluate(() => typeof pauseDemo === 'function' ? pauseDemo() : stopDemo());
+          }
+          await held.continue();
+          await ready(page);
+          await delay(800);
+          assert.deepEqual(await page.evaluate(() => ({ hidden: document.hidden, loops: wasmProbe.loops(),
+            display: wasmProbe.work.displaySteps, simulation: wasmProbe.work.simulationSteps })),
+          { hidden: true, loops: { display: 0, simulation: 0 }, display: 0, simulation: 0 });
+          await page.bringToFront();
+          await page.waitForFunction(() => !document.hidden, { polling: 50 });
+          await delay(150);
+          const shouldStart = scenario !== 'hidden-cancel' && ['fireworks', 'interference'].includes(demo);
+          assert.equal(await page.evaluate(() => isRunning), shouldStart, 'respect auto-start policy and explicit Pause/Stop during loading');
+          if (scenario === 'hidden-cancel' && ['fireworks', 'interference'].includes(demo)) {
+            await page.evaluate(() => document.getElementById('startBtn').click());
+          }
+          await foregroundTab.close();
+        }
         if (scenario === 'slow') {
           await delay(650);
           assert(held, 'WASM request must be pending');
@@ -350,6 +474,7 @@ try {
         await ready(page);
         const pixels = await playing(page, demo);
         const geometry = scenario === 'aspect-ratio' ? await aspectRatios(page) : undefined;
+        const activity = scenario.startsWith('visibility') ? await visibility(page, demo, scenario === 'visibility-baseline') : undefined;
         if (scenario === 'before-load') {
           assert.equal(await page.evaluate(() => wasmProbe.loaded), false, 'real pixels and controls before window.load');
           assert(held, 'load-blocking image must be pending');
@@ -371,7 +496,7 @@ try {
         }
         assert.deepEqual(errors, [], 'no unexpected console, JavaScript or browser errors');
         assert(!warnings.some(message => /WASM function|Error calling WASM/.test(message)), 'no missing or failing WASM exports');
-        console.log(JSON.stringify({ result: 'PASS', demo, scenario, url, pixels, geometry, cachedWasm, networkErrors, warnings }));
+        console.log(JSON.stringify({ result: 'PASS', demo, scenario, url, pixels, geometry, activity, cachedWasm, networkErrors, warnings }));
       } catch (error) {
         process.exitCode = 1;
         console.error(JSON.stringify({ result: 'FAIL', demo, scenario, url, message: error.message, errors, warnings }));

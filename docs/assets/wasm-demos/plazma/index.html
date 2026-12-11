@@ -198,7 +198,7 @@
         <span id="loadMessage">Loading demo…</span>
         <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
     </p>
-    <script src="../loader.js" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
+    <script src="../loader.js?v=visibility-1" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         // JavaScript interface for the WASM effect
         let wasmModule = null;
@@ -310,11 +310,12 @@
         }
 
         let renderingLoopId = null;
+        let lifecycle;
         
         function startRenderingLoop() {
-            if (renderingLoopId !== null) return;
+            if (renderingLoopId !== null || !lifecycle?.canRender()) return;
             function renderFrame() {
-                if (!isRunning) { renderingLoopId = null; return; }
+                if (!lifecycle.canRender()) { renderingLoopId = null; return; }
                 
                 if (Module && Module._getPixelBuffer && imageData) {
                     try {
@@ -403,9 +404,11 @@
             } else {
                 console.error('Module or _initDemo not available');
             }
+            lifecycle?.sync();
         }
 
         function stopDemo() {
+            lifecycle?.cancelAutomaticStart();
             if (!isRunning) return;
             console.log('stopDemo called, isRunning:', isRunning);
             
@@ -426,6 +429,7 @@
             document.getElementById('stopBtn').disabled = true;
             
             console.log('Demo stopped');
+            lifecycle?.sync();
         }
 
         function resetDemo() {
@@ -470,6 +474,10 @@
             }
         }
         if (typeof startWasmDemo === 'function') {
+            lifecycle = createWasmDemoLifecycle({
+                running: () => isRunning,
+                startDisplay: startRenderingLoop, stopDisplay: stopRenderingLoop
+            });
             startWasmDemo({ script: 'plasma.js', binary: 'plasma.wasm', setup: setupDemo });
         }
     </script>

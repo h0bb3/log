@@ -281,7 +281,7 @@
         <span id="loadMessage">Loading demo…</span>
         <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
     </p>
-    <script src="../loader.js" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
+    <script src="../loader.js?v=visibility-1" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         let isRunning = false;
         let isPaused = false;
@@ -389,8 +389,8 @@
             const bestRatio = detectBestAspectRatio();
             changeAspectRatio(bestRatio);
 
-            // Auto-start the demo
-            startDemo();
+            // Preserve a Pause requested while the runtime was loading.
+            lifecycle.startAutomatically(startDemo);
         }
 
         function detectBestAspectRatio() {
@@ -509,13 +509,14 @@
         }
 
         let renderingLoopId = null;
+        let lifecycle;
 
         function startRenderingLoop() {
-            if (renderingLoopId !== null) return;
+            if (renderingLoopId !== null || !lifecycle?.canRender()) return;
             const canvas = document.getElementById('canvas');
 
             function renderFrame() {
-                if (!isRunning) { renderingLoopId = null; return; }
+                if (!lifecycle.canRender()) { renderingLoopId = null; return; }
 
                 if (Module && Module._getPixelBuffer && imageData) {
                     try {
@@ -576,9 +577,11 @@
                     }
                 }
             }
+            lifecycle?.sync();
         }
 
         function pauseDemo() {
+            lifecycle?.cancelAutomaticStart();
             if (!isRunning || isPaused) return;
             if (Module && Module._pauseDemo) {
                 try {
@@ -590,6 +593,7 @@
                     console.error('Pause error:', error);
                 }
             }
+            lifecycle?.sync();
         }
 
         function resumeDemo() {
@@ -604,8 +608,13 @@
                     console.error('Resume error:', error);
                 }
             }
+            lifecycle?.sync();
         }
         if (typeof startWasmDemo === 'function') {
+            lifecycle = createWasmDemoLifecycle({
+                running: () => isRunning, paused: () => isPaused,
+                startDisplay: startRenderingLoop, stopDisplay: stopRenderingLoop
+            });
             startWasmDemo({ script: 'fireworks.js', binary: 'fireworks.wasm', setup: setupDemo });
         }
     </script>

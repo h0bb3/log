@@ -320,7 +320,7 @@
         <span id="loadMessage">Loading demo…</span>
         <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
     </p>
-    <script src="../loader.js" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
+    <script src="../loader.js?v=visibility-1" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         // JavaScript interface for the WASM effect
         let wasmModule = null;
@@ -535,7 +535,7 @@
             // Auto-start the demo after aspect ratios are loaded
             console.log('Setup complete, auto-starting demo');
             setTimeout(() => {
-                startDemo();
+                lifecycle.startAutomatically(startDemo);
             }, 50);
         }
 
@@ -678,14 +678,15 @@
         }
 
         let renderingLoopId = null;
+        let lifecycle;
         
         function startRenderingLoop() {
-            if (renderingLoopId !== null) return;
+            if (renderingLoopId !== null || !lifecycle?.canRender()) return;
             const canvas = document.getElementById('canvas');
             if (!imageData) resizeCanvas();
 
             function renderFrame() {
-                if (!isRunning) { renderingLoopId = null; return; }
+                if (!lifecycle.canRender()) { renderingLoopId = null; return; }
                 
                 if (imageData) {
                     // Get the pixel buffer from WASM using safe wrapper
@@ -762,9 +763,11 @@
             startRenderingLoop();
             updateRenderModeDisplay();
             updateRenderModeButtons(safeWasmCallWithDefault('_getRenderMode', 0));
+            lifecycle?.sync();
         }
 
         function stopDemo() {
+            lifecycle?.cancelAutomaticStart();
             if (!isRunning) return;
             console.log('stopDemo called, isRunning:', isRunning);
             
@@ -779,9 +782,11 @@
             document.getElementById('pauseBtn').disabled = true;
             
             console.log('Demo stopped');
+            lifecycle?.sync();
         }
 
         function pauseDemo() {
+            lifecycle?.cancelAutomaticStart();
             if (!isRunning || isPaused) return;
             console.log('pauseDemo called, isPaused:', isPaused);
             
@@ -793,6 +798,7 @@
                 
                 console.log('Demo paused');
             }
+            lifecycle?.sync();
         }
 
         function resumeDemo() {
@@ -807,6 +813,7 @@
                 
                 console.log('Demo resumed');
             }
+            lifecycle?.sync();
         }
 
         function resetDemo() {
@@ -889,6 +896,10 @@
             }
         }
         if (typeof startWasmDemo === 'function') {
+            lifecycle = createWasmDemoLifecycle({
+                running: () => isRunning, paused: () => isPaused,
+                startDisplay: startRenderingLoop, stopDisplay: stopRenderingLoop
+            });
             startWasmDemo({ script: 'interference.js', binary: 'interference.wasm', setup: setupDemo });
         }
     </script>
