@@ -47,12 +47,19 @@ class Links(HTMLParser):
         self.base = None
         self.links = []
         self.parents = []
+        self.anchors = {}  # static fragment targets: id or legacy a[name] -> [line, ...]
+        self.toc = False
 
     void_tags = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
                  'link', 'meta', 'param', 'source', 'track', 'wbr'}
 
     def handle_starttag(self, tag, attrs):
         classes = (dict(attrs).get('class') or '').split()
+        for attr, value in attrs:
+            if value and (attr == 'id' or (attr == 'name' and tag == 'a')):
+                self.anchors.setdefault(value, []).append(self.getpos()[0])
+        if tag == 'script' and 'post-toc.js' in (dict(attrs).get('src') or ''):
+            self.toc = True
         comparison = next((i for i, (_, parent_classes) in enumerate(self.parents)
                            if 'cmp' in parent_classes), len(self.parents))
         comparison_button = (tag == 'button' and
@@ -85,6 +92,28 @@ class Links(HTMLParser):
             self.handle_endtag(tag)
 
 
+def fragment_problem(fragment, anchors, toc):
+    """Why a fragment cannot be resolved statically, or None.
+
+    Follows HTML's indicated-part rules: an empty fragment or `top` means the
+    top of the document, a text directive (`:~:`) is not an element id, and
+    the raw fragment is tried before its UTF-8 percent-decoding. Ids that
+    post-toc.js creates in the browser are never guessed here.
+    """
+    fragment = fragment.split(':~:', 1)[0]
+    if fragment == '' or fragment.lower() == 'top':
+        return None
+    for candidate in (fragment, unquote(fragment)):
+        lines = anchors.get(candidate)
+        if lines:
+            if len(lines) > 1:
+                return f'ambiguous anchor id {candidate!r} at lines {", ".join(map(str, lines))}'
+            return None
+    if toc and unquote(fragment).startswith('section-'):
+        return 'toc'
+    return 'missing anchor'
+
+
 def main():
     root = Path(sys.argv[1]).resolve()
     metadata = json.loads(Path(sys.argv[2]).read_text())
@@ -96,20 +125,25 @@ def main():
     comparison_sources = 0
     srcset_sources = 0
     pages = sorted(path for path in root.rglob('*') if path.suffix.lower() in ('.html', '.htm') and path.is_file())
+    parsed = {}
+    fragments = []  # (page, line, attr, value, target page, fragment)
     for page in pages:
         relative = page.relative_to(root).as_posix()
         parser = Links()
         parser.feed(page.read_text(encoding='utf-8'))
+        parsed[page] = parser
         page_url = urljoin(prefix, relative)
         base = urljoin(page_url, parser.base) if parser.base is not None else page_url
         for line, tag, attr, value in parser.links:
             if attr == 'data-src' and not value:
                 errors.append(f'{relative}:{line}: data-src={value!r}: empty comparison source')
                 continue
-            if value.startswith('#'):
-                continue
             requested = urlsplit(value)
             resolved = urlsplit(urljoin(page_url if tag == 'base' else base, value))
+            if value.startswith('#') and resolved.path == urlsplit(page_url).path:
+                if tag in ('a', 'area') and attr == 'href':
+                    fragments.append((relative, line, attr, value, page, requested.fragment))
+                continue
             if resolved.scheme not in ('http', 'https') or resolved.netloc != origin.netloc:
                 continue
             path = unquote(resolved.path)
@@ -131,6 +165,26 @@ def main():
                     problem = 'missing target'
             if problem:
                 errors.append(f'{relative}:{line}: {attr}={value!r}: {problem}')
+            elif '#' in value and tag in ('a', 'area') and attr == 'href':
+                if target.is_dir():
+                    target = target / 'index.html'
+                if target.suffix.lower() in ('.html', '.htm'):
+                    fragments.append((relative, line, attr, value, target, resolved.fragment))
+
+    # Internal fragments, within and across pages, against static ids/a[name].
+    toc_links = []
+    for relative, line, attr, value, target, fragment in fragments:
+        anchors = parsed[target] if target in parsed else None
+        if anchors is None:
+            continue
+        problem = fragment_problem(fragment, anchors.anchors, anchors.toc)
+        if problem == 'toc':
+            toc_links.append(f'{relative}:{line}: {attr}={value!r}')
+        elif problem:
+            where = target.relative_to(root).as_posix()
+            errors.append(f'{relative}:{line}: {attr}={value!r}: {problem} in {where}')
+    for link in toc_links:
+        print(f'BROWSER-TOC {link}: id is created by post-toc.js; verify with post-toc.mjs')
 
     for error in errors:
         print(f'ERROR {error}')
@@ -138,7 +192,8 @@ def main():
     for comment_id, files in sorted(duplicates.items(), key=lambda item: item[0]):
         print(f'ERROR duplicate comments_id {comment_id}: {", ".join(files)}')
     print(f'Checked {len(pages)} HTML files, {checked} local references '
-          f'(including {comparison_sources} comparison data-src, {srcset_sources} srcset candidates); '
+          f'(including {comparison_sources} comparison data-src, {srcset_sources} srcset candidates, '
+          f'{len(fragments)} internal fragments, {len(toc_links)} left to the browser TOC check); '
           f'{len(errors)} broken references, {len(duplicates)} duplicate comments_id groups.')
     return 1 if errors or duplicates else 0
 

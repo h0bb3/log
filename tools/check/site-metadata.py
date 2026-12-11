@@ -30,7 +30,7 @@ BASE = {
     '_config.yml': 'url: https://h0bb3.github.io\nbaseurl: /log\ntitle: Fixture\nauthor: Test\n'
                    'plugins:\n  - jekyll-feed\n  - jekyll-sitemap\nfeed:\n  posts_limit: 3\n'
                    'exclude:\n  - wingsuit/\n',
-    'index.html': page({'layout': 'default', 'title': 'Home'}),
+    'index.html': page({'layout': 'default', 'title': 'Home'}, '<section id="projects"></section><section id="archive"></section>\n'),
     'tags.html': page({'layout': 'default', 'title': 'Tags'}),
     'search.html': page({'layout': 'default', 'title': 'Search'}),
     'hidden.html': page({'layout': 'default', 'title': 'Hidden', 'sitemap': 'false'}),
