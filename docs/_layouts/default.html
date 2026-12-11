@@ -19,8 +19,8 @@
 <meta property="og:url" content="{{ page.url | absolute_url }}">
 <meta property="og:site_name" content="{{ site.title | escape }}">
 {% comment %}The picture of a link to this page: the page's `image`, else the first picture in it.{% endcomment %}
-{% assign img = page.image %}{% unless img %}{% assign img_parts = content | split: '<img src="' %}{% if img_parts.size > 1 %}{% assign img = img_parts[1] | split: '"' | first %}{% endif %}{% endunless %}
-{% if img %}{% assign img_first = img | slice: 0 %}{% if img contains '://' %}{% assign og_img = img %}{% elsif img_first == '/' %}{% assign og_img = site.url | append: img %}{% else %}{% assign og_img = img | absolute_url %}{% endif %}<meta property="og:image" content="{{ og_img }}">
+{% capture img %}{% include post-image.html image=page.image content=content %}{% endcapture %}
+{% if img != '' %}{% if img contains '://' %}{% assign og_img = img %}{% else %}{% assign og_img = site.url | append: img %}{% endif %}<meta property="og:image" content="{{ og_img | escape }}">
 <meta name="twitter:card" content="summary_large_image">{% else %}<meta name="twitter:card" content="summary">{% endif %}
   <script data-goatcounter="https://h0bb3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>

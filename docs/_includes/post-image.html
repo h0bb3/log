@@ -1,0 +1,15 @@
+{%- assign selected_image = include.image | default: '' | strip -%}
+{%- if selected_image == '' -%}
+  {%- assign image_parts = include.content | split: '<img src="' -%}
+  {%- if image_parts.size > 1 -%}
+    {%- assign selected_image = image_parts[1] | split: '"' | first | replace: '&amp;', '&' -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if selected_image != '' -%}
+  {%- assign image_first = selected_image | slice: 0 -%}
+  {%- if selected_image contains '://' or image_first == '/' -%}
+    {{- selected_image -}}
+  {%- else -%}
+    {{- selected_image | relative_url -}}
+  {%- endif -%}
+{%- endif -%}

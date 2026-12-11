@@ -29,9 +29,10 @@ description: Mostly rants on software development and coding, you have been warn
   <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">tail -3</span> posts/</h2><a href="#archive">all →</a></div>
   <div class="latest">
   {% for post in site.posts limit: 3 %}
-    {% assign parts = post.content | split: '<img src="' %}
+    {% assign preview_image = post.thumbnail | default: post.image %}
+    {% capture card_image %}{% include post-image.html image=preview_image content=post.content %}{% endcapture %}
     <a class="card reveal" href="{{ post.url | relative_url }}">
-      <div class="thumb">{% if parts.size > 1 %}{% assign src = parts[1] | split: '"' | first %}<img src="{{ src }}" alt="" loading="lazy">{% else %}<span>h0</span>{% endif %}</div>
+      <div class="thumb">{% if card_image != '' %}<img src="{{ card_image | escape }}" alt="" loading="lazy" decoding="async">{% else %}<span>h0</span>{% endif %}</div>
       <div class="card-body">
         <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
         <h3>{{ post.title }}</h3>
