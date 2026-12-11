@@ -12,7 +12,7 @@ const screenshots = process.env.WASM_SCREENSHOT_DIR;
 if (screenshots) await mkdir(screenshots, { recursive: true });
 const demos = { fireworks: 'fireworks', interference: 'interference', plazma: 'plasma', 'random-noise': 'demo' };
 const scenarios = ['cache', 'before-load', 'before-dom', 'slow', 'wasm-404', 'wasm-abort',
-  'js-404', 'js-abort', 'loader-404', 'invalid-wasm', 'timeout'];
+  'js-404', 'js-abort', 'loader-404', 'invalid-wasm', 'timeout', 'aspect-ratio'];
 assert(!selected || scenarios.includes(selected), `unknown scenario: ${selected}`);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await puppeteer.launch({
@@ -55,6 +55,28 @@ function instrument(scenario) {
     return id;
   };
   window.clearTimeout = id => { timers.delete(id); clear(id); };
+  if (scenario === 'aspect-ratio') {
+    const put = CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData = function(data, ...args) {
+      const result = put.call(this, data, ...args);
+      if (probe.capture && this.canvas.id === 'canvas') {
+        probe.capture = false;
+        const width = Module._getCanvasWidth(), height = Module._getCanvasHeight();
+        const bytes = new Uint8Array(Module.HEAPU8.buffer, Module._getPixelBuffer(), width * height * 4);
+        const pixels = this.getImageData(0, 0, width, height).data;
+        // A newly allocated WASM frame can contain non-opaque alpha before the
+        // next simulation tick. Canvas stores premultiplied colors; compare its
+        // actual pixels with the same browser conversion, not raw RGBA bytes.
+        const reference = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
+        reference.putImageData(data, 0, 0);
+        const expected = reference.getImageData(0, 0, width, height).data;
+        probe.draw = { width, height, imageWidth: data.width, imageHeight: data.height,
+          matchesWasm: data.data.length === bytes.length && data.data.every((byte, i) => byte === bytes[i]),
+          matchesCanvas: pixels.every((byte, i) => byte === expected[i]) };
+      }
+      return result;
+    };
+  }
   Object.defineProperty(window, 'startWasmDemo', {
     configurable: true,
     set(start) {
@@ -167,9 +189,73 @@ async function playing(page, demo, exercise = true) {
   return { ...last, loops };
 }
 
+async function aspectRatios(page) {
+  const buttons = ['aspect4_3Btn', 'aspect16_10Btn', 'aspect10_16Btn'];
+  let dimensions = [[512, 384], [512, 320], [256, 410]];
+  const doubleDimensions = [[1024, 768], [1024, 640], [512, 819]];
+  const measurements = [];
+  async function check(index, sizes = dimensions) {
+    const [width, height] = sizes[index];
+    await page.evaluate(() => { wasmProbe.draw = null; wasmProbe.capture = true; });
+    await page.waitForFunction(() => wasmProbe.draw, { timeout: 5000 });
+    const state = await page.evaluate(ids => ({
+      index: currentAspectRatio, wasmIndex: Module._getAspectRatio(),
+      canvas: [canvas.width, canvas.height], image: [imageData.width, imageData.height],
+      headline: document.getElementById('resolutionHeadline').textContent,
+      active: ids.map(id => document.getElementById(id).classList.contains('active')),
+      draw: wasmProbe.draw
+    }), buttons);
+    assert.deepEqual(state, { index, wasmIndex: index, canvas: [width, height], image: [width, height],
+      headline: `Resolution: ${width}x${height}`, active: buttons.map((_, i) => i === index),
+      draw: { width, height, imageWidth: width, imageHeight: height, matchesWasm: true, matchesCanvas: true } });
+    measurements.push({ index, width, height });
+  }
+  assert.deepEqual(await page.evaluate(() => ({ set: typeof Module._setAspectRatio,
+    change: typeof Module._changeAspectRatio })), { set: 'function', change: 'undefined' });
+  for (const index of [2, 0, 1, 0, 2, 1]) {
+    await page.evaluate(id => document.getElementById(id).click(), buttons[index]);
+    await check(index);
+  }
+  await page.evaluate(() => document.getElementById('doubleResolutionBtn').click());
+  for (const index of [2, 0, 1, 2]) {
+    await page.evaluate(id => document.getElementById(id).click(), buttons[index]);
+    await check(index, doubleDimensions);
+  }
+  await page.evaluate(() => document.getElementById('halfResolutionBtn').click());
+  // The existing WASM scale API truncates 819 / 2 to 409. It is the source
+  // of truth even though its initial portrait preset rounds up to 410.
+  dimensions = [[512, 384], [512, 320], [256, 409]];
+  await check(2);
+  await page.evaluate(() => pauseDemo());
+  for (const index of [0, 2, 1]) {
+    await page.evaluate(id => document.getElementById(id).click(), buttons[index]);
+    await check(index);
+    assert(await page.evaluate(() => isPaused), 'format changes preserve Pause');
+  }
+  await page.evaluate(() => resumeDemo());
+  // Use the browser Fullscreen API and actual resize events, not synthetic events.
+  await page.evaluate(() => document.documentElement.requestFullscreen());
+  assert(await page.evaluate(() => !!document.fullscreenElement));
+  for (const [width, height, index] of [[640, 1024, 2], [1000, 750, 0], [1200, 750, 1]]) {
+    await page.setViewport({ width, height });
+    await page.waitForFunction(expected => currentAspectRatio === expected, {}, index);
+    await check(index);
+  }
+  await page.evaluate(() => document.exitFullscreen());
+  await page.setViewport({ width: 900, height: 650 });
+  await page.waitForFunction(() => currentAspectRatio === 0);
+  await check(0);
+  // A real stop/start must reapply the chosen ratio after initDemo runs.
+  await page.evaluate(() => { stopDemo(); changeAspectRatio(2); startDemo(); startDemo(); });
+  await check(2);
+  await playing(page, 'interference', false);
+  return measurements;
+}
+
 try {
   for (const [demo, stem] of Object.entries(demos)) {
     for (const scenario of selected ? [selected] : scenarios) {
+      if (scenario === 'aspect-ratio' && demo !== 'interference') continue;
       const context = await browser.createBrowserContext();
       const page = await context.newPage();
       const url = new URL(`${demo}/`, base).href;
@@ -263,6 +349,7 @@ try {
         }
         await ready(page);
         const pixels = await playing(page, demo);
+        const geometry = scenario === 'aspect-ratio' ? await aspectRatios(page) : undefined;
         if (scenario === 'before-load') {
           assert.equal(await page.evaluate(() => wasmProbe.loaded), false, 'real pixels and controls before window.load');
           assert(held, 'load-blocking image must be pending');
@@ -283,7 +370,8 @@ try {
           assert(cachedWasm, 'warm run must actually reuse cached WASM (memory/disk or HTTP 304)');
         }
         assert.deepEqual(errors, [], 'no unexpected console, JavaScript or browser errors');
-        console.log(JSON.stringify({ result: 'PASS', demo, scenario, url, pixels, cachedWasm, networkErrors, warnings }));
+        assert(!warnings.some(message => /WASM function|Error calling WASM/.test(message)), 'no missing or failing WASM exports');
+        console.log(JSON.stringify({ result: 'PASS', demo, scenario, url, pixels, geometry, cachedWasm, networkErrors, warnings }));
       } catch (error) {
         process.exitCode = 1;
         console.error(JSON.stringify({ result: 'FAIL', demo, scenario, url, message: error.message, errors, warnings }));

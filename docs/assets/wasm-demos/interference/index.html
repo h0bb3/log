@@ -515,69 +515,6 @@
             
             console.log('WASM module loaded successfully');
             
-            // Function to update aspect ratio button states
-            function updateAspectRatioButtons(activeIndex) {
-                const buttons = [aspect4_3Btn, aspect16_10Btn, aspect10_16Btn];
-                buttons.forEach((btn, index) => {
-                    if (btn) {
-                        btn.classList.toggle('active', index === activeIndex);
-                    }
-                });
-            }
-            
-            // Function to change aspect ratio
-            function changeAspectRatio(index) {
-                currentAspectRatio = index;
-                updateAspectRatioButtons(index);
-                
-                const canvas = document.getElementById('canvas');
-                if (canvas) {
-                    // Try to update WASM aspect ratio
-                    safeWasmCall('_setAspectRatio', index);
-                    
-                    // Update canvas size
-                    if (aspectRatios.length === 0) {
-                        console.warn('Aspect ratios not loaded yet, cannot change aspect ratio');
-                        return;
-                    }
-                    const ratio = aspectRatios[index];
-                    canvas.width = ratio.width;
-                    canvas.height = ratio.height;
-                    
-                    // Recreate imageData with new dimensions
-                    imageData = new ImageData(ratio.width, ratio.height);
-                    console.log('Updated aspect ratio to', ratio.name, ':', ratio.width, 'x', ratio.height);
-                    
-                    // Update resolution display
-                    updateResolutionDisplay();
-                    
-                    // Update headline with current resolution
-                    const resolutionHeadline = document.getElementById('resolutionHeadline');
-                    if (resolutionHeadline) {
-                        resolutionHeadline.textContent = `Resolution: ${ratio.width}x${ratio.height}`;
-                    }
-                    
-                    // If currently running, restart the rendering loop
-                    if (isRunning) {
-                        stopRenderingLoop();
-                        setTimeout(() => {
-                            startRenderingLoop();
-                        }, 50);
-                    }
-                }
-            }
-            
-            // Initialize with default aspect ratio (16:10)
-            currentAspectRatio = 1; // 16:10
-            updateAspectRatioButtons(1);
-            
-            // Set up the canvas size first
-            if (canvas) {
-                canvas.width = 512;
-                canvas.height = 320;
-                console.log('Canvas initialized with default size: 512x320');
-            }
-            
             // Initialize dynamic UI elements after WASM is fully ready
             initializeDynamicUI();
             
@@ -592,25 +529,9 @@
                 }
             });
             
-            // Load aspect ratios and start demo
             loadAspectRatios();
-            
-            // Update canvas size with loaded aspect ratios
-            if (aspectRatios.length > 0) {
-                const canvas = document.getElementById('canvas');
-                const ratio = aspectRatios[currentAspectRatio];
-                if (canvas && ratio) {
-                    canvas.width = ratio.width;
-                    canvas.height = ratio.height;
-                    console.log('Canvas updated with aspect ratio:', ratio.name, ratio.width, 'x', ratio.height);
-                }
-            }
-            
-            // Set initial aspect ratio using safe wrapper
-            if (safeWasmCall('_setAspectRatio', 1) !== null) {
-                console.log('Aspect ratio set to 16:10');
-            }
-            
+            changeAspectRatio(currentAspectRatio);
+
             // Auto-start the demo after aspect ratios are loaded
             console.log('Setup complete, auto-starting demo');
             setTimeout(() => {
@@ -681,24 +602,24 @@
         }
 
         function resizeCanvas() {
+            // WASM owns both the buffer and its rounded dimensions. In particular,
+            // double portrait resolution is 512x819, not twice 256x410.
+            const width = safeWasmCall('_getCanvasWidth');
+            const height = safeWasmCall('_getCanvasHeight');
+            if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) return;
+            currentAspectRatio = safeWasmCall('_getAspectRatio');
             const canvas = document.getElementById('canvas');
-            if (aspectRatios.length === 0) {
-                console.warn('Aspect ratios not loaded yet, skipping canvas resize');
-                return;
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
             }
-            const aspectRatio = aspectRatios[currentAspectRatio];
-            
-            // Set canvas internal dimensions to match aspect ratio
-            canvas.width = aspectRatio.width;
-            canvas.height = aspectRatio.height;
-            
-            // Create new ImageData for the current aspect ratio
-            const ctx = canvas.getContext('2d');
-            imageData = ctx.createImageData(canvas.width, canvas.height);
-            
-            console.log(`Canvas resized to ${aspectRatio.width}x${aspectRatio.height} (${aspectRatio.name})`);
+            if (!imageData || imageData.width !== width || imageData.height !== height) {
+                imageData = new ImageData(width, height);
+            }
+            updateAspectRatioButtons(currentAspectRatio);
+            updateResolutionDisplay();
         }
-        
+
         function detectBestAspectRatio() {
             const windowWidth = window.innerWidth;
             const windowHeight = window.innerHeight;
@@ -726,32 +647,14 @@
         }
         
         function changeAspectRatio(newAspectRatio) {
-            if (newAspectRatio >= 0 && newAspectRatio < 3) {
-                currentAspectRatio = newAspectRatio;
-                
-                // Update WASM module using safe wrapper
-                safeWasmCall('_changeAspectRatio', newAspectRatio);
-                
-                // Resize canvas
-                resizeCanvas();
-                
-                // Update button states
-                updateAspectRatioButtons(newAspectRatio);
-                
-                if (aspectRatios.length > newAspectRatio) {
-                    console.log(`Aspect ratio changed to ${aspectRatios[newAspectRatio].name}`);
-                    // Update headline with current resolution
-                    const resolutionHeadline = document.getElementById('resolutionHeadline');
-                    if (resolutionHeadline && aspectRatios[newAspectRatio]) {
-                        const ratio = aspectRatios[newAspectRatio];
-                        resolutionHeadline.textContent = `Resolution: ${ratio.width}x${ratio.height}`;
-                    }
-                } else {
-                    console.log('Aspect ratio changed (aspect ratios not yet loaded)');
-                }
-            }
+            if (!wasmInitialized || !wasmRuntimeReady || !Number.isInteger(newAspectRatio) ||
+                newAspectRatio < 0 || newAspectRatio >= aspectRatios.length) return;
+            if (safeWasmCall('_setAspectRatio', newAspectRatio) === null) return;
+            // The synchronous API reallocates the WASM buffer before returning.
+            // Update the UI in this same turn; the existing display loop can continue.
+            resizeCanvas();
         }
-        
+
         function updateAspectRatioButtons(activeAspectRatio) {
             const aspect4_3Btn = document.getElementById('aspect4_3Btn');
             const aspect16_10Btn = document.getElementById('aspect16_10Btn');
@@ -778,21 +681,9 @@
         
         function startRenderingLoop() {
             if (renderingLoopId !== null) return;
-            // Initialize imageData for the current canvas size
             const canvas = document.getElementById('canvas');
-            if (canvas && !imageData) {
-                if (aspectRatios.length === 0) {
-                    console.warn('Aspect ratios not loaded yet, using default dimensions for imageData');
-                    // Use default dimensions if aspect ratios aren't loaded yet
-                    imageData = new ImageData(512, 320);
-                    console.log('Initialized imageData with default dimensions: 512x320');
-                } else {
-                    const aspectRatio = aspectRatios[currentAspectRatio];
-                    imageData = new ImageData(aspectRatio.width, aspectRatio.height);
-                    console.log('Initialized imageData:', aspectRatio.width, 'x', aspectRatio.height);
-                }
-            }
-            
+            if (!imageData) resizeCanvas();
+
             function renderFrame() {
                 if (!isRunning) { renderingLoopId = null; return; }
                 
@@ -800,25 +691,8 @@
                     // Get the pixel buffer from WASM using safe wrapper
                     const bufferPtr = safeWasmCall('_getPixelBuffer');
                     if (bufferPtr) {
-                        // Get current canvas dimensions
-                        let width, height;
-                        if (aspectRatios.length === 0) {
-                            // Use default dimensions if aspect ratios aren't loaded yet
-                            width = 512;
-                            height = 320;
-                        } else {
-                            const aspectRatio = aspectRatios[currentAspectRatio];
-                            width = aspectRatio.width;
-                            height = aspectRatio.height;
-                        }
-                        const bufferSize = width * height * 4;
-                        
-                        // Verify imageData matches current dimensions
-                        if (imageData.width !== width || imageData.height !== height) {
-                            console.log('Recreating imageData for new dimensions');
-                            imageData = new ImageData(width, height);
-                        }
-                        
+                        const bufferSize = imageData.data.length;
+
                         // Create a Uint8Array view of the WASM memory
                         const buffer = new Uint8Array(Module.HEAPU8.buffer, bufferPtr, bufferSize);
                         
@@ -871,47 +745,23 @@
             try {
                 // Call _initDemo directly (not through safe wrapper) to handle unwind properly
                 Module._initDemo();
-                // If we get here, the main loop started successfully
-                isRunning = true;
-                
-                document.getElementById('startBtn').disabled = true;
-                document.getElementById('pauseBtn').disabled = false;
-                
-                console.log('Demo started successfully');
             } catch (error) {
-                // "unwind" is expected when starting the main loop
-                if (error === 'unwind') {
-                    console.log('Main loop started (unwind is expected)');
-                    isRunning = true;
-                    
-                    document.getElementById('startBtn').disabled = true;
-                    document.getElementById('pauseBtn').disabled = false;
-                    
-                    // Start the JavaScript rendering loop
-                    startRenderingLoop();
-                    
-                    // Update render mode display
-                    updateRenderModeDisplay();
-                    
-                    // Update button states
-                    const currentMode = safeWasmCallWithDefault('_getRenderMode', 0);
-                    updateRenderModeButtons(currentMode);
-                    
-                    // Initialize aspect ratio in WASM now that it's fully ready
-                    if (safeWasmCall('_changeAspectRatio', currentAspectRatio) !== null) {
-                        console.log(`WASM aspect ratio initialized to ${aspectRatios[currentAspectRatio].name}`);
-                    }
-                    
-                    // Update resolution display
-                    updateResolutionDisplay();
-                    
-                } else {
+                // Emscripten unwinds after installing the main loop.
+                if (error !== 'unwind') {
                     console.error('Error starting demo:', error);
-                    isRunning = false;
-                    document.getElementById('startBtn').disabled = false;
-                    document.getElementById('pauseBtn').disabled = true;
+                    return;
                 }
             }
+            isRunning = true;
+            isPaused = false;
+            // initDemo may reset module state; reapply the selected format through
+            // the same API used by buttons and fullscreen/resize.
+            changeAspectRatio(currentAspectRatio);
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+            startRenderingLoop();
+            updateRenderModeDisplay();
+            updateRenderModeButtons(safeWasmCallWithDefault('_getRenderMode', 0));
         }
 
         function stopDemo() {
@@ -1021,40 +871,17 @@
                 safeWasmCall('_halfResolution');
             }
             
-            // Reload aspect ratios to get updated dimensions
             loadAspectRatios();
-            
-            // Update canvas size
-            const canvas = document.getElementById('canvas');
-            if (canvas && aspectRatios.length > 0) {
-                const ratio = aspectRatios[currentAspectRatio];
-                canvas.width = ratio.width;
-                canvas.height = ratio.height;
-                
-                // Recreate imageData with new dimensions
-                imageData = new ImageData(ratio.width, ratio.height);
-                console.log('Resolution changed, new canvas size:', ratio.width, 'x', ratio.height);
-                
-                // Update resolution display
-                updateResolutionDisplay();
-                
-                // If currently running, restart the rendering loop
-                if (isRunning) {
-                    stopRenderingLoop();
-                    setTimeout(() => {
-                        startRenderingLoop();
-                    }, 50);
-                }
-            }
+            resizeCanvas();
         }
-        
+
         function updateResolutionDisplay() {
             if (!wasmInitialized || !wasmRuntimeReady) {
                 return;
             }
             
-            const width = safeWasmCallWithDefault('_getCurrentResolution', 512);
-            const height = safeWasmCallWithDefault('_getCanvasHeight', 320);
+            const width = safeWasmCall('_getCanvasWidth');
+            const height = safeWasmCall('_getCanvasHeight');
             const resolutionHeadline = document.getElementById('resolutionHeadline');
             
             if (resolutionHeadline) {
