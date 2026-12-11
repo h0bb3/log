@@ -13,9 +13,7 @@ In this experiment, our custom deterministic Rust engine (**Noatun**) outputs on
 
 In earlier posts we taught a 308-channel diffusion transformer to read those buffers cleanly and eliminate temporal window seams ([teaching a diffusion model to read a G-buffer](/log/2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html), [seamless 6-buffer rendering](/log/2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html)). That proved neural rendering could match our stylized 3D baseline. Now comes the real payoff: if the game engine never touches lighting or materials, **can art direction itself become a drop-in `558 MB` weight file?**
 
-<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:6px;">
-  <iframe src="https://www.youtube.com/embed/F2dE0ALp2qs" title="One Engine, Four Worlds: Swapping Art Direction with One Weight File" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="position:absolute;top:0;left:0;width:100%;height:100%;"></iframe>
-</div>
+{% include youtube.html id="F2dE0ALp2qs" title="One Engine, Four Worlds: Swapping Art Direction with One Weight File" poster="/assets/img/noatun-g4-hero-split.jpg" width=1280 height=720 %}
 
 *Full standalone 1440p showcase ([watch on YouTube](https://youtu.be/F2dE0ALp2qs)): five unlit buffers driving four worlds in sync across a 15-second seamless shark pass, pixel-locked tropical reef wipes, full-screen 1440p beauty cuts, and four distinct atmospheres thirty-two metres down.*
 

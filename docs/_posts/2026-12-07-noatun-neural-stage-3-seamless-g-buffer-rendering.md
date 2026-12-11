@@ -13,9 +13,7 @@ That tiny visual hitch kicked off **Stage 3**. Instead of patching just the seam
 
 The rule never changed: **zero lit RGB leaves the engine at runtime.** Every shaft of sunlight, every shadow, every blue-cyan water gradient, and every caustic ripple across the shark's back is synthesized purely from unlit G-buffers.
 
-<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:6px;">
-  <iframe src="https://www.youtube.com/embed/OR1iWPXyI7M" title="Seamless Neural G-Buffer Rendering: Stage 3 | Noatun Neural" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="position:absolute;top:0;left:0;width:100%;height:100%;"></iframe>
-</div>
+{% include youtube.html id="OR1iWPXyI7M" title="Seamless Neural G-Buffer Rendering: Stage 3 | Noatun Neural" poster="/assets/img/noatun-g3-c6-neural.jpg" width=1296 height=720 %}
 
 *Full narrated Stage 3 breakdown reel ([watch in 1440p on YouTube](https://youtu.be/OR1iWPXyI7M)): Gate 2 vs. Gate 3 across the 15-second shark reef seam, the 4-species tropical fish stress test with all 5 live G-buffers, close-up sponge relief, deep `-32 m` water attenuation, and pure full-screen neural cuts.*
 

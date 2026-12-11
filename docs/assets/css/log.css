@@ -260,6 +260,15 @@ p, li { text-wrap: pretty; }
 .prose iframe, .prose video { display: block; width: 100%; border-radius: var(--r); }
 .prose canvas { display: block; margin: 0 auto; border-radius: 8px; background: #000; }
 
+/* A local poster is the only video resource until the reader presses Play. */
+.youtube-player { aspect-ratio: 16 / 9; background: #000; border-radius: var(--r); }
+.youtube-player .youtube-play { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.youtube-play img { width: 100%; height: 100%; object-fit: contain; }
+.youtube-play-label { position: absolute; inset: auto 0 0; display: flex; justify-content: center; align-items: center; gap: .6em; min-height: 48px; padding: .6em; border-radius: 0 0 var(--r) var(--r); background: #16161ee8; color: #fff; font: 600 1rem var(--sans); }
+.youtube-play:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+.youtube-player iframe { width: 100%; height: 100%; border: 0; }
+.youtube-fallback { margin: .4em 0 0; font-size: .85em; text-align: right; }
+
 /* code: a terminal window */
 code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .prose :not(pre) > code { background: var(--code-bg); border: 1px solid var(--line); padding: .08em .35em; border-radius: 4px; color: light-dark(#8c4351, #f7768e); }

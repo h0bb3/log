@@ -15,9 +15,7 @@ Not a prompt-driven fever dream. Not a "world model" hallucinating corridors as 
 
 Here is the showreel from our first full Gate 2 evaluation — five completely unseen camera paths, synthesized purely from depth, unlit base colour, and object class IDs, with zero start-frame reference:
 
-<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:6px;">
-  <iframe src="https://www.youtube.com/embed/UTca9M8Tds4" title="Teaching a Diffusion Model to Read a G-Buffer | Noatun Neural Renderer" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="position:absolute;top:0;left:0;width:100%;height:100%;"></iframe>
-</div>
+{% include youtube.html id="UTca9M8Tds4" title="Teaching a Diffusion Model to Read a G-Buffer | Noatun Neural Renderer" poster="/assets/img/noatun-neural-quad-c5.jpg" width=1920 height=1080 %}
 *Full Gate 2 breakdown reel ([watch in 1440p on YouTube](https://www.youtube.com/watch?v=UTca9M8Tds4)): a 15-second Engine ↔ Neural split-wipe showcase, the G-buffer conditioning pipeline, all five held-out comparisons against zero-shot Wan2.2-Fun-5B-Control, G-buffer ablation tests, and guidance-scale tuning.*
 
 Look closely at the opening split-wipe. The shark glides across the divider line and the neural renderer tracks the exact silhouette, the exact rock overhangs, the pink corals tucked into the crevices, the kelp fronds swaying behind it — with zero start frame, across five chained 81-frame windows, without drifting into someone else's reef. In a few spots the caustics and water haze even feel slightly softer and more organic than the rasterized reference.
