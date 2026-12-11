@@ -7,21 +7,23 @@ layout: default
 <link rel="stylesheet" href="{{ '/assets/css/post-code.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/post-images-viewer.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/post-series.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/post-print.css' | relative_url }}">
 <article class="post">
   <header class="post-head wrap">
     <p class="meta">
       <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>
-      <span aria-hidden="true">·</span> {{ minutes }} min read
+      <span class="read-time"><span aria-hidden="true">·</span> {{ minutes }} min read</span>
     </p>
     <h1>{{ page.title }}</h1>
     {% if page.description %}<p class="dek">{{ page.description }}</p>{% endif %}
+    <p class="print-source"><a href="{{ page.url | absolute_url }}">Read online</a></p>
     {% if page.tags.size > 0 %}
     <ul class="tags">{% for tag in page.tags %}<li><a href="{{ '/tags.html' | relative_url }}#{{ tag | slugify }}">{{ tag }}</a></li>{% endfor %}</ul>
     {% endif %}
   </header>
   <div class="post-toc wrap" data-post-toc hidden></div>
   <div class="prose wrap">
-{{ content }}
+{% include post-print-content.html content=content %}
   </div>
   <footer class="post-foot wrap">
     {% include post-series.html %}

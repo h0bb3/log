@@ -3,7 +3,7 @@
   const prose = document.querySelector('article.post > .prose');
   if (!prose) return;
   const images = [...prose.querySelectorAll('img')].filter(img => img.getAttribute('src') &&
-    !img.closest('a, button, .cmp, .youtube-preview, video, .comments, .card, nav, aside, [role="button"]'));
+    !img.closest('a, button, .cmp, .youtube-preview, video, .print-media, .comments, .card, nav, aside, [role="button"]'));
   if (!images.length) return;
 
   const dialog = document.createElement('dialog');

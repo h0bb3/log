@@ -1,0 +1,23 @@
+{%- comment -%}
+Preserve authored video markup verbatim; add a print-only poster/link after it.
+Video attributes in the posts use double quotes. The hidden, lazy image reuses
+the existing poster and has class before src so legacy OG extraction ignores it.
+{%- endcomment -%}
+{%- assign video_chunks = include.content | split: '<video' -%}
+{%- for chunk in video_chunks -%}
+  {%- if forloop.first -%}{{ chunk }}
+  {%- else -%}
+    {%- assign video_tag = chunk | split: '>' | first -%}
+    {%- assign video_src = '' -%}
+    {%- assign video_poster = '' -%}
+    {%- assign video_label = 'Watch video' -%}
+    {%- if video_tag contains 'src="' -%}{%- assign video_src = video_tag | split: 'src="' | last | split: '"' | first -%}{%- endif -%}
+    {%- if video_tag contains 'poster="' -%}{%- assign video_poster = video_tag | split: 'poster="' | last | split: '"' | first -%}{%- endif -%}
+    {%- if video_tag contains 'aria-label="' -%}{%- assign video_label = video_tag | split: 'aria-label="' | last | split: '"' | first -%}{%- endif -%}
+    {%- capture print_fallback -%}{% include print-media.html src=video_src poster=video_poster label=video_label %}{%- endcapture -%}
+    {%- if video_src != '' and chunk contains '</video>' -%}
+      {%- assign replacement = '</video>' | append: print_fallback -%}
+      <video{{ chunk | replace_first: '</video>', replacement }}
+    {%- else -%}<video{{ chunk }}{%- endif -%}
+  {%- endif -%}
+{%- endfor -%}

@@ -1,0 +1,46 @@
+.print-media, .print-source { display: none; }
+@page { margin: 16mm; }
+@media print {
+  :root { color-scheme: only light; --bg: #fff; --bg-deep: #fff; --card: #fff; --fg: #111; --muted: #333; --faint: #555; --line: #aaa; --code-bg: #f5f5f5; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff; color: #111; font-size: 10.5pt; }
+  *, *::before, *::after { animation: none !important; transition: none !important; text-shadow: none !important; box-shadow: none !important; }
+  .site-head, .site-foot, .skip, .progress, .post-toc, .post-foot, .post-head .tags, .read-time,
+  .post-code-bar, .post-image-viewer, .prose button, .cmp-bar, .cmp-knob, .cmp-divider,
+  .youtube-player, .youtube-fallback, .prose video, .prose iframe { display: none !important; }
+  .post-image-viewer::backdrop { display: none !important; }
+  .post .wrap { width: auto; max-width: none; margin-inline: 0; }
+  .post-head { padding: 0 0 1rem; }
+  .post-head h1 { font-size: 24pt; letter-spacing: -.025em; }
+  .post-head .meta { font-size: 9pt; }
+  .post-head .meta time { color: #333; }
+  .post-head .dek { font-size: 12pt; }
+  .print-source { display: block; font-size: 8pt; margin-top: .75rem; overflow-wrap: anywhere; }
+  .prose { font-size: 10.5pt; line-height: 1.5; }
+  .prose h1, .prose h2 { font-size: 15pt; margin-top: 1.4em; }
+  .prose h3 { font-size: 12pt; }
+  .prose h1::before, .prose h2::before, .prose .highlighter-rouge::before { content: none; }
+  .prose h1, .prose h2, .prose h3, .prose h4 { break-after: avoid; page-break-after: avoid; }
+  .prose p, .prose li { orphans: 3; widows: 3; }
+  .prose ul, .prose ol { padding-left: 1.8em; }
+  .prose a { color: #111; overflow-wrap: anywhere; }
+  .prose a[href^="http"]::after, .print-source a::after { content: " (" attr(href) ")"; font-size: 8pt; font-weight: normal; }
+  .prose pre, .prose .highlighter-rouge pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; overflow: visible; max-width: 100%; padding: .6em; border: 1px solid #bbb; font-size: 9pt; line-height: 1.4; break-inside: auto; }
+  .prose pre code, .prose pre span { font-size: inherit; color: #111 !important; }
+  .prose table { display: table; table-layout: fixed; width: 100%; overflow: visible; font-size: 9pt; }
+  .prose th, .prose td { overflow-wrap: anywhere; word-break: break-word; white-space: normal; padding: .35em .5em; border: 1px solid #bbb; font-size: 9pt; }
+  .prose thead { display: table-header-group; }
+  .prose tr { break-inside: avoid; }
+  .prose p:has(> img), .prose figure, .prose .cmp { margin-inline: 0; break-inside: avoid; page-break-inside: avoid; }
+  .prose img { width: auto !important; height: auto !important; max-width: 100%; max-height: 200mm; object-fit: contain; margin-inline: auto; border-radius: 0; outline: none; }
+  .prose p:has(> img) > em, .prose .cmp figcaption { padding-inline: 0; font-size: 9pt; }
+  .prose .cmp-stage { display: flex; flex-direction: column; position: static; overflow: visible; background: transparent; border-radius: 0; }
+  .prose .cmp-stage img { position: static !important; inset: auto; width: auto !important; height: auto !important; max-height: 85mm; clip-path: none !important; }
+  .cmp-tag { position: static; max-width: none; white-space: normal; overflow: visible; text-overflow: clip; background: #fff; color: #111; border: 0 !important; border-radius: 0; padding: .4em 0; font-size: 9pt; backdrop-filter: none; }
+  .cmp-tag.left { order: 0; }
+  .cmp-before { order: 1; }
+  .cmp-tag.right { order: 2; }
+  .cmp-stage img:not(.cmp-before) { order: 3; }
+  .print-media { display: block; margin: 1rem 0; break-inside: avoid; }
+  .print-media p { margin: .4rem 0; font-size: 9pt; }
+  .print-video-frame { height: auto !important; padding: 0 !important; overflow: visible !important; }
+}

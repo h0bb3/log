@@ -1,0 +1,9 @@
+<div class="print-media">
+  {% if include.poster and include.poster != '' %}<img class="print-poster" src="{{ include.poster }}" alt="" loading="lazy" decoding="async">{% endif %}
+  {% assign print_link = include.src %}
+  {% unless print_link contains '://' %}
+    {% assign print_start = print_link | slice: 0, 1 %}
+    {% if print_start == '/' %}{% assign print_link = site.url | append: print_link %}{% else %}{% assign print_link = print_link | absolute_url %}{% endif %}
+  {% endunless %}
+  <p><a href="{{ print_link }}">{{ include.label | default: 'Watch video' }}</a></p>
+</div>

@@ -8,7 +8,7 @@ comments_id: 39
 
 Six days ago I put a browser demo on a Quest 3 to see if it would run. Tonight there is a film, a page, and a headset on my desk with a humpback whale in it. This post is a presentation of the thing, a tour of what was hard, and at the end a question I can't answer myself.
 
-<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden"><iframe src="https://www.youtube-nocookie.com/embed/LKpfEWuEbvA" title="Noatun: Sunken Gardens" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+<div class="print-video-frame" style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden"><iframe src="https://www.youtube-nocookie.com/embed/LKpfEWuEbvA" title="Noatun: Sunken Gardens" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>{% include print-media.html src="https://www.youtube.com/watch?v=LKpfEWuEbvA" poster="/log/assets/img/noatun-whale.jpg" label="Noatun: Sunken Gardens" %}</div>
 *Eighty-five seconds, 4K. Every frame is rendered by the app itself; the agent flew the camera, cut the film and synthesised the pad under the game's own ambience.*
 
 ## What it is

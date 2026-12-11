@@ -6,4 +6,7 @@
     </a>
   </div>
   <p class="youtube-fallback"><a href="https://www.youtube.com/watch?v={{ include.id | escape }}">Watch on YouTube</a></p>
+  {% assign print_youtube_url = 'https://www.youtube.com/watch?v=' | append: include.id %}
+  {% assign print_youtube_poster = include.poster | relative_url %}
+  {% include print-media.html src=print_youtube_url poster=print_youtube_poster label=include.title %}
 </div>
