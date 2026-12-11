@@ -315,7 +315,12 @@
         <div class="panel-tab" id="panelTab"></div>
     </div>
 
-    <script src="interference.js"></script>
+    <link rel="stylesheet" href="../loader.css">
+    <p id="loadStatus" role="status" data-state="loading">
+        <span id="loadMessage">Loading demo…</span>
+        <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
+    </p>
+    <script src="../loader.js" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         // JavaScript interface for the WASM effect
         let wasmModule = null;
@@ -408,6 +413,8 @@
         
         // This is the function that will be called when the WASM runtime is ready.
         function setupDemo() {
+            wasmInitialized = true;
+            wasmRuntimeReady = true;
             console.log('Available functions:', Object.keys(Module).filter(key => key.startsWith('_')));
             
             // Get the canvas and buttons
@@ -611,44 +618,6 @@
             }, 50);
         }
 
-        // =====================================================================
-        // == CORRECTED INITIALIZATION LOGIC
-        // =====================================================================
-        window.addEventListener('load', () => {
-            // The Module object is created by 'interference.js'.
-            // We just need to tell it what to do when it's finished loading.
-            
-            // This is the crucial part:
-            // Assign your main setup function to the onRuntimeInitialized hook.
-            // Emscripten will call this for you at the correct time.
-            Module.onRuntimeInitialized = function() {
-                console.log('✅ WASM runtime is ready. Setting up the demo.');
-                
-                // Set your state flags now that it's truly ready.
-                wasmInitialized = true;
-                wasmRuntimeReady = true;
-                
-                // Now it's safe to run your setup code.
-                setupDemo();
-            };
-
-            // Your existing timeout to catch catastrophic failures is still a good idea.
-            setTimeout(() => {
-                if (!wasmRuntimeReady) {
-                    console.error('❌ WASM module failed to initialize after 5 seconds.');
-                    // Enable start button even if WASM didn't load
-                    const startBtn = document.getElementById('startBtn');
-                    if (startBtn) {
-                        startBtn.disabled = false;
-                        startBtn.addEventListener('click', () => {
-                            console.log('Start button clicked but WASM not loaded');
-                            alert('WASM module failed to load. Please check the console for errors.');
-                        });
-                    }
-                }
-            }, 5000);
-        });
-
         // Initialize dynamic UI elements based on WASM module capabilities
         function initializeDynamicUI() {
             if (!wasmInitialized || !wasmRuntimeReady) {
@@ -808,6 +777,7 @@
         let renderingLoopId = null;
         
         function startRenderingLoop() {
+            if (renderingLoopId !== null) return;
             // Initialize imageData for the current canvas size
             const canvas = document.getElementById('canvas');
             if (canvas && !imageData) {
@@ -824,7 +794,7 @@
             }
             
             function renderFrame() {
-                if (!isRunning) return;
+                if (!isRunning) { renderingLoopId = null; return; }
                 
                 if (imageData) {
                     // Get the pixel buffer from WASM using safe wrapper
@@ -888,6 +858,7 @@
         }
 
         function startDemo() {
+            if (isRunning) return;
             console.log('startDemo called, isRunning:', isRunning);
             console.log('Module object:', Module);
             console.log('Module._initDemo:', Module._initDemo);
@@ -944,6 +915,7 @@
         }
 
         function stopDemo() {
+            if (!isRunning) return;
             console.log('stopDemo called, isRunning:', isRunning);
             
             // Stop the rendering loop first
@@ -960,6 +932,7 @@
         }
 
         function pauseDemo() {
+            if (!isRunning || isPaused) return;
             console.log('pauseDemo called, isPaused:', isPaused);
             
             if (safeWasmCall('_pauseDemo') !== null) {
@@ -973,6 +946,7 @@
         }
 
         function resumeDemo() {
+            if (!isRunning || !isPaused) return;
             console.log('resumeDemo called, isPaused:', isPaused);
             
             if (safeWasmCall('_resumeDemo') !== null) {
@@ -1086,6 +1060,9 @@
             if (resolutionHeadline) {
                 resolutionHeadline.textContent = `Resolution: ${width}x${height}`;
             }
+        }
+        if (typeof startWasmDemo === 'function') {
+            startWasmDemo({ script: 'interference.js', binary: 'interference.wasm', setup: setupDemo });
         }
     </script>
 </body>

@@ -193,7 +193,12 @@
         <button id="renderLUTBtn" class="render-mode-btn">Render LUT</button>
     </div>
 
-    <script src="plasma.js"></script>
+    <link rel="stylesheet" href="../loader.css">
+    <p id="loadStatus" role="status" data-state="loading">
+        <span id="loadMessage">Loading demo…</span>
+        <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
+    </p>
+    <script src="../loader.js" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         // JavaScript interface for the WASM effect
         let wasmModule = null;
@@ -203,142 +208,101 @@
         let fpsCounter = 0;
         let lastTime = 0;
 
-        // Initialize the demo when the page loads
-        window.addEventListener('load', async () => {
-            console.log('Page loaded, setting up WASM module...');
-            try {
-                // Check if module is already initialized
-                if (Module && Module._initDemo) {
-                    console.log('WASM module already initialized');
-                    setupDemo();
-                } else {
-                    // Wait for the WASM module to be ready
-                    Module.onRuntimeInitialized = function() {
-                        console.log('WASM module initialized');
-                        setupDemo();
-                    };
+        function setupDemo() {
+            console.log('Available functions:', Object.keys(Module).filter(key => key.startsWith('_')));
+
+            // Get the canvas and buttons
+            const canvas = document.getElementById('canvas');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const renderRawBtn = document.getElementById('renderRawBtn');
+            const renderLUTBtn = document.getElementById('renderLUTBtn');
+
+            // Button event listeners
+            startBtn.addEventListener('click', () => {
+                if (!isRunning) {
+                    startDemo();
                 }
-                
-                function setupDemo() {
-                    console.log('Available functions:', Object.keys(Module).filter(key => key.startsWith('_')));
-                    
-                    // Get the canvas and buttons
-                    const canvas = document.getElementById('canvas');
-                    const startBtn = document.getElementById('startBtn');
-                    const stopBtn = document.getElementById('stopBtn');
-                    const resetBtn = document.getElementById('resetBtn');
-                    const renderRawBtn = document.getElementById('renderRawBtn');
-                    const renderLUTBtn = document.getElementById('renderLUTBtn');
-                    
-                    // Button event listeners
-                    startBtn.addEventListener('click', () => {
-                        if (!isRunning) {
-                            startDemo();
-                        }
-                    });
-                    
-                    stopBtn.addEventListener('click', () => {
-                        if (isRunning) {
-                            stopDemo();
-                        }
-                    });
-                    
-                    resetBtn.addEventListener('click', () => {
-                        resetDemo();
-                    });
-                    
-                    // Render mode button event listeners
-                    renderRawBtn.addEventListener('click', () => {
-                        if (Module && Module._setRenderMode) {
-                            Module._setRenderMode(0);
-                            updateRenderModeDisplay();
-                            updateRenderModeButtons(0);
-                        }
-                    });
-                    
-                    renderLUTBtn.addEventListener('click', () => {
-                        if (Module && Module._setRenderMode) {
-                            Module._setRenderMode(1);
-                            updateRenderModeDisplay();
-                            updateRenderModeButtons(1);
-                        }
-                    });
-                    
-                    // Mouse tracking for the canvas
-                    canvas.addEventListener('mousemove', (e) => {
-                        const rect = canvas.getBoundingClientRect();
-                        const x = e.clientX - rect.left;
-                        const y = e.clientY - rect.top;
-                        
-                        // Update mouse position in WASM - only if module is fully ready
-                        if (Module && Module._updateMousePosition && typeof Module._updateMousePosition === 'function') {
-                            try {
-                                Module._updateMousePosition(x, y);
-                            } catch (error) {
-                                console.warn('Failed to update mouse position:', error);
-                            }
-                        }
-                    });
-                    
-                    // Keyboard event handling
-                    document.addEventListener('keydown', (e) => {
-                        if (e.key === '1') {
-                            // Switch to renderRaw mode
-                            if (Module && Module._setRenderMode) {
-                                Module._setRenderMode(0);
-                                updateRenderModeDisplay();
-                                updateRenderModeButtons(0);
-                            }
-                        } else if (e.key === '2') {
-                            // Switch to renderLUT mode
-                            if (Module && Module._setRenderMode) {
-                                Module._setRenderMode(1);
-                                updateRenderModeDisplay();
-                                updateRenderModeButtons(1);
-                            }
-                        }
-                    });
-                    
-                    console.log('WASM module loaded successfully');
-                    
-                    // Initialize pixel buffer and image data
-                    const ctx = canvas.getContext('2d');
-                    imageData = ctx.createImageData(canvas.width, canvas.height);
-                    
-                    // Handle window resize for fullscreen
-                    window.addEventListener('resize', () => {
-                        resizeCanvas();
-                    });
-                    resizeCanvas();
-                    
-                    // Don't start the rendering loop yet - wait for user to click Start
-                    console.log('Setup complete, ready for user to start demo');
+            });
+
+            stopBtn.addEventListener('click', () => {
+                if (isRunning) {
+                    stopDemo();
                 }
-                
-            } catch (error) {
-                console.error('Failed to load WASM module:', error);
-                document.body.innerHTML = '<h1>Error loading WASM module</h1><p>Please make sure plasma.wasm is built and available.</p>';
-            }
-            
-            // Add a timeout to check if Module.onRuntimeInitialized was called
-            setTimeout(() => {
-                if (!Module || !Module._initDemo) {
-                    console.error('WASM module not loaded after 5 seconds');
-                    console.log('Module object:', Module);
-                    console.log('Available Module properties:', Object.keys(Module || {}));
-                    
-                    // Enable start button even if WASM didn't load
-                    const startBtn = document.getElementById('startBtn');
-                    if (startBtn) {
-                        startBtn.disabled = false;
-                        startBtn.addEventListener('click', () => {
-                            console.log('Start button clicked but WASM not loaded');
-                            alert('WASM module failed to load. Please check the console for errors.');
-                        });
+            });
+
+            resetBtn.addEventListener('click', () => {
+                resetDemo();
+            });
+
+            // Render mode button event listeners
+            renderRawBtn.addEventListener('click', () => {
+                if (Module && Module._setRenderMode) {
+                    Module._setRenderMode(0);
+                    updateRenderModeDisplay();
+                    updateRenderModeButtons(0);
+                }
+            });
+
+            renderLUTBtn.addEventListener('click', () => {
+                if (Module && Module._setRenderMode) {
+                    Module._setRenderMode(1);
+                    updateRenderModeDisplay();
+                    updateRenderModeButtons(1);
+                }
+            });
+
+            // Mouse tracking for the canvas
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                // Update mouse position in WASM - only if module is fully ready
+                if (Module && Module._updateMousePosition && typeof Module._updateMousePosition === 'function') {
+                    try {
+                        Module._updateMousePosition(x, y);
+                    } catch (error) {
+                        console.warn('Failed to update mouse position:', error);
                     }
                 }
-            }, 5000);
-        });
+            });
+
+            // Keyboard event handling
+            document.addEventListener('keydown', (e) => {
+                if (e.key === '1') {
+                    // Switch to renderRaw mode
+                    if (Module && Module._setRenderMode) {
+                        Module._setRenderMode(0);
+                        updateRenderModeDisplay();
+                        updateRenderModeButtons(0);
+                    }
+                } else if (e.key === '2') {
+                    // Switch to renderLUT mode
+                    if (Module && Module._setRenderMode) {
+                        Module._setRenderMode(1);
+                        updateRenderModeDisplay();
+                        updateRenderModeButtons(1);
+                    }
+                }
+            });
+
+            console.log('WASM module loaded successfully');
+
+            // Initialize pixel buffer and image data
+            const ctx = canvas.getContext('2d');
+            imageData = ctx.createImageData(canvas.width, canvas.height);
+
+            // Handle window resize for fullscreen
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+            });
+            resizeCanvas();
+
+            // Don't start the rendering loop yet - wait for user to click Start
+            console.log('Setup complete, ready for user to start demo');
+        }
 
         function resizeCanvas() {
             // Canvas size is fixed at 640x480, no need to resize
@@ -348,8 +312,9 @@
         let renderingLoopId = null;
         
         function startRenderingLoop() {
+            if (renderingLoopId !== null) return;
             function renderFrame() {
-                if (!isRunning) return;
+                if (!isRunning) { renderingLoopId = null; return; }
                 
                 if (Module && Module._getPixelBuffer && imageData) {
                     try {
@@ -392,6 +357,7 @@
         }
 
         function startDemo() {
+            if (isRunning) return;
             console.log('startDemo called, isRunning:', isRunning);
             console.log('Module object:', Module);
             console.log('Module._initDemo:', Module._initDemo);
@@ -440,6 +406,7 @@
         }
 
         function stopDemo() {
+            if (!isRunning) return;
             console.log('stopDemo called, isRunning:', isRunning);
             
             // Stop the rendering loop first
@@ -501,6 +468,9 @@
                     renderLUTBtn.classList.add('active');
                 }
             }
+        }
+        if (typeof startWasmDemo === 'function') {
+            startWasmDemo({ script: 'plasma.js', binary: 'plasma.wasm', setup: setupDemo });
         }
     </script>
 </body>

@@ -110,7 +110,12 @@
         <p>WASM 2D Demo Effect - Click Start to begin</p>
     </div>
 
-    <script src="demo.js"></script>
+    <link rel="stylesheet" href="../loader.css">
+    <p id="loadStatus" role="status" data-state="loading">
+        <span id="loadMessage">Loading demo…</span>
+        <button id="retryBtn" type="button" hidden onclick="location.reload()">Retry</button>
+    </p>
+    <script src="../loader.js" onerror="document.getElementById('loadStatus').dataset.state='error'; document.getElementById('loadMessage').textContent='Could not load the demo loader. Check your connection and retry.'; document.getElementById('retryBtn').hidden=false"></script>
     <script>
         // JavaScript interface for the WASM demo
         let wasmModule = null;
@@ -120,102 +125,74 @@
         let fpsCounter = 0;
         let lastTime = 0;
 
-        // Initialize the demo when the page loads
-        window.addEventListener('load', async () => {
-            console.log('Page loaded, setting up WASM module...');
-            try {
-                // Wait for the WASM module to be ready
-                Module.onRuntimeInitialized = function() {
-                    console.log('WASM module initialized');
-                    console.log('Available functions:', Object.keys(Module).filter(key => key.startsWith('_')));
-                    
-                    // Get the canvas and buttons
-                    const canvas = document.getElementById('canvas');
-                    const startBtn = document.getElementById('startBtn');
-                    const stopBtn = document.getElementById('stopBtn');
-                    const resetBtn = document.getElementById('resetBtn');
-                    
-                    // Button event listeners
-                    startBtn.addEventListener('click', () => {
-                        if (!isRunning) {
-                            startDemo();
-                        }
-                    });
-                    
-                    stopBtn.addEventListener('click', () => {
-                        if (isRunning) {
-                            stopDemo();
-                        }
-                    });
-                    
-                    resetBtn.addEventListener('click', () => {
-                        resetDemo();
-                    });
-                    
-                    // Test button states
-                    console.log('Initial button states:');
-                    console.log('Start button disabled:', startBtn.disabled);
-                    console.log('Stop button disabled:', stopBtn.disabled);
-                    
-                    // Mouse tracking for the canvas
-                    canvas.addEventListener('mousemove', (e) => {
-                        const rect = canvas.getBoundingClientRect();
-                        const x = e.clientX - rect.left;
-                        const y = e.clientY - rect.top;
-                        
-                        // Update mouse position in WASM
-                        if (Module && Module._updateMousePosition) {
-                            Module._updateMousePosition(x, y);
-                        }
-                    });
-                    
-                    console.log('WASM module loaded successfully');
-                    
-                    // Initialize pixel buffer and image data
-                    const ctx = canvas.getContext('2d');
-                    imageData = ctx.createImageData(canvas.width, canvas.height);
-                    
-                    // Handle window resize for fullscreen
-                    window.addEventListener('resize', () => {
-                        resizeCanvas();
-                    });
-                    resizeCanvas();
-                    
-                    // Start the rendering loop
-                    startRenderingLoop();
-                };
-                
-            } catch (error) {
-                console.error('Failed to load WASM module:', error);
-                document.body.innerHTML = '<h1>Error loading WASM module</h1><p>Please make sure demo.wasm is built and available.</p>';
-            }
-            
-            // Add a timeout to check if Module.onRuntimeInitialized was called
-            setTimeout(() => {
-                if (!Module || !Module._initDemo) {
-                    console.error('WASM module not loaded after 5 seconds');
-                    console.log('Module object:', Module);
-                    console.log('Available Module properties:', Object.keys(Module || {}));
-                    
-                    // Enable start button even if WASM didn't load
-                    const startBtn = document.getElementById('startBtn');
-                    if (startBtn) {
-                        startBtn.disabled = false;
-                        startBtn.addEventListener('click', () => {
-                            console.log('Start button clicked but WASM not loaded');
-                            alert('WASM module failed to load. Please check the console for errors.');
-                        });
-                    }
+        function setupDemo() {
+            console.log('Available functions:', Object.keys(Module).filter(key => key.startsWith('_')));
+
+            // Get the canvas and buttons
+            const canvas = document.getElementById('canvas');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const resetBtn = document.getElementById('resetBtn');
+
+            // Button event listeners
+            startBtn.addEventListener('click', () => {
+                if (!isRunning) {
+                    startDemo();
                 }
-            }, 5000);
-        });
+            });
+
+            stopBtn.addEventListener('click', () => {
+                if (isRunning) {
+                    stopDemo();
+                }
+            });
+
+            resetBtn.addEventListener('click', () => {
+                resetDemo();
+            });
+
+            // Test button states
+            console.log('Initial button states:');
+            console.log('Start button disabled:', startBtn.disabled);
+            console.log('Stop button disabled:', stopBtn.disabled);
+
+            // Mouse tracking for the canvas
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                // Update mouse position in WASM
+                if (Module && Module._updateMousePosition) {
+                    Module._updateMousePosition(x, y);
+                }
+            });
+
+            console.log('WASM module loaded successfully');
+
+            // Initialize pixel buffer and image data
+            const ctx = canvas.getContext('2d');
+            imageData = ctx.createImageData(canvas.width, canvas.height);
+
+            // Handle window resize for fullscreen
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+            });
+            resizeCanvas();
+
+            // Start the rendering loop
+            startRenderingLoop();
+        }
 
         function resizeCanvas() {
             // Canvas size is fixed at 640x480, no need to resize
             // The CSS will stretch it to full screen
         }
 
+        let renderingLoopId = null;
+
         function startRenderingLoop() {
+            if (renderingLoopId !== null) return;
             function renderFrame(currentTime) {
                 // Calculate FPS
                 if (lastTime === 0) {
@@ -258,14 +235,15 @@
                 }
                 
                 // Continue the rendering loop
-                requestAnimationFrame(renderFrame);
+                renderingLoopId = requestAnimationFrame(renderFrame);
             }
             
             // Start the rendering loop
-            requestAnimationFrame(renderFrame);
+            renderingLoopId = requestAnimationFrame(renderFrame);
         }
 
         function startDemo() {
+            if (isRunning) return;
             console.log('startDemo called, isRunning:', isRunning);
             console.log('Module object:', Module);
             console.log('Module._initDemo:', Module._initDemo);
@@ -301,6 +279,7 @@
         }
 
         function stopDemo() {
+            if (!isRunning) return;
             console.log('stopDemo called, isRunning:', isRunning);
             
             if (Module && Module._stopDemo) {
@@ -330,6 +309,9 @@
                 
                 console.log('Demo reset');
             }
+        }
+        if (typeof startWasmDemo === 'function') {
+            startWasmDemo({ script: 'demo.js', binary: 'demo.wasm', setup: setupDemo });
         }
     </script>
 </body>
