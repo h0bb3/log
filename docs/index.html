@@ -8,7 +8,8 @@ description: Mostly rants on software development and coding, you have been warn
 <section id="projects" class="wrap wide">
   <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">ls</span> projects/</h2><a href="https://github.com/{{ site.github }}">github →</a></div>
   <div class="bento">
-  {% for p in site.data.projects %}
+  {% assign published_projects = site.data.projects | where_exp: "project", "project.published != false" %}
+  {% for p in published_projects %}
     <article class="tile reveal{% if forloop.first %} feature{% endif %}">
       {% include project-image.html project=p position=forloop.index last=forloop.last %}
       <div class="tile-body">

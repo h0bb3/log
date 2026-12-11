@@ -32,11 +32,12 @@ try {
       return [r.left, r.top + scrollY, r.width, r.height];
     }));
     const before = await geometry();
-    assert.equal(before.length, 5);
+    assert.equal(before.length, baseline ? 5 : 4);
+    if (!baseline) assert.equal(await page.$$eval('.bento a', links => links.filter(link => /cliffwing|wingsuit/i.test(link.href + link.textContent)).length), 0, 'unpublished Cliffwing has no project link');
     released = true;
     await Promise.all(pending.map(request => request.continue()));
     const selected = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < before.length; i++) {
       await page.$$eval('.bento .tile', (tiles, i) => tiles[i].scrollIntoView({ behavior: 'instant', block: 'center' }), i);
       await page.waitForFunction(i => { const img = document.querySelectorAll('.bento img')[i]; return img.complete && img.naturalWidth > 0; }, {}, i);
       const data = await page.$$eval('.bento img', (imgs, i) => {

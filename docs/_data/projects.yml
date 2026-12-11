@@ -1,4 +1,5 @@
-# Live projects on the front page. The first one is the big tile.
+# Projects for the front page; published: false keeps an entry off the site.
+# The first published project is the big tile.
 - name: Butterfly Meadow
   kind: WebGPU · browser
   blurb: A fantasy meadow seen through the senses of a butterfly. Scent, pheromones and UV light drawn as particles in the wind. Wind, leaves and birdsong all synthesized. One 224 KB file, everything procedural.
@@ -56,6 +57,7 @@
   cta: Open it
 
 - name: Cliffwing
+  published: false
   kind: WebGPU · WebXR
   blurb: Leap from an alpine cliff and carve through granite ravines, pine forests and glacial fjords in a wingsuit. WebGPU on desktop, 72 Hz WebGL2 with fixed foveation on Quest. One 176 KB file, everything procedural.
   url: https://h0bb3.github.io/log/wingsuit/

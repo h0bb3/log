@@ -17,3 +17,11 @@ include:
   - "**/*.wasm"
   - "**/*.js"
   - "assets/wasm-demos/"
+
+# Cliffwing is temporarily unpublished; retain its source/assets in the repo.
+exclude:
+  - wingsuit/
+  - assets/img/cliffwing-hero.jpg
+  - assets/img/projects/cliffwing-hero-480.webp
+  - assets/img/projects/cliffwing-hero-960.webp
+  - assets/img/projects/cliffwing-hero-1600.webp
