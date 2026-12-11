@@ -7,6 +7,40 @@ import sys
 from urllib.parse import unquote, urljoin, urlsplit
 
 
+def srcset_urls(value):
+    """Extract candidate URLs using HTML's srcset token boundaries.
+
+    Commas inside a URL (notably a data URL) are not separators. A trailing
+    comma ends a descriptorless URL; otherwise consume descriptors up to the
+    next comma outside parentheses. Descriptor validation belongs to the browser.
+    https://html.spec.whatwg.org/multipage/images.html#parsing-a-srcset-attribute
+    """
+    whitespace = ' \t\n\r\f'
+    position = 0
+    while position < len(value):
+        while position < len(value) and value[position] in whitespace + ',':
+            position += 1
+        start = position
+        while position < len(value) and value[position] not in whitespace:
+            position += 1
+        url = value[start:position]
+        if not url:
+            break
+        yield url.rstrip(',')
+        if url.endswith(','):
+            continue
+        in_parentheses = False
+        while position < len(value):
+            char = value[position]
+            position += 1
+            if char == ')' and in_parentheses:
+                in_parentheses = False
+            elif char == '(':
+                in_parentheses = True
+            elif char == ',' and not in_parentheses:
+                break
+
+
 class Links(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -28,6 +62,11 @@ class Links(HTMLParser):
             if self.base is None:
                 self.base = dict(attrs).get('href')
         for attr, value in attrs:
+            if attr == 'srcset' and value is not None and (
+                    tag == 'img' or (tag == 'source' and
+                                    any(parent == 'picture' for parent, _ in self.parents))):
+                self.links.extend((self.getpos()[0], tag, attr, url)
+                                  for url in srcset_urls(value))
             if (attr in ('src', 'href', 'poster') or
                 (attr == 'data-src' and comparison_button)) and value is not None:
                 self.links.append((self.getpos()[0], tag, attr, value.strip()))
@@ -55,6 +94,7 @@ def main():
     errors = []
     checked = 0
     comparison_sources = 0
+    srcset_sources = 0
     pages = sorted(path for path in root.rglob('*') if path.suffix.lower() in ('.html', '.htm') and path.is_file())
     for page in pages:
         relative = page.relative_to(root).as_posix()
@@ -79,6 +119,7 @@ def main():
                 continue
             checked += 1
             comparison_sources += attr == 'data-src'
+            srcset_sources += attr == 'srcset'
             problem = None
             if not in_site:
                 problem = f'outside baseurl {baseurl}'
@@ -97,7 +138,7 @@ def main():
     for comment_id, files in sorted(duplicates.items(), key=lambda item: item[0]):
         print(f'ERROR duplicate comments_id {comment_id}: {", ".join(files)}')
     print(f'Checked {len(pages)} HTML files, {checked} local references '
-          f'(including {comparison_sources} comparison data-src); '
+          f'(including {comparison_sources} comparison data-src, {srcset_sources} srcset candidates); '
           f'{len(errors)} broken references, {len(duplicates)} duplicate comments_id groups.')
     return 1 if errors or duplicates else 0
 
