@@ -1,17 +1,27 @@
 {% assign issues_repo = site.issues_repo %}
 {% assign issue_id = include.issue_id %}
 {% capture thread_title %}Comments: {{ page.title }}{% endcapture %}
-<section class="comments" id="comments" data-repo="{{ issues_repo }}" data-issue="{{ issue_id }}" data-title="{{ thread_title | escape }}" data-url="{{ page.url | absolute_url }}">
+<section class="comments" id="comments" data-state="idle" data-repo="{{ issues_repo }}" data-issue="{{ issue_id }}" data-title="{{ thread_title | escape }}" data-url="{{ page.url | absolute_url }}">
   <div class="comments-head">
     <h2>Comments <span class="count"></span></h2>
     <a class="btn" href="{% if issue_id %}https://github.com/{{ issues_repo }}/issues/{{ issue_id }}{% else %}https://github.com/{{ issues_repo }}/issues{% endif %}">Comment on GitHub <span class="arr" aria-hidden="true">→</span></a>
   </div>
-  <div class="comments-body"><p class="muted">Loading comments…</p></div>
+  <p class="comments-status muted" role="status">Loading comments…</p>
+  <div class="comments-body"></div>
+  <button class="btn comments-retry" type="button" hidden>Try again</button>
 </section>
 <script type="module">
 // Comments live in a GitHub issue. GitHub returns them as sanitised HTML, so no libraries are needed.
 const sec = document.getElementById('comments');
 const body = sec.querySelector('.comments-body');
+const status = sec.querySelector('.comments-status');
+const count = sec.querySelector('.count');
+const btn = sec.querySelector('.comments-head .btn');
+const retry = sec.querySelector('.comments-retry');
+const { repo, title, url } = sec.dataset;
+let issue = sec.dataset.issue;
+let loading = false;
+const threadURL = number => `https://github.com/${repo}/issues/${number}`;
 const rel = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 const ago = d => {
   const s = (new Date(d) - Date.now()) / 1000;
@@ -20,39 +30,128 @@ const ago = d => {
   return 'just now';
 };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-new IntersectionObserver(async ([e], io) => {
-  if (!e.isIntersecting) return;
-  io.disconnect();
+const failure = kind => Object.assign(new Error(kind), { kind });
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const validIssue = item => record(item) && typeof item.title === 'string' && Number.isSafeInteger(item.number) && item.number > 0;
+const validComment = comment => record(comment) && typeof comment.body_html === 'string' &&
+  typeof comment.created_at === 'string' && Number.isFinite(Date.parse(comment.created_at)) &&
+  (comment.user === null || (record(comment.user) && typeof comment.user.login === 'string' &&
+    typeof comment.user.html_url === 'string' && typeof comment.user.avatar_url === 'string'));
+
+async function getJSON(endpoint, signal) {
+  let response;
   try {
-    const { repo, title, url } = sec.dataset, btn = sec.querySelector('.btn');
-    let issue = sec.dataset.issue;
-    if (!issue) {  // no comments_id in the post: find the thread by its title, or offer to start it
+    response = await fetch(endpoint, { signal, headers: { Accept: 'application/vnd.github.html+json' } });
+  } catch {
+    throw failure(signal.aborted ? 'timeout' : 'network');
+  }
+  if (!response.ok) {
+    if (response.status === 429 || (response.status === 403 &&
+      (response.headers.get('X-RateLimit-Remaining') === '0' || response.headers.has('Retry-After')))) throw failure('limit');
+    if (response.status === 403) throw failure('forbidden');
+    throw failure('http');
+  }
+  try { return { data: await response.json(), response }; }
+  catch { throw failure(signal.aborted ? 'timeout' : 'invalid'); }
+}
+
+async function loadComments() {
+  if (loading) return;
+  const restoreFocus = document.activeElement === retry;
+  loading = true;
+  retry.disabled = true;
+  sec.dataset.state = 'loading';
+  sec.setAttribute('aria-busy', 'true');
+  status.textContent = 'Loading comments…';
+  count.textContent = '';
+  body.replaceChildren();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  try {
+    if (!issue) {
       const q = encodeURIComponent(`repo:${repo} is:issue in:title "${title}"`);
-      const s = await (await fetch(`https://api.github.com/search/issues?q=${q}`)).json();
-      const hit = (s.items || []).find(i => i.title === title);
+      const { data: search, response } = await getJSON(`https://api.github.com/search/issues?q=${q}&per_page=100`, controller.signal);
+      if (!record(search) || !Array.isArray(search.items) || !search.items.every(validIssue) ||
+        !Number.isSafeInteger(search.total_count) || search.total_count < search.items.length ||
+        typeof search.incomplete_results !== 'boolean') throw failure('invalid');
+      const hit = search.items.find(item => item.title === title);
       if (!hit) {
+        // A truncated/incomplete search cannot prove that the thread is absent.
+        if (search.incomplete_results || search.total_count > search.items.length ||
+          /\brel\s*=\s*"?next\b/i.test(response.headers.get('Link') || '')) throw failure('incomplete');
         btn.href = `https://github.com/${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('Comments for ' + url)}`;
-        body.innerHTML = '<p class="muted">No comments yet. Be the first.</p>'; return;
+        status.textContent = 'No comment thread yet. Start one on GitHub.';
+        sec.dataset.state = 'missing';
+        return;
       }
-      issue = hit.number; btn.href = hit.html_url;
+      // Retain a discovered thread across retries, even if its comments fail.
+      issue = hit.number;
+      btn.href = threadURL(issue);
     }
-    const r = await fetch(`https://api.github.com/repos/${repo}/issues/${issue}/comments?per_page=100`, { headers: { Accept: 'application/vnd.github.html+json' } });
-    if (!r.ok) throw r.status;
-    const list = await r.json();
-    sec.querySelector('.count').textContent = list.length ? list.length : '';
-    if (!list.length) { body.innerHTML = '<p class="muted">No comments yet. Be the first.</p>'; return; }
+    const { data: list, response } = await getJSON(`https://api.github.com/repos/${repo}/issues/${issue}/comments?per_page=100`, controller.signal);
+    if (!Array.isArray(list) || !list.every(validComment)) throw failure('invalid');
+    const more = list.length >= 100 || /\brel\s*=\s*"?next\b/i.test(response.headers.get('Link') || '');
+    if (!list.length) {
+      if (more) throw failure('invalid');
+      status.textContent = 'No comments yet. Be the first.';
+      sec.dataset.state = 'empty';
+      return;
+    }
     const ol = el('ol', 'comment-list');
     for (const c of list) {
       const li = el('li', 'comment'), h = el('header');
-      const img = el('img'); img.src = c.user.avatar_url + '&s=56'; img.alt = ''; img.width = img.height = 28;
-      const a = el('a', null, c.user.login); a.href = c.user.html_url;
+      if (c.user) {
+        const img = el('img'); img.src = c.user.avatar_url + '&s=56'; img.alt = ''; img.width = img.height = 28;
+        const a = el('a', null, c.user.login); a.href = c.user.html_url;
+        h.append(img, a);
+      } else h.append(el('span', null, 'Deleted user'));
       const t = el('time', null, ago(c.created_at)); t.dateTime = c.created_at;
-      h.append(img, a, t);
+      h.append(t);
       if (c.author_association === 'OWNER') h.append(el('span', 'badge', 'Author'));
       const b = el('div', 'comment-text'); b.innerHTML = c.body_html;
       li.append(h, b); ol.append(li);
     }
     body.replaceChildren(ol);
-  } catch { body.innerHTML = '<p class="muted">Could not load the comments right now.</p>'; }
-}, { rootMargin: '300px' }).observe(sec);
+    count.textContent = more ? `${list.length} shown` : list.length;
+    status.textContent = more ? `Showing the first ${list.length} comments.` : '';
+    if (more) {
+      const p = el('p'), link = el('a', 'comments-more', 'Continue on GitHub to read the full thread →');
+      link.href = threadURL(issue);
+      status.append(' ', link.cloneNode(true));
+      p.append(link); body.append(p);
+    }
+    sec.dataset.state = 'ready';
+  } catch (error) {
+    const messages = {
+      limit: 'GitHub’s request limit has been reached. Please try again later.',
+      forbidden: 'GitHub is not allowing comment requests right now. Please try again later.',
+      network: 'Could not reach GitHub. Check your connection and try again.',
+      timeout: 'GitHub took too long to respond. Please try again.',
+      invalid: 'GitHub returned an unexpected response. Please try again.',
+      incomplete: 'Could not finish searching for the comment thread. Please try again or check GitHub.'
+    };
+    status.textContent = messages[error.kind] || 'Could not load the comments from GitHub right now. Please try again.';
+    sec.dataset.state = 'error';
+  } finally {
+    clearTimeout(timeout);
+    loading = false;
+    sec.setAttribute('aria-busy', 'false');
+    retry.disabled = false;
+    retry.hidden = sec.dataset.state !== 'error';
+    // Disabling a focused button can move focus to body before the request ends.
+    // Restore it only if the reader has not chosen another control meanwhile.
+    if (restoreFocus && (document.activeElement === retry || document.activeElement === document.body)) {
+      (retry.hidden ? btn : retry).focus();
+    }
+  }
+}
+
+retry.addEventListener('click', loadComments);
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    loadComments();
+  }, { rootMargin: '300px' }).observe(sec);
+} else loadComments();
 </script>

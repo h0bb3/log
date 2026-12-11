@@ -302,6 +302,9 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .comments-head h2 { font: 700 1.25rem var(--mono); letter-spacing: -.03em; margin: 0; }
 .comments-head h2::before { content: "❯ "; color: var(--green); }
 .comments-head .count { color: var(--muted); font-weight: 500; }
+.comments-retry { border: 0; min-height: 44px; cursor: pointer; }
+.comments-retry:disabled { opacity: .65; cursor: wait; }
+.comments-retry[hidden] { display: none; }
 .muted { color: var(--muted); }
 .comment-list { list-style: none; padding: 0; margin: 1.3rem 0 0; display: grid; gap: var(--gap); }
 .comment { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 1rem 1.2rem; }
