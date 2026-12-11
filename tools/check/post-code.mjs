@@ -53,7 +53,7 @@ try {
     const { page, errors } = await open(width);
     assert.equal(await page.$$('.post-code-bar button').then(x => x.length), 3);
     await clickCode(page, copy, true);
-    await page.waitForFunction(() => document.querySelector('.post-code-status').textContent === 'Copied!', { timeout: 5000 }).catch(async error => {
+    await page.waitForFunction(() => document.querySelector('.post-code-status').textContent === 'copied ✓', { timeout: 5000 }).catch(async error => {
       console.log(await page.evaluate(async () => ({ status: document.querySelector('.post-code-status').textContent, focused: document.activeElement.outerHTML, write: (await navigator.permissions.query({ name: 'clipboard-write' })).state })));
       throw error;
     });
@@ -61,7 +61,7 @@ try {
     assert(await page.evaluate(() => document.activeElement.matches('.post-code-bar button')));
     for (const selector of ['#rouge', '#long']) {
       await clickCode(page, selector);
-      await page.waitForFunction(selector => document.querySelector(selector).parentElement.querySelector('[role=status]').textContent === 'Copied!', {}, selector);
+      await page.waitForFunction(selector => document.querySelector(selector).parentElement.querySelector('[role=status]').textContent === 'copied ✓', {}, selector);
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.$eval(selector, el => el.textContent));
     }
     assert(await page.$$eval('.post-code', hosts => hosts.every(host => {
@@ -108,7 +108,7 @@ try {
       assert.equal(buttons.length, raw.length);
       for (let i = 0; i < buttons.length; i++) {
         await buttons[i].click();
-        await page.waitForFunction(index => document.querySelectorAll('.post-code-status')[index].textContent === 'Copied!', {}, i);
+        await page.waitForFunction(index => document.querySelectorAll('.post-code-status')[index].textContent === 'copied ✓', {}, i);
         assert.deepEqual(Buffer.from(await page.evaluate(() => navigator.clipboard.readText())), Buffer.from(raw[i]));
       }
     } else {

@@ -1,15 +1,26 @@
 .post-image-open { cursor: zoom-in; }
 .post-image-open:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-.post-image-viewer { width: min(80rem, calc(100vw - 1rem)); height: min(60rem, calc(100dvh - 1rem)); max-width: none; max-height: calc(100dvh - 1rem); padding: .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); overflow: hidden; }
-.post-image-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .6rem; }
-.post-image-viewer::backdrop { background: #000c; }
-.post-image-controls { display: flex; flex-wrap: wrap; gap: .35rem; }
-.post-image-controls button { min-width: 44px; min-height: 44px; padding: .35rem .65rem; border: 1px solid var(--line); border-radius: 5px; background: var(--card); color: var(--fg); font: inherit; font-size: .9rem; cursor: pointer; }
-.post-image-controls button:disabled { opacity: .5; cursor: default; }
-.post-image-stage { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--bg-deep); border-radius: 5px; }
+/* A full-screen lightbox, always dark: the image gets the whole screen, controls stay small. */
+.post-image-viewer { color-scheme: dark; position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: rgb(10 11 16 / .9); color: var(--fg); overflow: hidden;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.post-image-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.post-image-viewer::backdrop { background: rgb(0 0 0 / .85); }
+.post-image-controls { display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: max(.4rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) .4rem max(.5rem, env(safe-area-inset-left)); }
+.post-image-zoom { display: flex; gap: .25rem; }
+.post-image-controls button { min-width: 44px; min-height: 44px; padding: 0 .55rem; border: 1px solid var(--line); border-radius: 6px;
+  background: rgb(22 22 30 / .7); color: var(--fg); font: 500 .85rem/1 var(--mono); cursor: pointer; transition: color .2s, border-color .2s; }
+.post-image-controls button:hover:not(:disabled) { color: var(--cyan); border-color: var(--cyan); }
+.post-image-controls button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.post-image-controls [data-action="in"], .post-image-controls [data-action="out"] { font-size: 1.15rem; }
+.post-image-controls [data-action="close"] { border-color: transparent; background: none; font: 300 1.9rem/1 var(--sans); }
+.post-image-controls button:disabled { opacity: .4; cursor: default; }
+.post-image-stage { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .post-image-canvas { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; padding: 12px; }
 .post-image-viewer img { display: block; max-width: none; object-fit: contain; }
 .post-image-viewer img[hidden] { display: none; }
-.post-image-description { max-height: 25dvh; overflow: auto; font-size: .85rem; line-height: 1.4; overflow-wrap: anywhere; }
+.post-image-description { width: min(100%, 48rem); max-height: 25dvh; margin-inline: auto; overflow: auto;
+  padding: .5rem max(1rem, env(safe-area-inset-left)) max(.8rem, env(safe-area-inset-bottom)); font-size: .85rem; line-height: 1.45; overflow-wrap: anywhere; color: var(--fg); }
 .post-image-description p { margin: 0; }
-.post-image-status { color: var(--muted); margin-top: .3rem !important; }
+.post-image-status { color: var(--muted); margin-top: .3rem !important; font: .72rem/1.4 var(--mono); }

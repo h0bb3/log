@@ -4,7 +4,7 @@ title:  "S4RdM3X"
 author: "h0bb3"
 comments_id: 11
 description: "What does the acronym really mean?!?!"
-tags: "joss publication open source"
+tags: "joss publication open-source"
 ---
 
 Finally, [my open source project](https://github.com/tobias-dv-lnu/s4rdm3x) has been accepted for publication in the [Journal of Open Souce Software](https://joss.theoj.org/). Actually kind of proud as it has been a number of years of work resulting in that code. So it was nice that it was accepted. One interesting aspect is the flow of working with the review process as a Github issue. This was also supported by a bot that did a lot of the administrative tasks. Good stuff.

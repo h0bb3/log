@@ -79,7 +79,8 @@
     results.replaceChildren(fragment);
     status.textContent = matches.length
       ? `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}${state.q ? ` matching “${state.q}”` : ''}${state.tag ? ` tagged “${state.tag}”` : ''}.`
-      : '0 posts match these words and tag. Try fewer words or another tag.';
+      : `0 posts${state.q ? ` match “${state.q}”` : ''}${state.tag ? ` tagged “${state.tag}”` : ''}. ${
+        state.q && state.tag ? 'Try fewer words or another tag.' : state.q ? 'Try fewer or different words.' : 'Choose another tag.'}`;
   }
   function apply() {
     state = { q: query.value.replace(/\s+/gu, ' ').trim().slice(0, 200), tag: tag.value };

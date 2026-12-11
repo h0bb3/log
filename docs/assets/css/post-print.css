@@ -12,6 +12,7 @@
   .post-head { padding: 0 0 1rem; }
   .post-head h1 { font-size: 24pt; letter-spacing: -.025em; }
   .post-head .meta { font-size: 9pt; }
+  .series-pos a { color: #333; }
   .post-head .meta time { color: #333; }
   .post-head .dek { font-size: 12pt; }
   .print-source { display: block; font-size: 8pt; margin-top: .75rem; overflow-wrap: anywhere; }
@@ -25,6 +26,7 @@
   .prose a { color: #111; overflow-wrap: anywhere; }
   .prose a[href^="http"]::after, .print-source a::after { content: " (" attr(href) ")"; font-size: 8pt; font-weight: normal; }
   .prose pre, .prose .highlighter-rouge pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; overflow: visible; max-width: 100%; padding: .6em; border: 1px solid #bbb; font-size: 9pt; line-height: 1.4; break-inside: auto; }
+  .post-code { border: 0; background: none; }
   .prose pre code, .prose pre span { font-size: inherit; color: #111 !important; }
   .prose table { display: table; table-layout: fixed; width: 100%; overflow: visible; font-size: 9pt; }
   .prose th, .prose td { overflow-wrap: anywhere; word-break: break-word; white-space: normal; padding: .35em .5em; border: 1px solid #bbb; font-size: 9pt; }

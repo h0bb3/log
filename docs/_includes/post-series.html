@@ -1,3 +1,10 @@
+{%- comment -%}
+Footer navigation by default; variant='head' renders only the position line for
+the article meta. Both set series_prev_url/series_next_url for the layout, so the
+global pager can omit links that the series already offers.
+{%- endcomment -%}
+{%- assign series_prev_url = nil -%}
+{%- assign series_next_url = nil -%}
 {%- if page.series -%}
   {%- assign series_config = site.data.series[page.series] -%}
   {%- if series_config.name -%}
@@ -17,18 +24,25 @@
       {%- if part.url == page.url -%}{%- assign series_index = forloop.index0 -%}{%- endif -%}
     {%- endfor -%}
     {%- if series_index != nil -%}
-<nav class="post-series" aria-label="{{ series_config.name | escape }} series">
+      {%- if series_index > 0 -%}
+        {%- assign previous_index = series_index | minus: 1 -%}
+        {%- assign previous_part = series_parts[previous_index] -%}
+        {%- assign series_prev_url = previous_part.url -%}
+      {%- endif -%}
+      {%- assign next_index = series_index | plus: 1 -%}
+      {%- assign next_part = series_parts[next_index] -%}
+      {%- if next_part -%}{%- assign series_next_url = next_part.url -%}{%- endif -%}
+      {%- if include.variant == 'head' -%}
+<span class="series-pos"><span aria-hidden="true">·</span> <a href="#post-series">{{ series_config.name | escape }}</a>, part {{ series_index | plus: 1 }} of {{ series_parts.size }}</span>
+      {%- else -%}
+<nav class="post-series" id="post-series" aria-label="{{ series_config.name | escape }} series">
   <p class="series-heading"><strong>{{ series_config.name | escape }}</strong> <span>Part {{ series_index | plus: 1 }} of {{ series_parts.size }}</span></p>
       {%- if series_parts.size > 1 -%}
   <div class="series-links">
-        {%- if series_index > 0 -%}
-          {%- assign previous_index = series_index | minus: 1 -%}
-          {%- assign previous_part = series_parts[previous_index] -%}
+        {%- if series_prev_url -%}
     <a rel="prev" href="{{ previous_part.url | relative_url }}"><small>Previous in series</small>{{ previous_part.title | escape }}</a>
         {%- endif -%}
-        {%- assign next_index = series_index | plus: 1 -%}
-        {%- assign next_part = series_parts[next_index] -%}
-        {%- if next_part -%}
+        {%- if series_next_url -%}
     <a rel="next" href="{{ next_part.url | relative_url }}"><small>Next in series</small>{{ next_part.title | escape }}</a>
         {%- endif -%}
   </div>
@@ -42,6 +56,7 @@
   </details>
       {%- endif %}
 </nav>
+      {%- endif -%}
     {%- endif -%}
   {%- endif -%}
 {%- endif -%}

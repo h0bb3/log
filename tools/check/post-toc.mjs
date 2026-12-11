@@ -85,6 +85,29 @@ try {
       await page.close();
     }
   }
+  {
+    // Wide screens: open, sticky contents in the left margin with the current section marked.
+    const { page, errors } = await newPage(1440);
+    await page.goto(real, { waitUntil: 'networkidle2' });
+    const layout = await page.evaluate(() => {
+      const toc = document.querySelector('.post-toc'), prose = document.querySelector('.prose');
+      const figures = [...prose.querySelectorAll('img, video, .cmp')].map(el => el.getBoundingClientRect()).filter(r => r.width > 0).map(r => r.left);
+      return { open: toc.querySelector('details').open, position: getComputedStyle(toc).position,
+        right: toc.getBoundingClientRect().right, media: Math.min(prose.getBoundingClientRect().left, ...figures) };
+    });
+    assert.equal(layout.open, true);
+    assert.equal(layout.position, 'sticky');
+    assert(layout.right <= layout.media, `contents clear of wide media: ${JSON.stringify(layout)}`);
+    const target = await page.evaluate(() => { const h = document.querySelectorAll('.prose h2')[2]; scrollTo(0, h.getBoundingClientRect().top + scrollY - 120); return h.id; });
+    await page.waitForFunction(id => decodeURIComponent(document.querySelector('.post-toc a[aria-current]')?.hash.slice(1) || '') === id, { timeout: 5000 }, target);
+    assert(await page.$eval('.post-toc', el => { const r = el.getBoundingClientRect(); return r.top >= document.querySelector('.site-head').getBoundingClientRect().bottom && r.bottom <= innerHeight; }), 'sticky contents stay in view');
+    if (shots) await page.screenshot({ path: `${shots}/1440-sidebar.png` });
+    await page.setViewport({ width: 1280, height: 844 });
+    await page.waitForFunction(() => !document.querySelector('.post-toc details').open && !document.querySelector('.post-toc a[aria-current]'));
+    assert.deepEqual(errors, []);
+    console.log('PASS 1440px sticky open contents in the margin, active section; collapses again at 1280px');
+    await page.close();
+  }
   for (const [id, reduced] of [['old-anchor', false], ['section-最後の節', true], ['section-räksmörgås-3', false]]) {
     const { page, errors } = await newPage(390, true, reduced);
     await page.goto(new URL('toc-fixture.html#' + encodeURIComponent(id), base).href, { waitUntil: 'networkidle2' });

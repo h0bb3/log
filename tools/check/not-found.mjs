@@ -47,11 +47,11 @@ try {
       assert.match(await page.$eval('meta[name=description]', el => el.content), /could not be found/);
       assert.deepEqual(await page.$$eval('main .list a', links => links.map(a => a.href)), latest);
       const links = await page.$$eval('main a', links => links.map(a => a.href));
-      assert.equal(links.length, 6);
+      assert.equal(links.length, 7);
       assert(await page.$eval('.site-head', el => getComputedStyle(el).position === 'sticky'), 'stylesheet loads at nested address');
       assert(await page.$$eval('main a', links => links.every(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), 'links fit viewport');
       const visited = new Set();
-      for (let i = 0; i < 22 && visited.size < 6; i++) {
+      for (let i = 0; i < 22 && visited.size < 7; i++) {
         await page.keyboard.press('Tab');
         const focus = await page.evaluate(() => {
           const el = document.activeElement;
@@ -59,7 +59,7 @@ try {
         });
         if (focus) { assert.notEqual(focus.outline, 'none'); visited.add(focus.href); }
       }
-      assert.equal(visited.size, 6, 'every recovery link is keyboard reachable');
+      assert.equal(visited.size, 7, 'every recovery link is keyboard reachable');
       if (width === 390 && !js && path.includes('missing')) {
         await page.screenshot({ path: process.env.NOT_FOUND_SCREENSHOT || '/tmp/log-not-found.png', fullPage: true });
         for (const href of links) {

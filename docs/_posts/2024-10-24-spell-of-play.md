@@ -4,7 +4,7 @@ title:  "Spell of Play Studios"
 description: "a long time ago in a galaxy...."
 author: "h0bb3"
 comments_id: 18
-tags: "programming games game dev development entrepeneur indie"
+tags: "programming games game dev development entrepreneur indie"
 ---
 Okidedokie maybe it does not come as a surprise that I have finally killed the web for Spell of Play Studios. There was basically no activity the last few years and while not expensive the costs do accumulate. The domain redirects to this log so it seems suitable to write some kind of retrospective. Idk how long this will be and maybe I will just continue adding onto it as I remember things.
 

@@ -17,6 +17,7 @@
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'On this page');
   const list = document.createElement('ul');
+  const entries = [];
   let parentItem;
   for (const heading of headings) {
     const label = heading.textContent.replace(/\s+/g, ' ').trim();
@@ -39,6 +40,7 @@
       }
     });
     item.append(link);
+    entries.push({ heading, link });
     if (heading.tagName === 'H3' && parentItem) {
       let children = parentItem.querySelector('ul');
       if (!children) { children = document.createElement('ul'); parentItem.append(children); }
@@ -52,6 +54,32 @@
   details.append(summary, nav);
   host.append(details);
   host.hidden = false;
+
+  // Wide screens show the list open in the margin (CSS makes it sticky) and
+  // mark the section being read; phones keep the compact closed details.
+  const wide = matchMedia('(min-width: 1400px)');
+  let current = null, queued = false;
+  function mark() {
+    queued = false;
+    let active = null;
+    if (wide.matches) {
+      const line = innerHeight * .3;
+      for (const entry of entries) {
+        if (entry.heading.getBoundingClientRect().top <= line) active = entry; else break;
+      }
+    }
+    if (active === current) return;
+    current?.link.removeAttribute('aria-current');
+    current = active;
+    if (!active) return;
+    active.link.setAttribute('aria-current', 'location');
+    const link = active.link.getBoundingClientRect(), box = host.getBoundingClientRect();
+    if (link.top < box.top || link.bottom > box.bottom) host.scrollTop += link.top - box.top - box.height / 3;
+  }
+  function layout() { details.open = wide.matches; mark(); }
+  layout();
+  wide.addEventListener?.('change', layout);
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
 
   // Newly assigned IDs must also work on the very first fragment navigation.
   let fragment;

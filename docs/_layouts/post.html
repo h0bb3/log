@@ -13,6 +13,7 @@ layout: default
     <p class="meta">
       <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>
       <span class="read-time"><span aria-hidden="true">·</span> {{ minutes }} min read</span>
+      {% include post-series.html variant='head' %}
     </p>
     <h1>{{ page.title }}</h1>
     {% if page.description %}<p class="dek">{{ page.description }}</p>{% endif %}
@@ -28,10 +29,17 @@ layout: default
   <footer class="post-foot wrap">
     {% include post-series.html %}
     {% include comments.html issue_id=page.comments_id %}
+    {%- comment -%}Series neighbours are already offered above; do not repeat them as Older/Newer.{%- endcomment -%}
+    {%- assign pager_prev = page.previous -%}
+    {%- assign pager_next = page.next -%}
+    {%- if pager_prev and pager_prev.url == series_prev_url -%}{%- assign pager_prev = nil -%}{%- endif -%}
+    {%- if pager_next and pager_next.url == series_next_url -%}{%- assign pager_next = nil -%}{%- endif -%}
+    {%- if pager_prev or pager_next %}
     <nav class="pager" aria-label="More posts">
-      {% if page.previous %}<a class="prev" href="{{ page.previous.url | relative_url }}"><small>Older</small>{{ page.previous.title }}</a>{% else %}<span></span>{% endif %}
-      {% if page.next %}<a class="next" href="{{ page.next.url | relative_url }}"><small>Newer</small>{{ page.next.title }}</a>{% endif %}
+      {% if pager_prev %}<a class="prev" href="{{ pager_prev.url | relative_url }}"><small>Older</small>{{ pager_prev.title }}</a>{% else %}<span></span>{% endif %}
+      {% if pager_next %}<a class="next" href="{{ pager_next.url | relative_url }}"><small>Newer</small>{{ pager_next.title }}</a>{% endif %}
     </nav>
+    {%- endif %}
   </footer>
 </article>
 <script src="{{ '/assets/js/post-toc.js' | relative_url }}" defer></script>

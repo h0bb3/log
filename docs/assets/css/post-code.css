@@ -1,9 +1,21 @@
-/* The toolbar never covers code or moves with its horizontal scrollbar. */
-.post-code { min-width: 0; margin: 1.25rem 0; }
-.post-code-bar { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; margin-bottom: .35rem; }
-.post-code-bar button { flex: 0 0 auto; min-height: 44px; padding: .35rem .85rem; border: 1px solid var(--line); border-radius: 6px; background: var(--code-bg); color: var(--fg); font: inherit; cursor: pointer; }
-.post-code-bar button:focus-visible, .post-code pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.post-code-status { font-size: .85rem; color: var(--muted); line-height: 1.4; }
-.prose .post-code pre { margin: 0; }
+/* Code blocks read as one terminal window: a title bar (dots, language, copy)
+   fixed above the code. The bar never covers code or moves with its horizontal scrollbar. */
+.post-code { min-width: 0; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--code-bg); }
+.prose .highlighter-rouge .post-code { margin: 0; }
+.post-code-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; min-height: 2.5rem; padding: 0 .35rem 0 1rem;
+  border-bottom: 1px solid var(--line); border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0; background: color-mix(in oklab, var(--code-bg) 55%, var(--card)); font: .74rem/1.4 var(--mono); color: var(--muted); }
+.post-code-bar::before { content: ""; flex: 0 0 auto; width: .6rem; height: .6rem; margin-right: 2rem; border-radius: 50%;
+  background: var(--red); box-shadow: 1rem 0 var(--orange), 2rem 0 var(--green); opacity: .8; }
+.post-code-lang { flex: 0 0 auto; color: var(--faint); letter-spacing: .02em; }
+.post-code-status { flex: 1 1 8rem; order: 3; text-align: right; color: var(--muted); }
+.post-code-status.is-copied { color: var(--green); }
+.post-code-status:empty { flex-basis: 0; }
+.post-code-bar button { flex: 0 0 auto; order: 4; min-height: 2rem; margin-left: auto; padding: .2rem .6rem; border: 1px solid transparent; border-radius: 5px;
+  background: none; color: var(--muted); font: 500 .74rem/1 var(--mono); letter-spacing: .02em; cursor: pointer; transition: color .2s, border-color .2s; }
+.post-code-bar button:hover { color: var(--cyan); border-color: var(--line); }
+.post-code-bar button:focus-visible, .post-code pre:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) { .post-code-bar button { min-height: 44px; min-width: 44px; } }
+/* The manual-copy instruction is longer than the bar: give it its own line. */
+.post-code-status:not(:empty):not(.is-copied) { flex-basis: 100%; order: 5; padding: 0 .65rem .5rem 0; text-align: left; font-family: var(--sans); font-size: .82rem; }
+.prose .post-code pre, .prose .highlighter-rouge .post-code pre { margin: 0; padding: .9rem 1.15rem; border: 0; border-radius: 0; background: none; }
 .prose .highlighter-rouge:has(.post-code)::before { display: none; }
-.prose .highlighter-rouge .post-code pre { padding-top: 1rem; }

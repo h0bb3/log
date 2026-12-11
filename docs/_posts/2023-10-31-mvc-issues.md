@@ -3,7 +3,7 @@ layout: post
 title:  "MVC Problems"
 description: "Model View Controller and common issues"
 author: "h0bb3"
-tags: "programming coding dev archtecture MVC"
+tags: "programming coding dev architecture mvc"
 ---
 
 The model-view-controller (MVC) architectural pattern comes in many flavors and each implementation of it has its own specific structure. This discussion is geared towards a quite strict interpretation where the view is passive, and we have a supervising controller. In the end, I hope that you may find some ideas and pointers to take home though your particulars may indeed be different.

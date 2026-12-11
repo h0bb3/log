@@ -23,7 +23,14 @@ try {
     for (const [rel, target] of [['prev', chain[index - 1]], ['next', chain[index + 1]]]) {
       assert.deepEqual(await page.$$eval(`.post-series [rel="${rel}"]`, els => els.map(el => el.href)), target ? [new URL(target, base).href] : []);
     }
-    assert.equal((await page.$$('.post-foot > .pager[aria-label="More posts"]')).length, 1);
+    // The global pager keeps only Older/Newer links that the series does not already offer.
+    const seriesTargets = await page.$$eval('.post-series [rel]', els => els.map(el => el.href));
+    const pagerTargets = await page.$$eval('.post-foot > .pager[aria-label="More posts"] a', els => els.map(el => el.href));
+    assert(pagerTargets.every(href => !seriesTargets.includes(href)), `pager repeats series: ${pagerTargets}`);
+    assert.equal(await page.$$eval('.post-foot > .pager', els => els.every(el => el.querySelector('a'))), true, 'no empty pager');
+    assert.match(await page.$eval('.post-head .meta .series-pos', el => el.textContent), new RegExp(`Iron Tide, part ${index + 1} of 9`));
+    assert.equal(await page.$eval('.post-head .series-pos a', el => el.getAttribute('href')), '#post-series');
+    assert.equal(await page.$eval('#post-series', el => el.matches('nav.post-series')), true);
     assert(await page.$$eval('.post-toc a', links => links.every(el => document.querySelector('.prose').contains(document.getElementById(decodeURIComponent(el.hash.slice(1)))))));
     await page.focus('.post-series summary');
     await page.keyboard.press('Enter');
@@ -37,7 +44,7 @@ try {
       await page.screenshot({ path: `${shots}/part-${index + 1}.png` });
     }
     assert.deepEqual(errors, []);
-    console.log(`PASS part ${index + 1}: real title/URL chain, global pager, TOC exclusion, keyboard and bounds`);
+    console.log(`PASS part ${index + 1}: real title/URL chain, deduplicated pager, head position, TOC exclusion, keyboard and bounds`);
     await page.close();
   }
   const page = await browser.newPage();

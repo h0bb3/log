@@ -6,14 +6,17 @@ permalink: /404.html
 sitemap: false
 ---
 <section class="page-head wrap" aria-labelledby="not-found-title">
-  <p class="meta">404</p>
+  <p class="eyebrow not-found-cmd"><span class="ps" aria-hidden="true">❯</span><span>cd <span class="path" data-missing-path>this-page</span></span></p>
+  <p class="not-found-err">cd: no such file or directory <span>· 404</span></p>
   <h1 id="not-found-title">Page not found</h1>
   <p>This link may be old, or the address may have a typo. There is still plenty to explore.</p>
   <nav class="actions" aria-label="Find your way back">
     <a class="btn" href="{{ '/' | relative_url }}">Home</a>
+    <a href="{{ '/search.html' | relative_url }}">Search posts</a>
     <a href="{{ '/' | relative_url }}#archive">Archive by year</a>
     <a href="{{ '/tags.html' | relative_url }}">Browse tags</a>
   </nav>
+  <script>try { document.querySelector('[data-missing-path]').textContent = decodeURI(location.pathname); } catch {}</script>
 </section>
 <section class="wrap" aria-labelledby="latest-posts-title">
   <h2 id="latest-posts-title" class="section-title">Latest posts</h2>

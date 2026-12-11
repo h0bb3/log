@@ -224,6 +224,10 @@ p, li { text-wrap: pretty; }
 .tags small { opacity: .7; margin-left: .3rem; }
 .page-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.5rem; }
 .page-head h1 { font: 800 clamp(2.4rem, 6vw, 4rem)/1 var(--mono); letter-spacing: -.05em; margin: 0; }
+/* 404: the missing address as a failed shell command */
+.not-found-cmd { max-width: 100%; overflow-wrap: anywhere; line-height: 1.4; }
+.not-found-err { margin: .7rem 0 1.4rem; font: .82rem/1.5 var(--mono); color: var(--red); }
+.not-found-err span { color: var(--faint); }
 
 /* ---------- post ---------- */
 .post-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.2rem; }

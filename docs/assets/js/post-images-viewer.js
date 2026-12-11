@@ -10,11 +10,13 @@
   dialog.className = 'post-image-viewer';
   dialog.setAttribute('aria-label', 'Image viewer');
   dialog.innerHTML = `<div class="post-image-controls">
-    <button type="button" data-action="close" autofocus>Close</button>
-    <button type="button" data-action="in" disabled aria-label="Zoom in">+</button>
-    <button type="button" data-action="out" disabled aria-label="Zoom out">−</button>
-    <button type="button" data-action="fit" disabled>Fit</button>
-    <button type="button" data-action="original" disabled>Original size</button>
+    <div class="post-image-zoom" role="group" aria-label="Zoom">
+      <button type="button" data-action="out" disabled aria-label="Zoom out" title="Zoom out">−</button>
+      <button type="button" data-action="in" disabled aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" data-action="fit" disabled aria-label="Fit to screen" title="Fit to screen">fit</button>
+      <button type="button" data-action="original" disabled aria-label="Original size" title="Original size">1:1</button>
+    </div>
+    <button type="button" data-action="close" autofocus aria-label="Close" title="Close (Esc)">×</button>
   </div>
   <div class="post-image-stage" tabindex="0" aria-label="Image area. Scroll or swipe to pan when zoomed.">
     <div class="post-image-canvas"><img alt="" hidden></div>

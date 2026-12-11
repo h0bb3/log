@@ -4,7 +4,7 @@ title:  "Solana Program Accounts"
 description: "Wait a minute.... this seems like C++..."
 author: "h0bb3"
 comments_id: 16
-tags: "programming coding dev Solana blockchain account"
+tags: "programming coding dev solana blockchain account"
 ---
 
 Solana uses the concept of an account to store data on the blockchain. You can basically think of it as a file (adapted to live on the blockchain and not on your hard drive) if you prefer that. In this post, I will explore Solana programs from an accounts perspective. Programs can live on the blockchain (i.e. smart contracts) and programs themselves are data (the program code). Programs are also stored as accounts. When doing something on a blockchain, e.g. creating an account, this has an incurred cost. The cost is used to make the economics of the chain viable (you can compare it to hosting on a server, it will cost you some money). When I deployed my small program the cost was approximately 2.7 SOL. In Solana this is called rent - but actually, it is a one-time fee based (if you deposit enough SOL you become rent exempt and this is actually the only way at this point) on the size of the account allocated.
