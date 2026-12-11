@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Run the article and search browser suites against a real /log/ preview.
+#
+#   tools/check/browser.sh [suite...]        (default: every suite below)
+#
+# Suites: search post-code post-images-viewer post-toc post-series post-print
+# not-found, plus selftest-fail (a deliberately failing fixture, never in the
+# default list). Needs the locked Ruby bundle (README), Node 22.12+ with
+# `npm ci --prefix tools/check`, Python 3 with PyMuPDF for post-print, and
+# Chromium at $CLIFFWING_CHROMIUM (default /usr/bin/chromium).
+#
+# Environment:
+#   BROWSER_ARTIFACTS  logs, screenshots, PDFs and summary.txt (default $TMPDIR/log-browser)
+#   BROWSER_PORT       port of this script's own preview server (default 18780)
+#   BROWSER_TIMEOUT    seconds per suite before it is killed (default 900)
+#   BROWSER_PREVIEW    an already built preview directory containing log/; skips the build
+#
+# Every suite's output goes straight to its own log file (no pipe can hide an
+# exit status); the script exits 1 if any suite failed or timed out, 2 if the
+# preview could not be built or served.
+set -uo pipefail
+
+check_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$check_dir/../.." && pwd)
+artifacts=${BROWSER_ARTIFACTS:-${TMPDIR:-/tmp}/log-browser}
+port=${BROWSER_PORT:-18780}
+limit=${BROWSER_TIMEOUT:-900}
+all=(search post-code post-images-viewer post-toc post-series post-print not-found)
+suites=("$@")
+[ ${#suites[@]} -gt 0 ] || suites=("${all[@]}")
+
+mkdir -p "$artifacts"
+artifacts=$(cd -- "$artifacts" && pwd)
+work=$(mktemp -d "${TMPDIR:-/tmp}/log-browser-work.XXXXXX")
+server=
+cleanup() {
+  if [ -n "$server" ]; then kill "$server" 2>/dev/null; wait "$server" 2>/dev/null; fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+reachable() {
+  python3 - "$1" <<'PY'
+import sys, urllib.request
+try:
+    urllib.request.urlopen(sys.argv[1], timeout=2)
+except Exception:
+    sys.exit(1)
+PY
+}
+
+base="http://127.0.0.1:$port/log/"
+preview=${BROWSER_PREVIEW:-$work/preview}
+if [ -z "${BROWSER_PREVIEW:-}" ]; then
+  if ! "$check_dir/jekyll.sh" build --source "$repo/docs" --destination "$preview/log" \
+      --baseurl /log --disable-disk-cache > "$artifacts/jekyll.log" 2>&1; then
+    echo "FAIL preview build; see $artifacts/jekyll.log"; tail -20 "$artifacts/jekyll.log"; exit 2
+  fi
+fi
+if reachable "$base"; then
+  echo "FAIL port $port already serves something; set BROWSER_PORT"; exit 2
+fi
+python3 -m http.server "$port" --bind 127.0.0.1 --directory "$preview" > "$artifacts/http.log" 2>&1 &
+server=$!
+for _ in $(seq 50); do reachable "$base" && break; sleep 0.2; done
+if ! reachable "$base"; then
+  echo "FAIL preview server on $base; see $artifacts/http.log"; exit 2
+fi
+
+node_suite() {  # node_suite SCRIPT [ARGS...]: one browser run, bounded by the timeout
+  timeout --kill-after=15 "$limit" node "$check_dir/$1" "${@:2}"
+}
+
+run() {
+  local name=$1 out="$artifacts/$1"
+  mkdir -p "$out"
+  case $name in
+    search)
+      python3 "$check_dir/search-index.py" --output "$out/search-fixture.json" &&
+      SEARCH_FIXTURE_INDEX="$out/search-fixture.json" SEARCH_SCREENSHOT_DIR="$out" node_suite search.mjs "$base" ;;
+    post-code) CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" ;;
+    post-images-viewer) VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" ;;
+    post-toc) TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" ;;
+    post-series)
+      python3 "$check_dir/post-series.py" &&
+      SERIES_SCREENSHOT_DIR="$out" node_suite post-series.mjs "$base" ;;
+    post-print)
+      PRINT_ARTIFACT_DIR="$out" node_suite post-print.mjs "$base" &&
+      python3 "$check_dir/post-print-pdf.py" "$out" ;;
+    not-found) NOT_FOUND_SCREENSHOT="$out/not-found.png" node_suite not-found.mjs --site-dir "$preview/log" ;;
+    selftest-fail) SELFTEST_SCREENSHOT_DIR="$out" node_suite browser-selftest.mjs "$base" ;;
+    *) echo "unknown suite $name"; return 2 ;;
+  esac
+}
+
+failed=0
+: > "$artifacts/summary.txt"
+for name in "${suites[@]}"; do
+  started=$SECONDS
+  run "$name" > "$artifacts/$name.log" 2>&1
+  status=$?
+  seconds=$((SECONDS - started))
+  if [ "$status" -eq 0 ]; then result=PASS; else result=FAIL; failed=1; fi
+  [ "$status" -eq 124 ] || [ "$status" -eq 137 ] && result="FAIL (timeout ${limit}s)"
+  echo "$result $name exit $status ${seconds}s" | tee -a "$artifacts/summary.txt"
+  [ "$status" -eq 0 ] || tail -25 "$artifacts/$name.log"
+done
+echo "Artifacts: $artifacts"
+exit "$failed"

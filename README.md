@@ -33,7 +33,9 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/log-preview
 ```
 
 In another terminal, `npm ci --prefix tools/check` installs the locked browser
-test driver (Node 22.12+). See [AGENTS.md](AGENTS.md) for individual browser
+test driver (Node 22.12+). `tools/check/browser.sh` builds that preview, serves it
+on its own port and runs the article and search browser suites, keeping logs
+and screenshots in `$BROWSER_ARTIFACTS` (default `/tmp/log-browser`). See [AGENTS.md](AGENTS.md) for individual browser
 checks and `CLIFFWING_CHROMIUM`. The Actions **Site checks** job runs the build,
 link and fixture checks on pushes and pull requests; it needs no browser or GPU.
 GitHub Pages continues to publish `docs/` using its existing build service.
