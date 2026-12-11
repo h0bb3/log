@@ -19,7 +19,7 @@ assert(!selected || scenarios.includes(selected) || selected === 'visibility-bas
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await puppeteer.launch({
   executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
-  headless: true, args: ['--disable-audio-output'],
+  headless: process.env.CLIFFWING_HEADED !== '1', args: ['--disable-audio-output'],
   defaultViewport: { width: 900, height: 650 }, protocolTimeout: 20000
 });
 
