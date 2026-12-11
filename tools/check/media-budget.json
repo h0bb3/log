@@ -1,0 +1,153 @@
+{
+  "commit": "cfabd6ed5b4b81b6835a9fce26e54f07ef6589c6",
+  "base": "http://127.0.0.1:18790/log/",
+  "profile": {
+    "viewport": "390x844",
+    "deviceScaleFactor": 3,
+    "mobile": true,
+    "cache": "cold",
+    "download": 200000,
+    "upload": 75000,
+    "latency": 150,
+    "cpuSlowdown": 4
+  },
+  "headroom": 0.02,
+  "pages": [
+    {
+      "path": "",
+      "scroll": ".latest",
+      "phases": {
+        "top": {
+          "baselineBytes": 326467,
+          "budgetBytes": 332997,
+          "media": [
+            "/log/assets/img/corecad.jpg",
+            "/log/assets/img/projects/butterfly-hero-1440.webp",
+            "/log/assets/img/projects/image-forge-demo-1280.webp",
+            "/log/assets/img/projects/noatun-whale-1280.webp"
+          ],
+          "youtubeRequests": 0
+        },
+        "cards-visible": {
+          "baselineBytes": 592282,
+          "budgetBytes": 604128,
+          "media": [
+            "/log/assets/img/corecad.jpg",
+            "/log/assets/img/noatun-g3-c6-neural.jpg",
+            "/log/assets/img/noatun-g4-hero-split.jpg",
+            "/log/assets/img/projects/butterfly-hero-1440.webp",
+            "/log/assets/img/projects/image-forge-demo-1280.webp",
+            "/log/assets/img/projects/noatun-whale-1280.webp"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html",
+      "scroll": ".youtube-preview, iframe",
+      "phases": {
+        "top": {
+          "baselineBytes": 1521019,
+          "budgetBytes": 1551440,
+          "media": [
+            "/log/assets/img/noatun-neural-ablation-c4.jpg",
+            "/log/assets/img/noatun-neural-cfg-c3.jpg",
+            "/log/assets/img/noatun-neural-gbuffers.jpg",
+            "/log/assets/img/noatun-neural-quad-c5.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "video-visible": {
+          "baselineBytes": 1521019,
+          "budgetBytes": 1551440,
+          "media": [
+            "/log/assets/img/noatun-neural-ablation-c4.jpg",
+            "/log/assets/img/noatun-neural-cfg-c3.jpg",
+            "/log/assets/img/noatun-neural-gbuffers.jpg",
+            "/log/assets/img/noatun-neural-quad-c5.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html",
+      "scroll": ".youtube-preview, iframe",
+      "phases": {
+        "top": {
+          "baselineBytes": 2564964,
+          "budgetBytes": 2616264,
+          "media": [
+            "/log/assets/img/noatun-g3-c3-gate2.jpg",
+            "/log/assets/img/noatun-g3-c3-gate3.jpg",
+            "/log/assets/img/noatun-g3-c4-gate2.jpg",
+            "/log/assets/img/noatun-g3-c4-gate3.jpg",
+            "/log/assets/img/noatun-g3-c5-gate2.jpg",
+            "/log/assets/img/noatun-g3-c5-gate3.jpg",
+            "/log/assets/img/noatun-g3-c6-albedo.jpg",
+            "/log/assets/img/noatun-g3-c6-butterfly-5buf.jpg",
+            "/log/assets/img/noatun-g3-c6-neural.jpg",
+            "/log/assets/img/noatun-g3-seam-f160-f161.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "video-visible": {
+          "baselineBytes": 2564964,
+          "budgetBytes": 2616264,
+          "media": [
+            "/log/assets/img/noatun-g3-c3-gate2.jpg",
+            "/log/assets/img/noatun-g3-c3-gate3.jpg",
+            "/log/assets/img/noatun-g3-c4-gate2.jpg",
+            "/log/assets/img/noatun-g3-c4-gate3.jpg",
+            "/log/assets/img/noatun-g3-c5-gate2.jpg",
+            "/log/assets/img/noatun-g3-c5-gate3.jpg",
+            "/log/assets/img/noatun-g3-c6-albedo.jpg",
+            "/log/assets/img/noatun-g3-c6-butterfly-5buf.jpg",
+            "/log/assets/img/noatun-g3-c6-neural.jpg",
+            "/log/assets/img/noatun-g3-seam-f160-f161.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/10/one-engine-four-worlds.html",
+      "scroll": ".youtube-preview, iframe",
+      "phases": {
+        "top": {
+          "baselineBytes": 1573107,
+          "budgetBytes": 1604570,
+          "media": [
+            "/log/assets/img/noatun-g4-c3-biolum.jpg",
+            "/log/assets/img/noatun-g4-c3-ghibli.jpg",
+            "/log/assets/img/noatun-g4-c5-moebius.jpg",
+            "/log/assets/img/noatun-g4-c5-pcultra.jpg",
+            "/log/assets/img/noatun-g4-c6-albedo.jpg",
+            "/log/assets/img/noatun-g4-c6-biolum.jpg",
+            "/log/assets/img/noatun-g4-hero-split.jpg",
+            "/log/assets/img/noatun-g4-how-it-works.jpg",
+            "/log/assets/img/noatun-g4-pilot-evolution.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "video-visible": {
+          "baselineBytes": 1573107,
+          "budgetBytes": 1604570,
+          "media": [
+            "/log/assets/img/noatun-g4-c3-biolum.jpg",
+            "/log/assets/img/noatun-g4-c3-ghibli.jpg",
+            "/log/assets/img/noatun-g4-c5-moebius.jpg",
+            "/log/assets/img/noatun-g4-c5-pcultra.jpg",
+            "/log/assets/img/noatun-g4-c6-albedo.jpg",
+            "/log/assets/img/noatun-g4-c6-biolum.jpg",
+            "/log/assets/img/noatun-g4-hero-split.jpg",
+            "/log/assets/img/noatun-g4-how-it-works.jpg",
+            "/log/assets/img/noatun-g4-pilot-evolution.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    }
+  ]
+}
