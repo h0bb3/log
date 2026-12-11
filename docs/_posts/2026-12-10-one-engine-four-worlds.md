@@ -3,7 +3,7 @@ layout: post
 title: "One Engine, Four Worlds: Swapping Art Direction with a Single Weight File"
 description: "Exporting five raw, unlit geometry buffers from a deterministic Rust engine into a 308-channel video diffusion model — and transforming the exact same ocean into Stylized 3D, Bioluminescent Abyss, Painterly Gouache, or Graphic Novel Ink by swapping one 558 MB adapter."
 date: 2026-12-10 15:30:00 +0100
-image: /log/assets/img/noatun-g4-hero-split.jpg
+image: assets/img/noatun-g4-hero-split.jpg
 tags: [ai, neural-rendering, diffusion, gamedev, rust, bevy, research]
 ---
 

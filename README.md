@@ -13,11 +13,13 @@ tools/check/site.sh
 python3 tools/check/site-srcset.py
 python3 tools/check/site-comparisons.py
 python3 tools/check/post-images.py
+python3 tools/check/site-metadata.py
 ```
 
 `Gemfile.lock` fixes the validation dependencies. `tools/check/jekyll.sh` always
 uses that bundle, including when a fixture supplies a different source folder to
-`site.sh`. Broken local links or duplicate `comments_id` values exit 1. Builds
+`site.sh`. Broken local links, duplicate `comments_id` values or invalid
+`feed.xml`/`sitemap.xml`/canonical/`og:image` metadata exit 1. Builds
 use a temporary directory removed on exit; dependency storage stays outside the
 checkout with the command above. Keep `BUNDLE_PATH` exported in later shells.
 

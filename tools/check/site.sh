@@ -35,4 +35,11 @@ end
 puts JSON.generate({ url: config.fetch('url'), duplicates: comments.select { |_, files| files.length > 1 } })
 RUBY
 
-python3 "$check_dir/site-links.py" "$build_dir/site" "$build_dir/metadata.json"
+# What the locked feed/sitemap plugins should select (read only, no second render).
+BUNDLE_GEMFILE="$check_dir/../../Gemfile" BUNDLE_FROZEN=true ruby -rbundler/setup \
+  "$check_dir/site-metadata-model.rb" "$source_dir" "$build_dir/model.json"
+
+status=0
+python3 "$check_dir/site-links.py" "$build_dir/site" "$build_dir/metadata.json" || status=1
+python3 "$check_dir/site-metadata-check.py" "$build_dir/site" "$build_dir/model.json" || status=1
+exit "$status"
