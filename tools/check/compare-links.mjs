@@ -111,6 +111,7 @@ async function slide(page, index, pct, viewport) {
 async function copy(page, index, how = 'click') {
   const button = (await page.$$('.cmp .cmp-link'))[index];
   assert(button, 'copy link button exists');
+  await page.evaluate(() => { copied.length = 0; });
   if (how === 'keyboard') { await button.focus(); await page.keyboard.press('Enter'); }
   else if (how === 'touch') {
     await button.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -173,7 +174,7 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
           for (const [side, key] of Object.entries(choices)) assert.match(hash, new RegExp(`&${side}=${key}(&|$)`));
           assert.match(hash, new RegExp(`&pos=${pct}$`));
           assert.equal(new URL(url).pathname, new URL(path, base).pathname);
-          assert.equal(await page.$$eval('.cmp-link-status', all => all.filter(s => s.textContent).map(s => s.textContent).join()), 'Link copied ✓');
+          await page.waitForFunction(index => document.querySelectorAll('.cmp-link-status')[index].textContent === 'Link copied ✓', {}, index);
           assert(await page.$$eval('.cmp-link-manual', all => all.every(label => label.hidden)), 'no manual field after success');
           if (screenshots && pct === positions[0]) await page.screenshot({ path: resolve(screenshots, `copied-${type}-${viewport.width}.png`) });
           await restored(url, viewport, expected, index);
