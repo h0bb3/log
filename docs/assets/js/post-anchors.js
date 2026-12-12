@@ -12,6 +12,14 @@
   // At most one copy-this-link field is open in the article at a time (t365).
   let openField = null;
   const closeField = () => { if (openField) openField.hidden = true; openField = null; };
+  // Closing a field above the "#" the reader is pressing would pull it up under the finger
+  // when no scroll anchoring compensates (t373): keep that "#" where it was.
+  const keepPlace = (anchor, change) => {
+    const before = anchor.getBoundingClientRect().top;
+    change();
+    const moved = anchor.getBoundingClientRect().top - before;
+    if (Math.abs(moved) >= 1) scrollBy({ top: moved, behavior: 'instant' });
+  };
 
   // Only headings that already have an ID: Kramdown names Markdown headings and
   // post-toc.js names the rest when it builds a list. A heading without one
@@ -59,7 +67,7 @@
       try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(href);
-        if (openField === manual) closeField();
+        if (openField === manual) keepPlace(link, closeField);
         link.textContent = '✓';
         link.classList.add('is-copied');
         status.textContent = 'link copied ✓';
@@ -86,7 +94,7 @@
         }
         const field = manual.querySelector('input');
         field.value = href;
-        if (openField !== manual) closeField();
+        if (openField !== manual) keepPlace(link, closeField);
         manual.hidden = false;
         openField = manual;
         field.focus({ preventScroll: true });

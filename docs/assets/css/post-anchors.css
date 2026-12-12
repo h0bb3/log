@@ -20,7 +20,7 @@
 /* "link copied ✓" floats beside the "#" on the heading's last line, so nothing moves.
    Without room there it is kept for screen readers only (is-quiet): the "#" has already
    turned into a green "✓" where the reader acted (t357). */
-.post-anchor-status { position: absolute; left: calc(100% + .3rem); top: 50%; transform: translateY(-50%); z-index: 1; white-space: nowrap;
+.post-anchor-status { position: absolute; left: calc(100% + .5rem);  /* clear of the link's focus ring (t374) */ top: 50%; transform: translateY(-50%); z-index: 1; white-space: nowrap;
   padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--card);
   font: 500 .74rem/1.3 var(--mono); letter-spacing: .02em; color: var(--green); pointer-events: none; }
 .post-anchor-status:empty { display: none; }

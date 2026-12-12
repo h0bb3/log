@@ -279,6 +279,17 @@ try {
     const other = (await page.$$('.post-anchor'))[3];
     await other.evaluate(a => a.scrollIntoView({ block: 'center' }));
     await other.tap();
+    // Closing a field that is on screen above the pressed "#" must not move that "#" (t373).
+    // Chromium's scroll anchoring may hide this, so turn it off and press with the old field in view.
+    await page.addStyleTag({ content: 'html { overflow-anchor: none; }' });
+    const third = (await page.$$('.post-anchor'))[4];
+    await page.evaluate(() => document.querySelector('.post-anchor-manual:not([hidden])').scrollIntoView({ block: 'start', behavior: 'instant' }));
+    const pressedTop = await third.evaluate(a => a.getBoundingClientRect().top);
+    await third.evaluate(a => a.click());
+    await page.waitForFunction(() => document.querySelectorAll('.post-anchor-manual:not([hidden])').length === 1 && document.activeElement?.closest('.post-anchor-manual'), { timeout: 5000 });
+    assert(Math.abs(await third.evaluate(a => a.getBoundingClientRect().top) - pressedTop) <= 1, `${clipboard}: the pressed # stays under the finger when the old field closes`);
+    await other.evaluate(a => a.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await other.tap();
     await page.waitForFunction(() => document.activeElement?.closest('.post-anchor-manual'), { timeout: 5000 });
     const openFields = await page.$$eval('.post-anchor-manual', ms => ms.filter(m => !m.hidden).map(m => m.previousElementSibling.querySelector('h2, h3').id));
     assert.deepEqual(openFields, [plain[3].id], `${clipboard}: one field at a time ${JSON.stringify(openFields)}`);
