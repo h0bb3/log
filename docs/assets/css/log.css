@@ -75,6 +75,8 @@ p, li { text-wrap: pretty; }
   background: var(--blue); box-shadow: inset 0 0 0 1px #fff3;
   transition: transform .4s var(--ease), background .3s;
 }
+/* The header badge is drawn by CSS so the link's visible text is only "h0bb3's log" (label in name, t281). */
+.brand .h0:empty::before { content: "h0"; content: "h0" / ""; }
 .brand:hover .h0 { background: var(--magenta); transform: rotate(-6deg); }
 .brand .dim { font-weight: 500; }
 .site-head nav { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: flex-end; align-items: center; }

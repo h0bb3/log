@@ -192,7 +192,7 @@ try {
   for (const url of [base.href, new URL(corecad.url, base).href]) {
     const test = await open({ url });
     assert.equal(test.count(), 0, 'index is requested only on the search page');
-    assert.equal(await test.page.$eval('a[aria-label="Search posts"]', el => el.href), searchURL);
+    assert.equal(await test.page.$eval('.site-head nav a[aria-label="4 Search posts"]', el => el.href), searchURL);
     // Existing article embeds are outside search's network budget.
     test.checkRequests({ external: url === base.href });
     await test.context.close();

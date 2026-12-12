@@ -25,7 +25,7 @@ repo=$(cd -- "$check_dir/../.." && pwd)
 artifacts=${BROWSER_ARTIFACTS:-${TMPDIR:-/tmp}/log-browser}
 port=${BROWSER_PORT:-18780}
 limit=${BROWSER_TIMEOUT:-900}
-all=(search post-code post-images-viewer post-toc post-series post-print not-found)
+all=(search post-code post-images-viewer post-toc post-series post-print not-found a11y)
 suites=("$@")
 [ ${#suites[@]} -gt 0 ] || suites=("${all[@]}")
 
@@ -91,6 +91,7 @@ run() {
       PRINT_ARTIFACT_DIR="$out" node_suite post-print.mjs "$base" &&
       python3 "$check_dir/post-print-pdf.py" "$out" ;;
     not-found) NOT_FOUND_SCREENSHOT="$out/not-found.png" node_suite not-found.mjs --site-dir "$preview/log" ;;
+    a11y) A11Y_REPORT_DIR="$out" node_suite a11y.mjs "$base" ;;
     selftest-fail) SELFTEST_SCREENSHOT_DIR="$out" node_suite browser-selftest.mjs "$base" ;;
     *) echo "unknown suite $name"; return 2 ;;
   esac
