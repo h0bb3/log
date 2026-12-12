@@ -183,7 +183,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'cmp-link';
-    button.textContent = 'Copy link';
+    button.textContent = 'copy link';
     button.setAttribute('aria-label', 'Copy link to this comparison as shown');
     const manual = document.createElement('label');
     manual.className = 'cmp-link-manual';
@@ -192,8 +192,20 @@
     field.type = 'text';
     field.readOnly = true;
     field.spellcheck = false;
-    manual.append('Copy this link: ', field);
-    tools.append(...(hint ? [hint] : []), status, button, manual);
+    manual.append('copy this link:', field);
+    const share = document.createElement('span');
+    share.className = 'cmp-share';
+    share.append(status, button, manual);
+    if (hint) tools.append(hint);
+    // Phones hide the hint: there the link joins the last row of choices instead of a row of its own.
+    const lastTabs = [...bar.querySelectorAll('.cmp-tabs')].at(-1);
+    const narrow = matchMedia('(max-width: 600px)');
+    const place = () => {
+      const host = narrow.matches && lastTabs ? lastTabs : tools;
+      if (share.parentNode !== host) host.append(share);
+    };
+    place();
+    narrow.addEventListener?.('change', place);
 
     let busy = false, clear;
     button.addEventListener('click', async () => {
@@ -206,7 +218,7 @@
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(href);
         manual.hidden = true;
-        status.textContent = 'Link copied ✓';
+        status.textContent = 'link copied ✓';
         clear = setTimeout(() => { status.textContent = ''; }, 2500);
       } catch {
         field.value = href;

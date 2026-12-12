@@ -20,7 +20,7 @@ const viewports = {
   phone: { width: 390, height: 844, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   desktop: { width: 1440, height: 900 }
 };
-const scenarios = ['round-trip', 'keyboard', 'touch', 'denied', 'no-clipboard', 'unknown-key', 'late-image', 'no-js', 'print'];
+const scenarios = ['round-trip', 'layout', 'keyboard', 'touch', 'denied', 'no-clipboard', 'unknown-key', 'late-image', 'no-js', 'print'];
 assert(!selected || live || scenarios.includes(selected), `unknown scenario: ${selected}`);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
@@ -151,7 +151,7 @@ async function restored(url, viewport, expected, index) {
 
 const cases = [];
 for (const [vpName, viewport] of Object.entries(viewports)) {
-  const add = (scenario, run) => { if (live ? scenario === 'round-trip' : !selected || selected === scenario) cases.push({ name: `${vpName}:${scenario}`, run: () => run(viewport) }); };
+  const add = (scenario, run) => { if (live ? ['round-trip', 'layout'].includes(scenario) : !selected || selected === scenario) cases.push({ name: `${vpName}:${scenario}`, run: () => run(viewport) }); };
 
   add('round-trip', async viewport => {
     // Single switcher: last figure, a changed layer and the slider at 37 %.
@@ -175,7 +175,7 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
           for (const [side, key] of Object.entries(choices)) assert.match(hash, new RegExp(`&${side}=${key}(&|$)`));
           assert.match(hash, new RegExp(`&pos=${pct}$`));
           assert.equal(new URL(url).pathname, new URL(path, base).pathname);
-          await page.waitForFunction(index => document.querySelectorAll('.cmp-link-status')[index].textContent === 'Link copied ✓', {}, index);
+          await page.waitForFunction(index => document.querySelectorAll('.cmp-link-status')[index].textContent === 'link copied ✓', {}, index);
           assert(await page.$$eval('.cmp-link-manual', all => all.every(label => label.hidden)), 'no manual field after success');
           if (screenshots && pct === positions[0]) await page.screenshot({ path: resolve(screenshots, `copied-${type}-${viewport.width}.png`) });
           await restored(url, viewport, expected, index);
@@ -199,6 +199,38 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
       assert.equal(await page.evaluate(() => document.activeElement.className), 'cmp-link', 'focus stays on the button');
       assert.equal(await page.evaluate(() => location.href), before, 'copying and dragging never change the address');
     } finally { await page.close(); }
+  });
+
+  // t329: on phones the link shares the last row of choices (no row of its own); wide screens keep it by the hint.
+  add('layout', async viewport => {
+    for (const path of [paths.single, paths.dual]) {
+      const page = await open(new URL(path, base).href, viewport);
+      try {
+        await settled(page, 0);
+        const rows = await page.$$eval('.cmp', figures => figures.map(figure => {
+          const link = figure.querySelector('.cmp-link').getBoundingClientRect();
+          const groups = figure.querySelectorAll('.cmp-tabs');
+          const tabs = [...groups[groups.length - 1].querySelectorAll('button[data-src]')];
+          const last = tabs[tabs.length - 1].getBoundingClientRect();
+          const hint = figure.querySelector('.cmp-hint').getBoundingClientRect();
+          const bar = figure.querySelector('.cmp-bar').getBoundingClientRect();
+          return { linkMid: (link.top + link.bottom) / 2, lastTop: last.top, lastBottom: last.bottom, linkRight: link.right, barRight: bar.right,
+            linkLeft: link.left, lastRight: last.right, hintMid: (hint.top + hint.bottom) / 2, hintShown: hint.width > 0 };
+        }));
+        rows.forEach((row, i) => {
+          assert(row.linkRight <= row.barRight + 1, `figure ${i}: link inside the bar`);
+          if (viewport.width <= 600) {
+            assert(!row.hintShown);
+            if (row.lastRight + 110 < row.barRight) assert(row.linkMid > row.lastTop && row.linkMid < row.lastBottom, `figure ${i}: link shares the last row ${JSON.stringify(row)}`);
+          } else assert(Math.abs(row.linkMid - row.hintMid) < 4, `figure ${i}: link sits on the hint row ${JSON.stringify(row)}`);
+        });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no horizontal scroll');
+        if (screenshots) {
+          await page.$eval('.cmp', figure => figure.scrollIntoView({ block: 'start', behavior: 'instant' }));
+          await page.screenshot({ path: resolve(screenshots, `layout-${path.includes('four') ? 'dual' : 'single'}-${viewport.width}.png`) });
+        }
+      } finally { await page.close(); }
+    }
   });
 
   add('touch', async viewport => {
@@ -229,6 +261,16 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
           visible: field.getBoundingClientRect().width > 100 };
       });
       assert.match(state.value, /#compare=deep-c3&left=gouache&right=biolum&pos=50$/);
+      // t331: the label matches the mono controls and the field keeps clear of the image.
+      const look = await page.evaluate(() => {
+        const label = document.querySelectorAll('.cmp-link-manual')[2], field = label.querySelector('input');
+        const stage = label.closest('.cmp').querySelector('.cmp-stage');
+        return { label: getComputedStyle(label).fontFamily, button: getComputedStyle(label.closest('.cmp').querySelector('.cmp-link')).fontFamily,
+          gap: stage.getBoundingClientRect().top - field.getBoundingClientRect().bottom, text: label.firstChild.textContent };
+      });
+      assert.equal(look.label, look.button, 'manual label uses the control font');
+      assert.equal(look.text, 'copy this link:');
+      assert(look.gap >= 14, `field keeps clear of the image (${look.gap} px)`);
       assert(state.focused && state.selected && state.visible, `selectable address shown: ${JSON.stringify(state)}`);
       assert.equal(state.status, '');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no horizontal scroll');
@@ -288,7 +330,7 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
   add('no-js', async viewport => {
     const page = await open(new URL(paths.dual, base).href + '#compare=reef-c6&left=ink&pos=10', viewport, { javaScript: false });
     try {
-      assert.equal(await page.$$eval('.cmp-link, .cmp-tools', all => all.length), 0, 'no control without JavaScript');
+      assert.equal(await page.$$eval('.cmp-link, .cmp-tools, .cmp-share', all => all.length), 0, 'no control without JavaScript');
       assert.equal(await page.$eval('.cmp-knob', knob => knob.getAttribute('aria-valuenow')), '46');
     } finally { await page.close(); }
   });
@@ -298,7 +340,7 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
     try {
       await settled(page, 0);
       await page.emulateMediaType('print');
-      assert(await page.$$eval('.cmp-link, .cmp-tools', all => all.length > 0 && all.every(node => !node.getClientRects().length)), 'hidden in print');
+      assert(await page.$$eval('.cmp-link, .cmp-tools, .cmp-share', all => all.length > 0 && all.every(node => !node.getClientRects().length)), 'hidden in print');
     } finally { await page.close(); }
   });
 }
