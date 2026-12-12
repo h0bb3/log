@@ -77,8 +77,11 @@ const headingNames = async page => {
 };
 const chipBox = (page, i) => page.evaluate(i => { const r = document.querySelectorAll('.post-anchor-status')[i].getBoundingClientRect();
   return { w: r.width, left: r.left, right: r.right, vw: document.documentElement.clientWidth }; }, i);
+// A receipt beside the "#" must not touch the heading or the text after it; a toast sits at the viewport's bottom edge.
 const coversHeading = (page, i) => page.evaluate(i => { const st = document.querySelectorAll('.post-anchor-status')[i], c = st.getBoundingClientRect();
-  return [...st.closest('.post-heading').firstElementChild.getClientRects()].some(r => r.left < c.right - 1 && c.left < r.right - 1 && r.top < c.bottom - 1 && c.top < r.bottom - 1); }, i);
+  if (st.classList.contains('is-toast')) return !(c.bottom <= innerHeight && c.bottom > innerHeight - 60 && c.left >= 0 && c.right <= document.documentElement.clientWidth);
+  const wrap = st.closest('.post-heading'), boxes = [...wrap.firstElementChild.getClientRects(), ...(wrap.nextElementSibling?.getClientRects() || [])];
+  return boxes.some(r => r.left < c.right - 1 && c.left < r.right - 1 && r.top < c.bottom - 1 && c.top < r.bottom - 1); }, i);
 const status = (page, i) => page.evaluate(i => document.querySelectorAll('.post-anchor-status')[i].textContent, i);
 
 try {
@@ -214,7 +217,7 @@ try {
     const anchor = (await page.$$('.post-anchor'))[1];
     await anchor.evaluate(a => a.scrollIntoView({ block: 'center' }));
     await anchor.tap();
-    await page.waitForFunction(() => document.querySelectorAll('.post-anchor-status')[1].textContent === 'copy it from the address bar', { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelectorAll('.post-anchor-status')[1].textContent === 'copy from the address bar', { timeout: 5000 });
     assert.equal(await page.evaluate(() => location.hash), '#' + encodeURIComponent(plain[1].id));
     const chip = await chipBox(page, 1);
     assert(chip.left >= 0 && chip.right <= chip.vw, `${clipboard}: instruction on screen ${JSON.stringify(chip)}`);

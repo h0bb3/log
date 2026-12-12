@@ -34,20 +34,14 @@
     tools.append(link, status);
     wrap.append(heading, tools);
 
-    // The receipt sits right of the "#"; with no room there it goes below (above would cover the heading's previous line), nudged inside the viewport.
+    // The receipt sits right of the "#"; with no room there it becomes a toast at the
+    // bottom of the viewport (above or below the "#" it covered heading or body text).
     const show = (text, copied, ms) => {
-      status.style.translate = '';
-      status.classList.remove('is-below');
+      status.classList.remove('is-toast');
       status.classList.toggle('is-copied', copied);
       status.textContent = text;
-      const edge = 8, width = document.documentElement.clientWidth;
-      if (status.getBoundingClientRect().right > width - edge) {
-        status.classList.add('is-below');
-        const r = status.getBoundingClientRect();
-        const shift = r.left < edge ? edge - r.left : r.right > width - edge ? width - edge - r.right : 0;
-        if (shift) status.style.translate = `${Math.round(shift)}px 0`;
-      }
-      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied', 'is-below'); status.style.translate = ''; }, ms);
+      if (status.getBoundingClientRect().right > document.documentElement.clientWidth - 8) status.classList.add('is-toast');
+      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied', 'is-toast'); }, ms);
     };
     let clear;
     link.addEventListener('click', async event => {
@@ -65,7 +59,7 @@
         await navigator.clipboard.writeText(href);
         show('link copied ✓', true, 2500);
       } catch {
-        show('copy it from the address bar', false, 5000);
+        show('copy from the address bar', false, 5000);
       }
     });
   }

@@ -15,12 +15,12 @@
   text-decoration: none; transition: color .2s, opacity .2s; }
 .prose .post-anchor:hover { color: var(--cyan); }
 .prose .post-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
-/* The receipt floats beside the "#" on the heading's last line (below it, in the gap before
-   the text, only when the line has no room), so neither the heading nor the text below moves. */
+/* The receipt floats beside the "#" on the heading's last line (as a small toast at the bottom
+   of the viewport when that line has no room: above or below it covered text), so neither the heading nor the text below moves. */
 .post-anchor-status { position: absolute; left: calc(100% + .3rem); top: 50%; transform: translateY(-50%); z-index: 1; white-space: nowrap;
   padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--card);
   font: 500 .74rem/1.3 var(--mono); letter-spacing: .02em; color: var(--muted); pointer-events: none; }
-.post-anchor-status.is-below { left: auto; right: 0; top: calc(100% + .1rem); transform: none; }
+.post-anchor-status.is-toast { position: fixed; left: 50%; top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; box-shadow: var(--shadow-lg); }
 .post-anchor-status:empty { display: none; }
 .post-anchor-status.is-copied { color: var(--green); }
 /* Anything but touch (mouse, trackpad, keyboard-only): hidden until the heading
