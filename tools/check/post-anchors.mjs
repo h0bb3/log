@@ -59,9 +59,11 @@ async function open(url, { width = 1440, touch = false, js = true, scheme = 'lig
 }
 
 // Heading facts that must not change with the enhancement.
+// With the enhancement the heading's block is its .post-heading wrapper on screen (the heading runs inline in it).
 const headingFacts = page => page.evaluate(() => [...document.querySelectorAll('article.post > .prose h2, article.post > .prose h3')].map(h => {
-  const r = h.getBoundingClientRect(), prev = (h.parentElement.matches('.post-heading') ? h.parentElement : h).previousElementSibling;
-  const next = (h.parentElement.matches('.post-heading') ? h.parentElement : h).nextElementSibling;
+  const box = h.parentElement.matches('.post-heading') && getComputedStyle(h).display === 'inline' ? h.parentElement : h;
+  const r = box.getBoundingClientRect(), outer = h.parentElement.matches('.post-heading') ? h.parentElement : h;
+  const prev = outer.previousElementSibling, next = outer.nextElementSibling;
   return { tag: h.tagName, id: h.id, text: h.textContent, top: Math.round(r.top + scrollY), height: Math.round(r.height),
     gapAbove: prev ? Math.round(r.top - prev.getBoundingClientRect().bottom) : null,
     gapBelow: next ? Math.round(next.getBoundingClientRect().top - r.bottom) : null };
@@ -134,6 +136,10 @@ try {
         await (await anchor.evaluateHandle(a => a.closest('.post-heading').firstElementChild)).hover();
         await new Promise(r => setTimeout(r, 300));
         assert.equal((await look()).opacity, 1, `${run}: shown on heading hover`);
+        // The "#" follows the heading's last word on its last line, not the far edge of the column.
+        const gap = await anchor.evaluate(a => { const h = a.closest('.post-heading').firstElementChild, rects = h.getClientRects(), last = rects[rects.length - 1], r = a.getBoundingClientRect();
+          return { dx: r.left - last.right, dy: Math.abs((r.top + r.bottom) / 2 - (last.top + last.bottom) / 2) }; });
+        assert(gap.dx >= 0 && gap.dx < 24 && gap.dy < 12, `${run}: # beside the last word ${JSON.stringify(gap)}`);
         await page.mouse.move(2, 2);
         await new Promise(r => setTimeout(r, 300));
         await page.evaluate(axeSource);
