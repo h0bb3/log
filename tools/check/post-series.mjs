@@ -53,8 +53,11 @@ try {
   await page.goto(new URL(chain[0], base).href, { waitUntil: 'domcontentloaded' });
   await page.focus('.post-series summary'); await page.keyboard.press('Space');
   assert(await page.$eval('.post-series details', el => el.open));
-  // With JavaScript off, page-side polling (waitForFunction) is not reliable across the
-  // navigation in every Chromium (t361): wait for the navigation itself, then read the heading.
+  // log.css scrolls smoothly unless reduced motion is asked for, and this no-JS view keeps
+  // that default. Puppeteer's click scrolls the far-down Next link into view and then clicks
+  // a point the still-moving page has left: under load the click missed in 4 of 20 runs (t361).
+  // Bring the link into view instantly first, then wait for the navigation itself.
+  await page.$eval('.post-series [rel="next"]', el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
   await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('.post-series [rel="next"]')]);
   assert.equal(page.url(), new URL(chain[1], base).href);
   assert.match(await page.$eval('.series-heading', el => el.textContent), /Part 2 of 9/);
