@@ -77,7 +77,10 @@ try {
         assert(f.overflow <= 0, `${name} ${width}: horizontal scroll ${f.overflow}px`);
         assert(f.boxes.every(b => b.left >= 0 && b.right <= width), `${name} ${width}: card outside viewport`);
         if (width === 1440 && f.boxes.length > 1) assert(f.boxes.every(b => Math.abs(b.top - f.boxes[0].top) < 1), `${name}: desktop cards in one row`);
-        if (width === 390) assert(f.boxes.every(b => b.height < 140), `${name}: phone cards stay compact ${f.boxes.map(b => b.height)}`);
+        if (width === 390) {
+          assert(f.boxes.every(b => b.height < 180), `${name}: phone cards stay compact ${f.boxes.map(b => b.height)}`);
+          assert(await page.$$eval('.read-next .card h3', els => els.every(el => el.scrollHeight <= el.clientHeight + 1)), `${name}: phone title cut off`);
+        }
         assert(!f.tocHasIt, `${name}: Read next entered the TOC`);
         seen[name] ??= {};
         seen[name][scheme] = f.colors;

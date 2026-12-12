@@ -17,6 +17,8 @@
   .read-next .thumb { flex: 0 0 7.5rem; align-self: stretch; aspect-ratio: auto; min-height: 4.6rem; border-bottom: 0; border-right: 1px solid var(--line); }
   .read-next .thumb span { font-size: 1.6rem; }
   .read-next .card-body { min-width: 0; padding: .7rem .9rem; }
+  /* Whole titles on phones: the row grows instead of cutting the title with "…" (t282 review). */
+  .read-next .card h3 { display: block; -webkit-line-clamp: unset; overflow: visible; }
   .read-next .card:hover { transform: translateY(-2px); }
 }
 @media print { .read-next { display: none !important; } }
