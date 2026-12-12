@@ -5,7 +5,7 @@
 .post-code-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; min-height: 2.5rem; padding: 0 .35rem 0 1rem;
   border-bottom: 1px solid var(--line); border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0; background: color-mix(in oklab, var(--code-bg) 55%, var(--card)); font: .74rem/1.4 var(--mono); color: var(--muted); }
 .post-code-bar::before { content: ""; flex: 0 0 auto; width: .6rem; height: .6rem; margin-right: 2rem; border-radius: 50%;
-  background: var(--red); box-shadow: 1rem 0 var(--orange), 2rem 0 var(--green); opacity: .8; }
+  background: light-dark(#f52a65, #f7768e); box-shadow: 1rem 0 light-dark(#b15c00, #ff9e64), 2rem 0 light-dark(#587539, #9ece6a); opacity: .8; }
 .post-code-lang { flex: 0 0 auto; color: var(--faint); letter-spacing: .02em; }
 .post-code-status { flex: 1 1 8rem; order: 3; text-align: right; color: var(--muted); }
 .post-code-status.is-copied { color: var(--green); }
