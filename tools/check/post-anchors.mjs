@@ -170,9 +170,10 @@ try {
       const y0 = await page.evaluate(() => scrollY);
       const restColor = (await glyph(page, i)).color;
       if (touch) await anchor.tap(); else await anchor.click();
-      await page.waitForFunction(i => document.querySelectorAll('.post-anchor-status')[i].textContent === 'link copied ✓', { timeout: 5000 }, i);
+      await page.waitForFunction(i => document.querySelectorAll('.post-anchor-status')[i].textContent === 'link copied', { timeout: 5000 }, i);
       const ticked = await glyph(page, i);
       assert(ticked.text === '✓' && ticked.copied, `${run}: the # turns into ✓ where the reader acted (t357)`);
+      assert(!(await status(page, i)).includes('✓'), `${run}: one tick only — the chip says just "link copied"`);
       const expected = article + '#' + encodeURIComponent(plain[i].id);
       const copied = await page.evaluate(() => navigator.clipboard.readText());
       assert.equal(copied, expected, `${run}: copied URL`);
@@ -204,7 +205,7 @@ try {
         const tight = (await page.$$('.post-anchor'))[k];
         await tight.evaluate(a => a.closest('.post-heading').scrollIntoView({ block: 'center' }));
         await tight.tap();
-        await page.waitForFunction(k => document.querySelectorAll('.post-anchor-status')[k].textContent === 'link copied ✓', { timeout: 5000 }, k);
+        await page.waitForFunction(k => document.querySelectorAll('.post-anchor-status')[k].textContent === 'link copied', { timeout: 5000 }, k);
         assert.equal((await glyph(page, k)).text, '✓');
         assert.equal(await tight.evaluate(a => getComputedStyle(a).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)', `${run}: no tap highlight box behind the ✓`);
         assert(await page.evaluate(k => document.querySelectorAll('.post-anchor-status')[k].classList.contains('is-quiet'), k), `${run}: no room: words for screen readers only`);
@@ -225,7 +226,7 @@ try {
       assert(focused.opacity === 1 && focused.outline === 'solid' && focused.width >= 2, `${run}: focus visible ${JSON.stringify(focused)}`);
       const y1 = await page.evaluate(() => scrollY);
       await page.keyboard.press('Enter');
-      await page.waitForFunction(j => document.querySelectorAll('.post-anchor-status')[j].textContent === 'link copied ✓', { timeout: 5000 }, j);
+      await page.waitForFunction(j => document.querySelectorAll('.post-anchor-status')[j].textContent === 'link copied', { timeout: 5000 }, j);
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), article + '#' + encodeURIComponent(plain[j].id), `${run}: Enter copies`);
       assert(await next.evaluate(a => document.activeElement === a), `${run}: focus stays on the link`);
       assert(Math.abs(await page.evaluate(() => scrollY) - y1) <= 1, `${run}: Enter does not move the page`);

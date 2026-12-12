@@ -46,7 +46,7 @@
     wrap.append(heading, tools);
 
     // Receipt where the reader acted (t357): the "#" itself turns into a green "✓",
-    // and "link copied ✓" floats beside it when the line has room. Without room the
+    // and "link copied" floats beside it when the line has room. Without room the
     // words stay for screen readers only; nothing covers text or appears elsewhere.
     let clear, manual;
     const reset = () => {
@@ -70,7 +70,7 @@
         if (openField === manual) keepPlace(link, closeField);
         link.textContent = '✓';
         link.classList.add('is-copied');
-        status.textContent = 'link copied ✓';
+        status.textContent = 'link copied';
         // Beside the "#" only within the text column and the viewport (t364).
         const limit = Math.min(document.documentElement.clientWidth - 8, prose.getBoundingClientRect().right - parseFloat(getComputedStyle(prose).paddingRight));
         if (status.getBoundingClientRect().right > limit) status.classList.add('is-quiet');
