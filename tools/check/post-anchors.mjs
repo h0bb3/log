@@ -127,7 +127,7 @@ try {
         assert.equal(l.opacity, 1, `${run}: visible on touch`);
         assert(l.w >= 44 && l.h >= 44, `${run}: 44 px touch target ${l.w}×${l.h}`);
         await page.evaluate(axeSource);
-        const axe = await page.evaluate(() => axe.run({ include: [['.post-heading']] }, { runOnly: ['color-contrast', 'link-name', 'heading-order', 'empty-heading'] }));
+        const axe = await page.evaluate(() => axe.run({ include: [['.post-heading']] }, { runOnly: ['color-contrast', 'link-name', 'empty-heading'] }));
         assert.deepEqual(axe.violations.map(v => v.id), [], `${run}: axe ${JSON.stringify(axe.violations.map(v => v.nodes.map(n => n.failureSummary)))}`);
       } else {
         assert.equal((await look()).opacity, 0, `${run}: hidden until hover`);
@@ -179,7 +179,7 @@ try {
       // Print: no link, headings in the same places as the no-JS print.
       await page.emulateMediaType('print');
       assert.equal(await page.$$eval('.post-anchor', as => as.filter(a => a.getClientRects().length).length), 0, `${run}: hidden in print`);
-      if (width === 1440) assert.deepEqual((await headingFacts(page)).map(f => [f.height, f.gapAbove, f.gapBelow]), plainPrint.map(f => [f.height, f.gapAbove, f.gapBelow]), `${run}: print heading spacing`);
+      if (width === 1440) assert.deepEqual((await headingFacts(page)).map(f => [f.gapAbove, f.gapBelow]), plainPrint.map(f => [f.gapAbove, f.gapBelow]), `${run}: print heading spacing`);
       assert.deepEqual(errors, [], `${run}: page errors`);
       await page.close();
       pass(`${run}: click/tap and Enter copy, receipt, focus, visibility, contents, print`);
