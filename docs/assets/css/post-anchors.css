@@ -12,7 +12,7 @@
 }
 .post-anchor-tools { position: relative; display: inline-block; margin-left: .35em; font: 500 .9em/1 var(--mono); letter-spacing: 0; }
 .prose .post-anchor { display: inline-block; padding: .2rem .35rem; border-radius: 5px; color: var(--faint);
-  text-decoration: none; transition: color .2s, opacity .2s; }
+  text-decoration: none; transition: color .2s, opacity .2s; -webkit-tap-highlight-color: transparent; }  /* the ✓ is the feedback */
 .prose .post-anchor.is-copied { color: var(--green); }
 .prose .post-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
 /* Hover colour only where hover is real: a tap must not leave the "#" cyan (t358). */

@@ -195,6 +195,7 @@ try {
         await tight.tap();
         await page.waitForFunction(k => document.querySelectorAll('.post-anchor-status')[k].textContent === 'link copied ✓', { timeout: 5000 }, k);
         assert.equal((await glyph(page, k)).text, '✓');
+        assert.equal(await tight.evaluate(a => getComputedStyle(a).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)', `${run}: no tap highlight box behind the ✓`);
         assert(await page.evaluate(k => document.querySelectorAll('.post-anchor-status')[k].classList.contains('is-quiet'), k), `${run}: no room: words for screen readers only`);
         assert(!await coversHeading(page, k), `${run}: quiet receipt is visually hidden`);
         if (shots) await page.screenshot({ path: join(shots, `copied-tight-${run}.png`) });
