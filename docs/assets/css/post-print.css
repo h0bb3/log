@@ -5,9 +5,11 @@
   html, body { height: auto !important; overflow: visible !important; background: #fff; color: #111; font-size: 10.5pt; }
   *, *::before, *::after { animation: none !important; transition: none !important; text-shadow: none !important; box-shadow: none !important; }
   .site-head, .site-foot, .skip, .progress, .post-toc, .post-foot, .post-head .tags, .read-time,
-  .post-code-bar, .post-image-viewer, .prose button, .cmp-bar, .cmp-tools, .cmp-share, .cmp-knob, .cmp-divider,
+  .post-code-bar, .post-anchor-tools, .post-image-viewer, .prose button, .cmp-bar, .cmp-tools, .cmp-share, .cmp-knob, .cmp-divider,
   .youtube-player, .youtube-fallback, .prose video, .prose iframe { display: none !important; }
   .post-image-viewer::backdrop { display: none !important; }
+  /* Section links (t343): the heading prints as an ordinary heading with its own margins. */
+  .prose .post-heading { display: contents; }
   .post .wrap { width: auto; max-width: none; margin-inline: 0; }
   .post-head { padding: 0 0 1rem; }
   .post-head h1 { font-size: 24pt; letter-spacing: -.025em; }

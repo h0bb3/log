@@ -3,7 +3,7 @@
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
-# Suites: search post-code post-images-viewer post-toc post-series (with
+# Suites: search post-code (with post-anchors) post-images-viewer post-toc post-series (with
 # read-next) post-print not-found a11y wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
@@ -80,7 +80,10 @@ run() {
     search)
       python3 "$check_dir/search-index.py" --output "$out/search-fixture.json" &&
       SEARCH_FIXTURE_INDEX="$out/search-fixture.json" SEARCH_SCREENSHOT_DIR="$out" node_suite search.mjs "$base" ;;
-    post-code) CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" ;;
+    post-code)  # also the headings' section links (t343): both are article tools that copy
+      CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" &&
+      ANCHOR_SCREENSHOT_DIR="$out/anchors" node_suite post-anchors.mjs "$base" ;;
+    post-anchors) ANCHOR_SCREENSHOT_DIR="$out" node_suite post-anchors.mjs "$base" ;;
     post-images-viewer) VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" ;;
     post-toc) TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" ;;
     post-series)  # also Read next: both are the article footer's navigation
