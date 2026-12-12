@@ -246,13 +246,40 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
     } finally { await page.close(); }
   });
 
+  // t332: the fallback field is the bar's own last row; the copy link and the hint never move.
+  const where = (page, index) => page.evaluate(index => {
+    const figure = document.querySelectorAll('.cmp')[index];
+    const box = el => { if (!el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, bottom: r.bottom + scrollY, width: r.width }; };
+    const manual = figure.querySelector('.cmp-link-manual');
+    return { link: box(figure.querySelector('.cmp-link')), hint: box(figure.querySelector('.cmp-hint')), bar: box(figure.querySelector('.cmp-bar')),
+      manual: box(manual), parent: manual.parentElement.className };
+  }, index);
+  async function staysPut(page, index, click) {
+    const before = await where(page, index);
+    await click();
+    await page.waitForFunction(index => !document.querySelectorAll('.cmp-link-manual')[index].hidden, {}, index);
+    const after = await where(page, index);
+    for (const part of ['link', 'hint']) for (const axis of ['x', 'y']) if (before[part]) {
+      assert(Math.abs(after[part][axis] - before[part][axis]) < .5, `${part} keeps its ${axis} when the field opens (${before[part][axis]} → ${after[part][axis]})`);
+    }
+    assert.equal(after.parent, 'cmp-bar', 'the field belongs to the bar, not the share row');
+    assert(after.manual.y >= after.link.bottom - 12, `the field takes its own row below the link ${JSON.stringify(after)}`);
+    assert(Math.abs(after.manual.width - after.bar.width) < 1, 'the field row spans the bar');
+  }
+
   for (const scenario of ['denied', 'no-clipboard']) add(scenario, async viewport => {
+    // Single-side bars are one flex row on wide screens; there the field once pushed the link under the choices.
+    const single = await open(new URL(paths.single, base).href, viewport, { clipboard: scenario === 'denied' ? 'denied' : 'none' });
+    try {
+      await settled(single, 0);
+      await staysPut(single, 0, () => copy(single, 0));
+      assert.deepEqual(await single.evaluate(() => compareRejections), []);
+    } finally { await single.close(); }
     const page = await open(new URL(paths.dual, base).href, viewport, { clipboard: scenario === 'denied' ? 'denied' : 'none' });
     try {
       await settled(page, 2);
       assert(await page.$$eval('.cmp-link-manual', all => all.every(label => label.hidden && getComputedStyle(label).display === 'none')), 'manual field hidden until needed');
-      await copy(page, 2);
-      await page.waitForFunction(() => [...document.querySelectorAll('.cmp-link-manual')].some(label => !label.hidden));
+      await staysPut(page, 2, () => copy(page, 2));
       const state = await page.evaluate(() => {
         const field = document.querySelectorAll('.cmp-link-manual input')[2];
         return { value: field.value, focused: document.activeElement === field,

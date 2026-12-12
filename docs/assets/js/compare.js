@@ -195,8 +195,10 @@
     manual.append('copy this link:', field);
     const share = document.createElement('span');
     share.className = 'cmp-share';
-    share.append(status, button, manual);
+    share.append(status, button);
     if (hint) tools.append(hint);
+    // The fallback field is the bar's own last row, so a denied clipboard never moves the link (t332).
+    bar.append(manual);
     // Phones hide the hint: there the link joins the last row of choices instead of a row of its own.
     const lastTabs = [...bar.querySelectorAll('.cmp-tabs')].at(-1);
     const narrow = matchMedia('(max-width: 600px)');
