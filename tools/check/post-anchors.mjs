@@ -75,6 +75,8 @@ const headingNames = async page => {
   (function walk(n) { if (n.role === 'heading' && n.level >= 2 && n.level <= 3) out.push(n.name); (n.children || []).forEach(walk); })(tree);
   return out;
 };
+const chipBox = (page, i) => page.evaluate(i => { const r = document.querySelectorAll('.post-anchor-status')[i].getBoundingClientRect();
+  return { w: r.width, left: r.left, right: r.right, vw: document.documentElement.clientWidth }; }, i);
 const status = (page, i) => page.evaluate(i => document.querySelectorAll('.post-anchor-status')[i].textContent, i);
 
 try {
@@ -156,10 +158,8 @@ try {
       assert(!copied.includes(plain[i].text.trim()) && !copied.endsWith('#') && copied.split('#').length === 2, `${run}: only the URL is copied`);
       assert.equal(await page.evaluate(() => location.href), expected, `${run}: address bar`);
       assert(Math.abs(await page.evaluate(() => scrollY) - y0) <= 1, `${run}: page did not move`);
-      if (!touch) {
-        const chip = await page.evaluate(i => { const s = document.querySelectorAll('.post-anchor-status')[i]; const r = s.getBoundingClientRect(); return { color: getComputedStyle(s).color, w: r.width, right: r.right, left: r.left }; }, i);
-        assert(chip.w > 40 && chip.left >= 0 && chip.right <= width, `${run}: receipt on screen ${JSON.stringify(chip)}`);
-      }
+      const chip = await chipBox(page, i);
+      assert(chip.w > 40 && chip.left >= 0 && chip.right <= chip.vw, `${run}: receipt on screen ${JSON.stringify(chip)}`);
       const axe = await page.evaluate(i => axe.run(document.querySelectorAll('.post-anchor-status')[i], { runOnly: ['color-contrast'] }), i);
       assert.deepEqual(axe.violations.map(v => v.id), [], `${run}: receipt contrast`);
       if (shots) await page.screenshot({ path: join(shots, `copied-${run}.png`) });
@@ -213,6 +213,8 @@ try {
     await anchor.tap();
     await page.waitForFunction(() => document.querySelectorAll('.post-anchor-status')[1].textContent === 'copy it from the address bar', { timeout: 5000 });
     assert.equal(await page.evaluate(() => location.hash), '#' + encodeURIComponent(plain[1].id));
+    const chip = await chipBox(page, 1);
+    assert(chip.left >= 0 && chip.right <= chip.vw, `${clipboard}: instruction on screen ${JSON.stringify(chip)}`);
     if (shots) await page.screenshot({ path: join(shots, `${clipboard}-390.png`) });
     await page.close();
     pass(`${clipboard} clipboard: address bar updated, instruction shown`);

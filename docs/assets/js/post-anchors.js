@@ -34,6 +34,16 @@
     tools.append(link, status);
     wrap.append(heading, tools);
 
+    // The receipt floats above the "#"; nudge it back inside the viewport when the "#" is near an edge.
+    const show = (text, copied, ms) => {
+      status.style.transform = '';
+      status.classList.toggle('is-copied', copied);
+      status.textContent = text;
+      const r = status.getBoundingClientRect(), edge = 8, width = document.documentElement.clientWidth;
+      const shift = r.left < edge ? edge - r.left : r.right > width - edge ? width - edge - r.right : 0;
+      if (shift) status.style.transform = `translateX(${Math.round(shift)}px)`;
+      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied'); status.style.transform = ''; }, ms);
+    };
     let clear;
     link.addEventListener('click', async event => {
       // New tab/window and other modified clicks keep the browser's own behaviour.
@@ -48,12 +58,9 @@
       try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(href);
-        status.textContent = 'link copied ✓';
-        status.classList.add('is-copied');
-        clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied'); }, 2500);
+        show('link copied ✓', true, 2500);
       } catch {
-        status.textContent = 'copy it from the address bar';
-        clear = setTimeout(() => { status.textContent = ''; }, 5000);
+        show('copy it from the address bar', false, 5000);
       }
     });
   }
