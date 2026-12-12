@@ -7,6 +7,7 @@ layout: default
 <link rel="stylesheet" href="{{ '/assets/css/post-code.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/post-images-viewer.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/post-series.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/read-next.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/post-print.css' | relative_url }}">
 <article class="post">
   <header class="post-head wrap">
@@ -28,12 +29,16 @@ layout: default
   </div>
   <footer class="post-foot wrap">
     {% include post-series.html %}
+    {% include read-next.html %}
     {% include comments.html issue_id=page.comments_id %}
     {%- comment -%}Series neighbours are already offered above; do not repeat them as Older/Newer.{%- endcomment -%}
     {%- assign pager_prev = page.previous -%}
     {%- assign pager_next = page.next -%}
     {%- if pager_prev and pager_prev.url == series_prev_url -%}{%- assign pager_prev = nil -%}{%- endif -%}
     {%- if pager_next and pager_next.url == series_next_url -%}{%- assign pager_next = nil -%}{%- endif -%}
+    {%- comment -%}Nor a post that Read next already shows as a card.{%- endcomment -%}
+    {%- if pager_prev -%}{%- capture pager_key %} {{ pager_prev.url }} {% endcapture -%}{%- if read_next_urls contains pager_key -%}{%- assign pager_prev = nil -%}{%- endif -%}{%- endif -%}
+    {%- if pager_next -%}{%- capture pager_key %} {{ pager_next.url }} {% endcapture -%}{%- if read_next_urls contains pager_key -%}{%- assign pager_next = nil -%}{%- endif -%}{%- endif -%}
     {%- if pager_prev or pager_next %}
     <nav class="pager" aria-label="More posts">
       {% if pager_prev %}<a class="prev" href="{{ pager_prev.url | relative_url }}"><small>Older</small>{{ pager_prev.title }}</a>{% else %}<span></span>{% endif %}

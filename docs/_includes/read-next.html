@@ -1,0 +1,73 @@
+{%- comment -%}
+"Read next" at the end of an article: up to three other published posts,
+chosen at build time (no JavaScript). More shared tags first, then newest (site.posts order).
+Never the page itself, never a part of the page's own series (the series box
+already lists all of them). No shared tag: nothing is rendered at all.
+Sets read_next_urls (" url url ", space-delimited on both sides) so the layout can drop a pager link that
+would repeat a card.
+{%- endcomment -%}
+{%- assign read_next_urls = ' ' -%}
+{%- assign read_next = '' | split: '' -%}
+{%- assign read_next_tags = page.tags | uniq -%}
+{%- if read_next_tags.size > 0 -%}
+  {%- assign read_next_pool = site.posts | where_exp: 'post', 'post.url != page.url' | where_exp: 'post', 'post.published != false' | where_exp: 'post', 'post.date <= site.time' | where_exp: 'post', "post.path contains '_posts/'" -%}
+  {%- if page.series and site.data.series[page.series].name -%}
+    {%- assign read_next_pool = read_next_pool | where_exp: 'post', 'post.series != page.series' -%}
+  {%- endif -%}
+  {%- assign read_next_most = read_next_tags.size -%}
+  {%- for shared_needed in (1..read_next_most) reversed -%}
+    {%- for post in read_next_pool -%}
+      {%- if read_next.size >= 3 -%}{%- break -%}{%- endif -%}
+      {%- assign shared = 0 -%}
+      {%- for tag in read_next_tags -%}
+        {%- if post.tags contains tag -%}{%- assign shared = shared | plus: 1 -%}{%- endif -%}
+      {%- endfor -%}
+      {%- if shared == shared_needed -%}
+        {%- assign read_next = read_next | push: post -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {%- if read_next.size >= 3 -%}{%- break -%}{%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+{%- if read_next.size > 0 %}
+<nav class="read-next" aria-labelledby="read-next-title">
+  <h2 id="read-next-title">Read next</h2>
+  <div class="read-next-cards">
+  {%- for post in read_next %}
+    {%- assign read_next_urls = read_next_urls | append: post.url | append: ' ' -%}
+    {%- assign preview_image = post.thumbnail | default: post.image | default: '' -%}
+    {%- comment -%}
+    Other posts may not be rendered yet when this page is (Jekyll renders in
+    date order), so post.content can still be Markdown: then take the first
+    ![alt](url) ourselves, as the rendered <img src=" fallback would.
+    {%- endcomment -%}
+    {%- if preview_image == '' -%}
+      {%- unless post.content contains '<img src="' -%}
+        {%- assign md_parts = post.content | split: '![' -%}
+        {%- if md_parts.size > 1 -%}
+          {%- assign md_url = md_parts[1] | split: '](' -%}
+          {%- if md_url.size > 1 -%}
+            {%- assign md_url = md_url[1] | split: ')' | first | strip -%}
+            {%- if md_url contains "{{" -%}
+              {%- assign md_url = md_url | split: "'" -%}
+              {%- assign md_url = md_url[1] | default: '' | remove_first: '/' -%}
+            {%- else -%}
+              {%- assign md_url = md_url | split: ' ' | first -%}
+            {%- endif -%}
+            {%- assign preview_image = md_url -%}
+          {%- endif -%}
+        {%- endif -%}
+      {%- endunless -%}
+    {%- endif -%}
+    {%- capture card_image %}{% include post-image.html image=preview_image content=post.content %}{% endcapture %}
+    <a class="card" href="{{ post.url | relative_url }}">
+      <div class="thumb">{% if card_image != '' %}<img src="{{ card_image | escape }}" alt="" loading="lazy" decoding="async">{% else %}<span>h0</span>{% endif %}</div>
+      <div class="card-body">
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
+        <h3>{{ post.title }}</h3>
+      </div>
+    </a>
+  {%- endfor %}
+  </div>
+</nav>
+{%- endif -%}

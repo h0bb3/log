@@ -1,0 +1,22 @@
+/* "Read next" at the end of an article: the homepage's recent-post cards, compact. */
+.read-next { margin: 0 0 2.5rem; }
+/* Same heading as Comments below it. */
+.read-next h2 { font: 700 1.25rem var(--mono); letter-spacing: -.03em; margin: 0 0 1rem; }
+.read-next h2::before { content: "❯ "; content: "❯ " / ""; color: var(--green); }
+.read-next-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.read-next .card-body { padding: .75rem .9rem .9rem; }
+.read-next .card h3 { font-size: .95rem; margin: .3rem 0 0; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.read-next .thumb { position: relative; }
+.read-next .thumb img { position: absolute; inset: 0; }
+.read-next .thumb span { font-size: 2.2rem; }
+/* Narrow screens: a small thumbnail beside the title instead of three tall cards. */
+@media (max-width: 600px) {
+  .read-next-cards { grid-template-columns: minmax(0, 1fr); }
+  .read-next .card { flex-direction: row; align-items: center; }
+  .read-next .thumb { flex: 0 0 7.5rem; align-self: stretch; aspect-ratio: auto; min-height: 4.6rem; border-bottom: 0; border-right: 1px solid var(--line); }
+  .read-next .thumb span { font-size: 1.6rem; }
+  .read-next .card-body { min-width: 0; padding: .7rem .9rem; }
+  .read-next .card:hover { transform: translateY(-2px); }
+}
+@media print { .read-next { display: none !important; } }

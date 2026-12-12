@@ -42,4 +42,5 @@ BUNDLE_GEMFILE="$check_dir/../../Gemfile" BUNDLE_FROZEN=true ruby -rbundler/setu
 status=0
 python3 "$check_dir/site-links.py" "$build_dir/site" "$build_dir/metadata.json" || status=1
 python3 "$check_dir/site-metadata-check.py" "$build_dir/site" "$build_dir/model.json" || status=1
+python3 "$check_dir/read-next-check.py" "$build_dir/site" || status=1
 exit "$status"

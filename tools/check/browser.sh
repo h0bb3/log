@@ -3,8 +3,8 @@
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
-# Suites: search post-code post-images-viewer post-toc post-series post-print
-# not-found, plus selftest-fail (a deliberately failing fixture, never in the
+# Suites: search post-code post-images-viewer post-toc post-series (with
+# read-next) post-print not-found, plus selftest-fail (a deliberately failing fixture, never in the
 # default list). Needs the locked Ruby bundle (README), Node 22.12+ with
 # `npm ci --prefix tools/check`, Python 3 with PyMuPDF for post-print, and
 # Chromium at $CLIFFWING_CHROMIUM (default /usr/bin/chromium).
@@ -82,9 +82,11 @@ run() {
     post-code) CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" ;;
     post-images-viewer) VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" ;;
     post-toc) TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" ;;
-    post-series)
+    post-series)  # also Read next: both are the article footer's navigation
       python3 "$check_dir/post-series.py" &&
-      SERIES_SCREENSHOT_DIR="$out" node_suite post-series.mjs "$base" ;;
+      python3 "$check_dir/read-next.py" &&
+      SERIES_SCREENSHOT_DIR="$out" node_suite post-series.mjs "$base" &&
+      READ_NEXT_SCREENSHOT_DIR="$out/read-next" node_suite read-next.mjs "$base" ;;
     post-print)
       PRINT_ARTIFACT_DIR="$out" node_suite post-print.mjs "$base" &&
       python3 "$check_dir/post-print-pdf.py" "$out" ;;
