@@ -40,7 +40,8 @@ try {
     const { page, errors, requests } = await open(path);
     const before = await screenState(page);
     assert(before.posters.every(value => value === 'none'));
-    const originalImages = await page.$$eval('.prose img:not(.print-poster)', imgs => imgs.map(img => img.src));
+    // Read next thumbnails (t282) are the page's own images too; only comparison alternatives are foreign.
+    const originalImages = await page.$$eval('.prose img:not(.print-poster), .read-next img', imgs => imgs.map(img => img.src));
     const permittedPosters = await page.$$eval('.print-poster', imgs => imgs.map(img => img.src));
     const mediaBefore = requests.filter(r => r.type === 'media').length;
     const playsBefore = await page.evaluate(() => window.printPlayCalls);
