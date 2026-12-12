@@ -44,6 +44,8 @@ jobs:
           BROWSER_ARTIFACTS: ${{ runner.temp }}/log-browser
           BROWSER_TIMEOUT: 900
         run: |
+          # tee would hide browser.sh's exit status: a failing suite must make the job red.
+          set -o pipefail
           if [ "${{ matrix.suite }}" = selftest ]; then
             tools/check/browser-selftest.sh
           else
