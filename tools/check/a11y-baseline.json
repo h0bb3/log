@@ -1,10 +1,4 @@
 {
   "about": "Serious/critical axe findings accepted for now. Each needs a reason; a finding that changes the look (colour, contrast, size) is not fixed by the check but proposed to the owner and done later in the site's style (Claude agent, before/after 390/1440 screenshots, reviewed by another agent). Remove an entry when its proposal lands: tools/check/a11y.mjs prints entries no run matched.",
-  "accepted": [
-    {
-      "rule": "color-contrast",
-      "pages": ["home", "search", "not-found", "long-article", "iron-tide", "comparison"],
-      "reason": "t281 baseline (axe 4.14.1): the Tokyo Night palette's secondary text is below 4.5:1 in both schemes: light --muted #6172b0 (3.57:1 on #e1e2e7) and --faint #8990b3 (2.42:1), dark --muted #737aa2 (4.09:1 on #1a1b26) and --faint #545c7e (2.61:1); nav links over the translucent header; light syntax colours on --code-bg (magenta 3.11:1, blue 2.9:1) and dark comments #565f89 (2.9:1); white h0 on blue #2e7de9 (4.01:1). Fixing changes colours, so it is a proposal (see the t281 report), not part of the check."
-    }
-  ]
+  "accepted": []
 }

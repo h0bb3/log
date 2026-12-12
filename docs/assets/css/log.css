@@ -9,15 +9,15 @@
   --bg2: light-dark(#d0d2da, #222436);
   --card: light-dark(#eceef3, #1f2335);
   --fg: light-dark(#343b58, #c0caf5);
-  --muted: light-dark(#6172b0, #737aa2);
-  --faint: light-dark(#8990b3, #545c7e);
+  --muted: light-dark(#475792, #8f96c0);
+  --faint: light-dark(#565c7d, #828baf);
   --line: light-dark(#c4c8da, #2f334d);
-  --blue: light-dark(#2e7de9, #7aa2f7);
-  --magenta: light-dark(#9854f1, #bb9af7);
-  --cyan: light-dark(#007197, #7dcfff);
-  --green: light-dark(#587539, #9ece6a);
-  --orange: light-dark(#b15c00, #ff9e64);
-  --red: light-dark(#f52a65, #f7768e);
+  --blue: light-dark(#005bc4, #7aa2f7);
+  --magenta: light-dark(#7e35d2, #bb9af7);
+  --cyan: light-dark(#00678c, #7dcfff);
+  --green: light-dark(#4c682c, #9ece6a);
+  --orange: light-dark(#9b4800, #ff9e64);
+  --red: light-dark(#c90044, #f7768e);
   --accent: var(--blue);
   --accent-ink: light-dark(#fff, #16161e);
   --hypr: linear-gradient(45deg, #33ccff, #00ff99);
@@ -66,6 +66,8 @@ p, li { text-wrap: pretty; }
   backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
   border-bottom: 1px solid var(--line);
   view-transition-name: site-head;
+  /* The glass header lets the home page aurora tint it; these keep its text at AA over the tint (t293). */
+  --muted: light-dark(#34427b, #a1a9d3); --faint: light-dark(#3b4a84, #979fc9);
 }
 .brand { display: flex; align-items: center; gap: .6rem; font: 700 .95rem/1 var(--mono); letter-spacing: -.01em; text-decoration: none; }
 .brand:hover { color: inherit; }
@@ -102,9 +104,9 @@ p, li { text-wrap: pretty; }
 .aurora { position: absolute; inset: -8rem 0 0; z-index: -1; overflow: hidden; pointer-events: none;
   mask: linear-gradient(#000 10%, #0008 50%, transparent 92%); -webkit-mask: linear-gradient(#000 10%, #0008 50%, transparent 92%); }
 .aurora i { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(110px); opacity: light-dark(.28, .22); }
-.aurora i:nth-child(1) { background: var(--blue); left: -8vmax; top: -14vmax; animation: drift1 26s ease-in-out infinite alternate; }
-.aurora i:nth-child(2) { background: var(--cyan); right: -10vmax; top: -6vmax; animation: drift2 31s ease-in-out infinite alternate; }
-.aurora i:nth-child(3) { background: var(--magenta); left: 30%; top: 4vmax; width: 34vmax; height: 34vmax; animation: drift3 23s ease-in-out infinite alternate; }
+.aurora i:nth-child(1) { background: light-dark(#2e7de9, #7aa2f7); left: -8vmax; top: -14vmax; animation: drift1 26s ease-in-out infinite alternate; }
+.aurora i:nth-child(2) { background: light-dark(#007197, #7dcfff); right: -10vmax; top: -6vmax; animation: drift2 31s ease-in-out infinite alternate; }
+.aurora i:nth-child(3) { background: light-dark(#9854f1, #bb9af7); left: 30%; top: 4vmax; width: 34vmax; height: 34vmax; animation: drift3 23s ease-in-out infinite alternate; }
 /* faint terminal grid */
 .aurora::before { content: ""; position: absolute; inset: 0; opacity: light-dark(.35, .5);
   background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
@@ -285,7 +287,7 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .prose div.highlighter-rouge::before { content: ""; position: absolute; top: .85rem; left: 1rem; width: .6rem; height: .6rem; border-radius: 50%;
   background: var(--red); box-shadow: 1rem 0 var(--orange), 2rem 0 var(--green); opacity: .8; }
 .prose .highlight pre { margin: 0; }
-.highlight .c, .highlight .c1, .highlight .cm, .highlight .cs, .highlight .cp, .highlight .cd { color: light-dark(#848cb5, #565f89); font-style: italic; }
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cs, .highlight .cp, .highlight .cd { color: light-dark(#565d83, #7983af); font-style: italic; }
 .highlight .k, .highlight .kd, .highlight .kn, .highlight .kr, .highlight .kt, .highlight .kc, .highlight .kp { color: var(--magenta); }
 .highlight .s, .highlight .s1, .highlight .s2, .highlight .sb, .highlight .sc, .highlight .sh, .highlight .se, .highlight .sr { color: var(--green); }
 .highlight .m, .highlight .mi, .highlight .mf, .highlight .mh, .highlight .il { color: var(--orange); }
