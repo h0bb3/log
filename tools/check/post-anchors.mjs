@@ -160,6 +160,10 @@ try {
       assert(Math.abs(await page.evaluate(() => scrollY) - y0) <= 1, `${run}: page did not move`);
       const chip = await chipBox(page, i);
       assert(chip.w > 40 && chip.left >= 0 && chip.right <= chip.vw, `${run}: receipt on screen ${JSON.stringify(chip)}`);
+      const covers = await page.evaluate(i => { const st = document.querySelectorAll('.post-anchor-status')[i], c = st.getBoundingClientRect();
+        if (st.classList.contains('is-above')) return false;
+        return [...st.closest('.post-heading').firstElementChild.getClientRects()].some(r => r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom); }, i);
+      assert(!covers, `${run}: the receipt beside the # does not cover heading text`);
       const axe = await page.evaluate(i => axe.run(document.querySelectorAll('.post-anchor-status')[i], { runOnly: ['color-contrast'] }), i);
       assert.deepEqual(axe.violations.map(v => v.id), [], `${run}: receipt contrast`);
       if (shots) await page.screenshot({ path: join(shots, `copied-${run}.png`) });
