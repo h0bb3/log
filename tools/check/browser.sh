@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Run the article and search browser suites against a real /log/ preview.
+# Run the browser suites against a real /log/ preview.
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
 # Suites: search post-code post-images-viewer post-toc post-series (with
-# read-next) post-print not-found, plus selftest-fail (a deliberately failing fixture, never in the
-# default list). Needs the locked Ruby bundle (README), Node 22.12+ with
+# read-next) post-print not-found a11y wasm-demos, plus selftest-fail
+# (a deliberately failing fixture, never in the default list).
+# Needs the locked Ruby bundle (README), Node 22.12+ with
 # `npm ci --prefix tools/check`, Python 3 with PyMuPDF for post-print, and
 # Chromium at $CLIFFWING_CHROMIUM (default /usr/bin/chromium).
 #
@@ -25,7 +26,7 @@ repo=$(cd -- "$check_dir/../.." && pwd)
 artifacts=${BROWSER_ARTIFACTS:-${TMPDIR:-/tmp}/log-browser}
 port=${BROWSER_PORT:-18780}
 limit=${BROWSER_TIMEOUT:-900}
-all=(search post-code post-images-viewer post-toc post-series post-print not-found a11y)
+all=(search post-code post-images-viewer post-toc post-series post-print not-found a11y wasm-demos)
 suites=("$@")
 [ ${#suites[@]} -gt 0 ] || suites=("${all[@]}")
 
@@ -92,6 +93,7 @@ run() {
       python3 "$check_dir/post-print-pdf.py" "$out" ;;
     not-found) NOT_FOUND_SCREENSHOT="$out/not-found.png" node_suite not-found.mjs --site-dir "$preview/log" ;;
     a11y) A11Y_REPORT_DIR="$out" node_suite a11y.mjs "$base" ;;
+    wasm-demos) WASM_SCREENSHOT_DIR="$out" node_suite wasm-demos.mjs "${base}assets/wasm-demos/" ;;
     selftest-fail) SELFTEST_SCREENSHOT_DIR="$out" node_suite browser-selftest.mjs "$base" ;;
     *) echo "unknown suite $name"; return 2 ;;
   esac
@@ -103,6 +105,12 @@ for name in "${suites[@]}"; do
   started=$SECONDS
   run "$name" > "$artifacts/$name.log" 2>&1
   status=$?
+  if [ "$name" = wasm-demos ]; then
+    # Count completed cases even on a timeout, preserving the original exit code.
+    if ! python3 "$check_dir/wasm-results.py" "$artifacts/$name.log" | tee -a "$artifacts/summary.txt"; then
+      [ "$status" -ne 0 ] || status=1
+    fi
+  fi
   seconds=$((SECONDS - started))
   if [ "$status" -eq 0 ]; then result=PASS; else result=FAIL; failed=1; fi
   [ "$status" -eq 124 ] || [ "$status" -eq 137 ] && result="FAIL (timeout ${limit}s)"

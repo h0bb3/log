@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [search, post-code, post-images-viewer, post-toc, post-series, post-print, not-found, a11y, selftest]
+        suite: [search, post-code, post-images-viewer, post-toc, post-series, post-print, not-found, a11y, wasm-demos, selftest]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1

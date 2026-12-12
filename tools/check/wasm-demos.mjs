@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Serve docs/ separately, as for cliffwing-smoke.mjs. All faults and counters
-// live in the test browser; the real generated JS and WASM execute unchanged.
+// browser.sh supplies the built demo directory. For a standalone run, serve
+// docs/ or pass the demo base URL. All faults and counters live in the browser.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -130,11 +130,15 @@ function instrument(scenario) {
 }
 
 async function ready(page) {
-  await page.waitForFunction(() => document.getElementById('loadStatus')?.dataset.state === 'ready', { timeout: 15000, polling: 50 });
+  // Fault cases call ready only after Retry. A second load error is terminal.
+  await page.waitForFunction(() => ['ready', 'error'].includes(document.getElementById('loadStatus')?.dataset.state),
+    { timeout: 15000, polling: 50 });
   const state = await page.evaluate(() => ({
+    status: document.getElementById('loadStatus').dataset.state, message: document.getElementById('loadMessage').textContent,
     setups: wasmProbe.setups, runtimes: wasmProbe.runtimes,
     states: wasmProbe.setupStates, hidden: document.getElementById('loadStatus').hidden
   }));
+  assert.equal(state.status, 'ready', state.message);
   assert.equal(state.setups, 1, 'bind the UI exactly once');
   assert.equal(state.runtimes, 1, 'initialize the real runtime exactly once');
   assert(!state.states.includes('loading'), 'bind the UI only after DOMContentLoaded');
@@ -597,6 +601,8 @@ try {
       } catch (error) {
         process.exitCode = 1;
         console.error(JSON.stringify({ result: 'FAIL', demo, scenario, url, message: error.message, errors, warnings }));
+        if (screenshots) await page.screenshot({ path: resolve(screenshots, `${demo}-${scenario}-failed.png`) })
+          .catch(err => console.error(`Screenshot failed for ${demo}/${scenario}: ${err.message}`));
       } finally { await context.close(); }
     }
   }
