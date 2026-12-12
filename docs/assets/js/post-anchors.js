@@ -9,6 +9,9 @@
     heading.textContent.trim() &&
     !heading.closest('nav, aside, figure, .cmp, [hidden], [aria-hidden="true"]'));
   if (!headings.length) return;
+  // At most one copy-this-link field is open in the article at a time (t365).
+  let openField = null;
+  const closeField = () => { if (openField) openField.hidden = true; openField = null; };
 
   // Only headings that already have an ID: Kramdown names Markdown headings and
   // post-toc.js names the rest when it builds a list. A heading without one
@@ -56,11 +59,13 @@
       try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(href);
-        if (manual) manual.hidden = true;
+        if (openField === manual) closeField();
         link.textContent = '✓';
         link.classList.add('is-copied');
         status.textContent = 'link copied ✓';
-        if (status.getBoundingClientRect().right > document.documentElement.clientWidth - 8) status.classList.add('is-quiet');
+        // Beside the "#" only within the text column and the viewport (t364).
+        const limit = Math.min(document.documentElement.clientWidth - 8, prose.getBoundingClientRect().right - parseFloat(getComputedStyle(prose).paddingRight));
+        if (status.getBoundingClientRect().right > limit) status.classList.add('is-quiet');
         clear = setTimeout(reset, 2500);
       } catch {
         // As the comparisons do (t331/t332): a selected read-only field on its own row
@@ -74,10 +79,16 @@
           field.spellcheck = false;
           manual.append('copy this link:', field);
           wrap.after(manual);
+          // Escape closes it and returns to the "#".
+          field.addEventListener('keydown', key => {
+            if (key.key === 'Escape') { key.preventDefault(); closeField(); link.focus(); }
+          });
         }
         const field = manual.querySelector('input');
         field.value = href;
+        if (openField !== manual) closeField();
         manual.hidden = false;
+        openField = manual;
         field.focus({ preventScroll: true });
         field.select();
       }

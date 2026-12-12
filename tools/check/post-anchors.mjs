@@ -139,7 +139,11 @@ try {
       if (touch) {
         const l = await look();
         assert.equal(l.opacity, 1, `${run}: visible on touch`);
-        assert(l.w >= 44 && l.h >= 44, `${run}: 44 px touch target ${l.w}×${l.h}`);
+        const target = await anchor.evaluate(a => { const s = getComputedStyle(a, '::after'); return { w: parseFloat(s.width), h: parseFloat(s.height), pos: s.position }; });
+        assert(target.pos === 'absolute' && target.w >= 44 && target.h >= 44, `${run}: 44 px touch target ${JSON.stringify(target)}`);
+        assert(l.w < 30 && l.h < 34, `${run}: the link box (focus ring, chip anchor) is the glyph's size, not the target's (t364) ${l.w}×${l.h}`);
+        const hit = await anchor.evaluate(a => { const r = a.getBoundingClientRect(); const el = document.elementFromPoint(r.left + 38, r.top + r.height / 2); return el === a; });
+        assert(hit, `${run}: a tap 38 px right of the glyph's left edge still hits the link`);
         const gap = await gapToText(anchor);
         assert(gap.dx >= 0 && gap.dx < 16 && gap.dy < 12, `${run}: # close to the last word on touch too (t359) ${JSON.stringify(gap)}`);
         await page.evaluate(axeSource);
@@ -174,6 +178,10 @@ try {
       assert(Math.abs(await page.evaluate(() => scrollY) - y0) <= 1, `${run}: page did not move`);
       const chip = await chipBox(page, i);
       assert(chip.w > 40 && chip.left >= 0 && chip.right <= chip.vw, `${run}: receipt on screen ${JSON.stringify(chip)}`);
+      const near = await page.evaluate(i => { const a = document.querySelectorAll('.post-anchor')[i], range = document.createRange(); range.selectNodeContents(a);
+        const g = range.getBoundingClientRect(), c = document.querySelectorAll('.post-anchor-status')[i].getBoundingClientRect(), p = document.querySelector('article.post > .prose');
+        return { gap: c.left - g.right, column: p.getBoundingClientRect().right - parseFloat(getComputedStyle(p).paddingRight) - c.right }; }, i);
+      assert(near.gap >= 0 && near.gap < 20 && near.column >= 0, `${run}: chip close to the ✓ and inside the text column (t364) ${JSON.stringify(near)}`);
       assert(!await coversHeading(page, i), `${run}: the receipt does not cover heading text`);
       for (const sel of ['.post-anchor-status', '.post-anchor']) {
         const axe = await page.evaluate((sel, i) => axe.run(document.querySelectorAll(sel)[i], { runOnly: ['color-contrast'] }), sel, i);
@@ -264,6 +272,16 @@ try {
     const axe = await page.evaluate(() => axe.run(document.querySelector('.post-anchor-manual'), { runOnly: ['color-contrast', 'label'] }));
     assert.deepEqual(axe.violations.map(v => v.id), [], `${clipboard}: field accessibility`);
     if (shots) await page.screenshot({ path: join(shots, `${clipboard}-390.png`) });
+    // A second heading: still one field in the article (t365); Escape closes it and returns to the "#".
+    const other = (await page.$$('.post-anchor'))[3];
+    await other.evaluate(a => a.scrollIntoView({ block: 'center' }));
+    await other.tap();
+    await page.waitForFunction(() => document.activeElement?.closest('.post-anchor-manual'), { timeout: 5000 });
+    const open = await page.$$eval('.post-anchor-manual', ms => ms.filter(m => !m.hidden).map(m => m.previousElementSibling.querySelector('h2, h3').id));
+    assert.deepEqual(open, [plain[3].id], `${clipboard}: one field at a time ${JSON.stringify(open)}`);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.$$eval('.post-anchor-manual', ms => ms.filter(m => !m.hidden).length), 0, `${clipboard}: Escape closes the field`);
+    assert(await other.evaluate(a => document.activeElement === a), `${clipboard}: Escape returns focus to the #`);
     await page.close();
     pass(`${clipboard} clipboard: selected link field under the heading, the # stays put`);
   }
