@@ -42,7 +42,7 @@ Step one was the honest baseline: feed `Wan2.2-Fun-5B-Control` our exact log-nor
 
 The result was instructive and immediately disqualifying as a renderer. On single stills it looked lush — and completely wrong. Given only depth, a pretrained video model falls back on its internet prior of "underwater documentary": it paints generic green-blue brain corals onto rocky walls, replaces pink sea fans and tube sponges with flat aquarium sand, turns sharks bright teal-yellow, drifts in palette over time, and quietly erases solid near-field geometry into smooth open water (**1.80%** pooled invented water across the five held-out clips, spiking to **4.69%** on close-up sponges).
 
-![Four-way comparison on the 15-second held-out shark reef shot: Engine Reference, Fine-Tuned G-Buffer LoRA, Zero-Shot Depth-Only baseline, and the spatially aligned Depth/Albedo/Class G-buffer strip](/log/assets/img/noatun-neural-quad-c5.jpg)
+![Four-way comparison on the 15-second held-out shark reef shot: Engine Reference, Fine-Tuned G-Buffer LoRA, Zero-Shot Depth-Only baseline, and the spatially aligned Depth/Albedo/Class G-buffer strip](/log/assets/img/noatun-neural-quad-c5.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
 *Clip 5 (held-out, 15 seconds, 5 chained windows). Top-left: Noatun engine reference. Top-right: fine-tuned G-buffer model. Bottom-left: zero-shot depth-only baseline inventing brain corals and neon sand. Bottom-right: the exact Depth, Unlit Albedo, and Semantic Class inputs feeding the network in lockstep.*
 
 Depth tells a model *where surfaces sit in space*, not *what they are made of*. Without material and semantic identity, the network has no choice but to guess — and a guessing renderer breaks the contract.
@@ -58,7 +58,7 @@ To let the network actually read Noatun's world without throwing away `Wan2.2-Fu
 
 That last 12-channel lane came directly out of measuring before training. Before spending a single dollar on cloud GPUs, we ran a VAE round-trip check on our laptop and discovered that the Wan2.2 VAE preserves large rocks and sand cleanly, but smudges away **60–73% of small fish** and up to **half of ground plants** in the palette video. Passing exact per-cell class fractions straight into latent space gave the transformer crisp semantic sight of small moving fauna and flora that the VAE would otherwise blur out.
 
-![Two-by-two G-buffer conditioning breakdown on a held-out coral pan: Log Depth, Unlit Albedo, Semantic Class IDs, and the resulting Fine-Tuned Neural Render](/log/assets/img/noatun-neural-gbuffers.jpg)
+![Two-by-two G-buffer conditioning breakdown on a held-out coral pan: Log Depth, Unlit Albedo, Semantic Class IDs, and the resulting Fine-Tuned Neural Render](/log/assets/img/noatun-neural-gbuffers.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
 *What the network sees versus what it paints (held-out Clip 2). Top-left: log depth. Top-right: unlit albedo with no lighting, shadows, or water absorption. Bottom-left: semantic class map. Bottom-right: the fine-tuned neural render synthesizing volumetric shafts, water attenuation, shadows, and sand caustics from scratch.*
 
 A few training decisions turned out to matter just as much as the channel layout:
@@ -76,7 +76,7 @@ Whenever you extend a pretrained diffusion model with extra input channels, ther
 
 So we built a blunt diagnostic right into Gate 2: take the *exact same checkpoint* (step 2,750), the *exact same random seed*, and the *exact same depth map*, and zero out the 108 extra G-buffer channels at inference.
 
-![Side-by-side ablation on held-out Clip 4: G-Buffers ON showing pink and brown sponges versus G-Buffers Zeroed where the sponges collapse into dark grey-green rock](/log/assets/img/noatun-neural-ablation-c4.jpg)
+![Side-by-side ablation on held-out Clip 4: G-Buffers ON showing pink and brown sponges versus G-Buffers Zeroed where the sponges collapse into dark grey-green rock](/log/assets/img/noatun-neural-ablation-c4.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
 *Ablation on held-out Clip 4 (same checkpoint, same seed, same depth). Left: all G-buffers active. Right: Albedo, Class, and Class Fractions zeroed out. Frame MAE jumps by 67.8 levels (latent relative L2 = 1.07); the sponges and background corals collapse straight back into anonymous grey-green rock.*
 
 On the deep shark pass (`c3`), zeroing those 108 channels collapses depth-edge recall `κ@2` by **76%** (`0.806 → 0.191`) and sends invented open water skyrocketing **126×** (`0.1% → 12.6%`). The network isn't hallucinating a plausible reef from depth — it is actively reading the unlit albedo and class buffers pixel by pixel to decide what every surface is.
@@ -89,7 +89,7 @@ Side-by-sides or it didn't happen — and watching the movies immediately surfac
 2. **CFG 1.0 leaves temporal shimmer.** Our first batch of long shots ran at `CFG 1.0`, which kept geometry tight but left elevated frame-to-frame micro-shimmer (`2.29×` engine median pooled; `4.12×` on the dark shark pass). Running a 10-point guidance and LoRA-strength sweep immediately paid off: moving to **`strength 0.8, CFG 6.0`** drops temporal shimmer from `4.02× → 2.90×` and pulls the dark scene's contrast closer to the engine (`ΔE00 23.32 → 20.97`) while holding `κ@2 = 0.810` and `0.4%` invented water.
 3. **A fine-tuned model can at most match its training targets.** Right now, the neural output looks remarkably close to Noatun's own Bevy renderer — because Noatun's own Bevy renderer *was* the training target. That wasn't an oversight; this gate's sole job was proving the G-buffer contract holds with zero drifting and zero hallucinated geometry. Now that the contract holds, the visual ceiling is no longer the network — it's whatever targets we choose to train it on.
 
-![Four-way guidance sweep on dark Clip 3 comparing Engine Reference against s0.8 CFG 6.0, s0.6 CFG 6.0, and s1.0 CFG 1.0](/log/assets/img/noatun-neural-cfg-c3.jpg)
+![Four-way guidance sweep on dark Clip 3 comparing Engine Reference against s0.8 CFG 6.0, s0.6 CFG 6.0, and s1.0 CFG 1.0](/log/assets/img/noatun-neural-cfg-c3.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
 *Guidance and LoRA-strength sweep on Clip 3. Raising CFG from 1.0 to 6.0 at strength 0.8 cuts frame-to-frame shimmer from 4.02× down to 2.90× and tightens dark-water contrast while keeping geometry recall above 0.81.*
 
 ## The numbers

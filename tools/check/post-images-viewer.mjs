@@ -14,8 +14,8 @@ const fixture = `<p><img id="landscape" src="viewer-landscape.svg" alt="Wide dia
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
 const shots = process.env.VIEWER_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
-async function open({ width = 390, height = 844, js = true, support = true, viewer = true, fault, path = 'viewer-fixture.html', reduced = false } = {}) {
-  const page = await browser.newPage();
+async function open({ width = 390, height = 844, js = true, support = true, viewer = true, fault, path = 'viewer-fixture.html', reduced = false, context = browser } = {}) {
+  const page = await context.newPage();
   const errors = [], imageRequests = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewport({ width, height, hasTouch: width < 500, isMobile: width < 500 });
@@ -67,7 +67,68 @@ async function close(page, selector, scroll) {
   assert(Math.abs(await page.evaluate(() => scrollY) - scroll) < 2, 'background scroll restored');
   assert.equal(await page.$eval('html', el => el.style.overflow), '');
 }
+
+// The media budget stops at the film. Decode each later image before opening
+// the viewer so a broken original cannot pass as a transfer saving.
+const noatun = [
+  ['2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html', 'neural-quad-c5',
+    ['neural-quad-c5', 'neural-gbuffers', 'neural-ablation-c4', 'neural-cfg-c3']],
+  ['2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html', 'g3-c6-neural',
+    ['g3-seam-f160-f161', 'g3-c6-butterfly-5buf']],
+  ['2026/12/10/one-engine-four-worlds.html', 'g4-hero-split', ['g4-how-it-works', 'g4-pilot-evolution']],
+];
+async function checkNoatun([path, preview, names], width, js) {
+  const context = await browser.createBrowserContext();
+  const { page, errors, imageRequests } = await open({ context, path, width, height: width === 390 ? 844 : 900, js, reduced: true });
+  const selector = 'article.post > .prose > p > img';
+  const imagePath = name => new URL(`assets/img/noatun-${name}.jpg`, base).pathname;
+  const expected = names.map(imagePath);
+  const images = await page.$$(selector);
+  assert.deepEqual(await page.$$eval(selector, imgs => imgs.map(img => new URL(img.src).pathname)), expected);
+  const poster = imagePath(preview);
+  assert.equal(await page.$eval('.youtube-play img', img => new URL(img.src).pathname), poster);
+  assert.equal(await page.$eval('meta[property="og:image"]', el => el.content), 'https://h0bb3.github.io' + poster);
+  // With scripting disabled Chrome loads even distant images immediately.
+  const top = imageRequests.filter(url => expected.includes(url));
+  if (js) assert.deepEqual(top, expected.filter(url => url === poster), `${path} at ${width}px before scrolling`);
+  const boxes = () => page.$$eval(selector, imgs => imgs.map(img => {
+    const r = img.getBoundingClientRect();
+    return [r.left, r.top + scrollY, r.width, r.height];
+  }));
+  const reserved = await boxes();
+  for (const [i, image] of images.entries()) {
+    const url = expected[i];
+    await image.evaluate(img => img.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForFunction(img => img.complete, {}, image);
+    await assert.doesNotReject(image.evaluate(img => img.decode()), `Failed to decode ${url} after scrolling`);
+    const data = await image.evaluate(img => ({
+      src: img.currentSrc, loading: img.loading, alt: img.alt, caption: img.parentElement.querySelector('em')?.textContent.trim(),
+      declared: [+img.getAttribute('width'), +img.getAttribute('height')], natural: [img.naturalWidth, img.naturalHeight],
+    }));
+    assert.equal(data.loading, 'lazy', url);
+    assert.deepEqual(data.declared, data.natural, url);
+    assert(data.alt && data.caption && reserved[i][3] > 0, url);
+    assert.equal(imageRequests.filter(request => request === url).length, 1, url);
+    if (!js) continue;
+    await image.click();
+    await ready(page);
+    await page.click('[data-action="original"]');
+    assert.deepEqual(await page.$eval('.post-image-viewer img', img => [img.src, img.alt, img.width, img.height]),
+      [data.src, data.alt, ...data.natural], url);
+    assert.equal(await page.$eval('.post-image-caption', el => el.textContent), data.caption);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.post-image-viewer:not([open])');
+  }
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  assert.deepEqual(await boxes(), reserved, `${path} reserved geometry at ${width}px`);
+  assert.deepEqual(errors, []);
+  console.log(`PASS ${path} ${width}px ${js ? 'zoom' : 'no-JS'}: ${top.length} of ${images.length} at top, all decoded with reserved geometry`);
+  await context.close();
+}
 try {
+  for (const post of noatun) {
+    for (const [width, js] of [[390, true], [1440, true], [390, false]]) await checkNoatun(post, width, js);
+  }
   for (const [width, height] of [[320, 568], [390, 844], [1280, 900], [640, 450]]) {
     const { page, errors } = await open({ width, height, reduced: true });
     assert.equal((await page.$$('.prose [aria-haspopup="dialog"]')).length, 2);

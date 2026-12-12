@@ -56,7 +56,7 @@ Before getting into how the models were trained, drag the slider below on a held
 
 The architecture keeps a strict wall between **world simulation** and **visual rendering**:
 
-![Five raw unlit geometry buffers exported by Noatun feeding four distinct neural worlds](/log/assets/img/noatun-g4-how-it-works.jpg)
+![Five raw unlit geometry buffers exported by Noatun feeding four distinct neural worlds](/log/assets/img/noatun-g4-how-it-works.jpg){: loading="lazy" decoding="async" width="1600" height="900" }
 *The exact runtime contract: five un-antialiased, unlit G-buffers leave the deterministic Rust engine and pass into one frozen 5-billion-parameter video diffusion backbone. Swapping a single `558.4 MB` adapter file switches the entire rendered world.*
 
 - **Frozen backbone:** `Wan2.2-Fun-5B-Control` (`5.00B` frozen parameters across 30 transformer blocks).
@@ -88,7 +88,7 @@ We ran three tiny, cheap pilot experiments on a single Colab L4 (`5.53` Colab un
 
 That locked **zero hallucinations** across all 12 keyframes and 6 pilot clips, slashed Graphic Novel Ink's shark motion jitter from **`3.74× → 1.14×`**, cut clownfish and yellow-tang hue errors by more than **`100°`** (`4.0°–9.1°`), and kept every pair of worlds at least **`40.9` L1 apart**.
 
-![Visual evolution from early style collapse through hybrid depth-locked teacher to final zero-RGB student render](/log/assets/img/noatun-g4-pilot-evolution.jpg)
+![Visual evolution from early style collapse through hybrid depth-locked teacher to final zero-RGB student render](/log/assets/img/noatun-g4-pilot-evolution.jpg){: loading="lazy" decoding="async" width="1600" height="846" }
 *The same held-out tropical reef frame across all three stages. Left: naive video restyling collapsed Gouache and Ink into nearly identical cyan frames (`L1 = 6.35`). Centre: the hybrid depth-locked teacher unlocked lush emerald impasto and sepia parchment (`L1 ≥ 40.9`). Right: the final zero-RGB neural student — notice how Graphic Novel Ink actually **surpassed its own teacher**, recovering crisp white clownfish stripes straight from the engine's unlit albedo buffer.*
 
 Look closely at the bottom-right panel above — that was one of the best surprises of the whole run. In the teacher frames, SDXL's warm parchment wash often tinted the clownfish stripes slightly orange. Once we trained our zero-RGB student directly on the unlit albedo buffer across 80 scenes, the transformer generalized across the whole dataset and **recovered crisp white clownfish stripes with clean ink borders** (`1.5°` hue error vs. unlit albedo) — beating the very teacher that trained it.

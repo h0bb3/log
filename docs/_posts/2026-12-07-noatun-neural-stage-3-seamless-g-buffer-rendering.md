@@ -58,7 +58,7 @@ The fix didn't require a heavier architecture or an autoregressive rewrite — i
 
 Because neighboring windows negotiate the exact same latent rock textures and caustic phase throughout all 40 denoising steps, the boundary ceases to exist. You can see the difference directly in the consecutive-frame pixel-difference heatmaps below:
 
-![Consecutive frame comparison at c5 frame 160 to 161 showing Gate 2 rock-swap heatmap lighting up at 2.19x versus Gate 3 overlapping MultiDiffusion at 0.91x](/log/assets/img/noatun-g3-seam-f160-f161.jpg)
+![Consecutive frame comparison at c5 frame 160 to 161 showing Gate 2 rock-swap heatmap lighting up at 2.19x versus Gate 3 overlapping MultiDiffusion at 0.91x](/log/assets/img/noatun-g3-seam-f160-f161.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
 *Frames 160 and 161 (1/24 s apart) across the old Window 2 → Window 3 seam, with a 3.5× amplified `|f161 − f160|` difference heatmap on the right. Top (Gate 2): the entire background rock wall flares orange (`MAE 24.57`, `2.19×` ordinary frame delta). Bottom (Gate 3): only crisp hairline edges from smooth camera parallax (`MAE 6.30`, `0.91×` ordinary frame delta).*
 
 Across all four old window boundaries in the 15-second shark pass, the seam jump ratios dropped from **`2.68× / 2.19× / 2.07× / 1.89×`** down to **`1.08× / 0.91× / 0.81× / 0.96×`** — statistically indistinguishable from any ordinary mid-window frame.
@@ -118,7 +118,7 @@ Drag the slider below from raw **Unlit Albedo** (zero lighting, zero fog, zero c
 
 Notice what happens as the fish swim deeper into kelp forest shadow near the end of the 10-second clip (`f230`):
 
-![Banded butterflyfish swimming through dappled kelp forest light in Clip 6 frame 230 comparing PC-Ultra engine ground truth against Stage 3 neural output alongside all five live unlit G-buffer inputs](/log/assets/img/noatun-g3-c6-butterfly-5buf.jpg)
+![Banded butterflyfish swimming through dappled kelp forest light in Clip 6 frame 230 comparing PC-Ultra engine ground truth against Stage 3 neural output alongside all five live unlit G-buffer inputs](/log/assets/img/noatun-g3-c6-butterfly-5buf.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
 *Clip 6, frame 230 (banded butterflyfish in kelp forest dappled light). Top: Engine PC-Ultra ground truth vs. Stage 3 pure neural render. Bottom: the exact five runtime G-buffer feeds handed to the 308-channel model.*
 
 Across **1.14 million foreground fish pixels** in `c6` (evaluated at `s1.0 cfg1`), every single species stayed cleanly separated with zero cross-species hue bleed: **Royal Blue Tang** median `ΔE76 = 13.3`, **Banded Butterflyfish `14.4`**, **Yellow Tang `16.5`**, and **Clownfish `17.7`** (`14.85` overall median; full-frame `c6` LPIPS `0.312`, frame-mean `ΔE00 = 2.71`, and `0.2%` invented open water).
