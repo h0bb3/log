@@ -280,8 +280,8 @@ try {
     await other.evaluate(a => a.scrollIntoView({ block: 'center' }));
     await other.tap();
     await page.waitForFunction(() => document.activeElement?.closest('.post-anchor-manual'), { timeout: 5000 });
-    const open = await page.$$eval('.post-anchor-manual', ms => ms.filter(m => !m.hidden).map(m => m.previousElementSibling.querySelector('h2, h3').id));
-    assert.deepEqual(open, [plain[3].id], `${clipboard}: one field at a time ${JSON.stringify(open)}`);
+    const openFields = await page.$$eval('.post-anchor-manual', ms => ms.filter(m => !m.hidden).map(m => m.previousElementSibling.querySelector('h2, h3').id));
+    assert.deepEqual(openFields, [plain[3].id], `${clipboard}: one field at a time ${JSON.stringify(openFields)}`);
     await page.keyboard.press('Escape');
     assert.equal(await page.$$eval('.post-anchor-manual', ms => ms.filter(m => !m.hidden).length), 0, `${clipboard}: Escape closes the field`);
     assert(await other.evaluate(a => document.activeElement === a), `${clipboard}: Escape returns focus to the #`);
