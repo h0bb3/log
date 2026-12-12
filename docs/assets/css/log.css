@@ -376,7 +376,8 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-tools { justify-content: space-between; margin-left: 0; }
 .cmp-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .6rem; margin-left: auto; }
 .cmp-tabs > .cmp-share { flex: 1 0 auto; }
-.cmp-share:has(> .cmp-link-manual:not([hidden])) { flex-basis: 100%; }
+/* Denied clipboard: only the fallback field takes a full row; status and button stay where they were (t332). */
+.cmp-share:has(> .cmp-link-manual:not([hidden])) { display: contents; }
 .prose .cmp-share .cmp-link {
   margin: 0 0 0 auto; padding: .3rem .5rem; border: 1px solid transparent; border-radius: 5px; background: none;
   color: var(--muted); font: 500 .74rem/1.2 var(--mono); letter-spacing: .02em; transition: color .2s, border-color .2s;
