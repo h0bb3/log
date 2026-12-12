@@ -14,15 +14,19 @@ python3 tools/check/site-srcset.py
 python3 tools/check/site-comparisons.py
 python3 tools/check/post-images.py
 python3 tools/check/site-metadata.py
+python3 tools/check/site-search-index.py
 python3 tools/check/site-anchors.py
 ```
 
 `Gemfile.lock` fixes the validation dependencies. `tools/check/jekyll.sh` always
 uses that bundle, including when a fixture supplies a different source folder to
 `site.sh`. Broken local links or anchors, duplicate `comments_id` values or invalid
-`feed.xml`/`sitemap.xml`/canonical/`og:image` metadata exit 1. Builds
-use a temporary directory removed on exit; dependency storage stays outside the
-checkout with the command above. Keep `BUNDLE_PATH` exported in later shells.
+`feed.xml`/`sitemap.xml`/canonical/`og:image` metadata exit 1. The same check
+compares `search-index.json` with the full published archive. Each article
+needs one row with its built URL, date and tags, including posts older than
+the feed limit. Builds use a temporary directory removed on exit. Dependencies
+stay outside the checkout with the command above. Keep `BUNDLE_PATH` exported
+in later shells.
 
 For browser checks, keep the same Ruby environment and build a preview outside
 the checkout:

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Check built feed.xml, sitemap.xml, canonical and og:image metadata offline.
+"""Check built search, feed, sitemap, canonical and og:image metadata offline.
 
 Usage: site-metadata-check.py SITE_DIR MODEL_JSON   (called by site.sh)
-       site-metadata-check.py --live BASE_URL       (read-only HTTPS check after Pages)
+       site-metadata-check.py --live BASE_URL [MODEL_JSON]  (include search with a model)
 
-MODEL_JSON comes from site-metadata-model.rb: what the locked jekyll-feed and
-jekyll-sitemap should select from the source. Every error names the generated
-file and the concrete value; any error exits 1. External images are allowed
-without network requests.
+MODEL_JSON comes from site-metadata-model.rb and records Jekyll's selections
+from the source. Every error names the generated file and the concrete value.
+Any error exits 1. External images are allowed without network requests.
 """
 from datetime import datetime
 from html.parser import HTMLParser
@@ -21,6 +20,7 @@ import xml.etree.ElementTree as ElementTree
 ATOM = '{http://www.w3.org/2005/Atom}'
 SITEMAP = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
 MEDIA = '{http://search.yahoo.com/mrss/}'
+INDEX = 'search-index.json'
 W3C_DATE = re.compile(r'\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?')
 RFC3339 = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})')
 
@@ -72,7 +72,11 @@ class Site:
             if not external:
                 self.error(file, f'{what} is not on {self.origin}', value)
             return None
-        path = unquote(parts.path)
+        return self.check_path(file, what, value)
+
+    def check_path(self, file, what, value):
+        """Check the base path for both absolute metadata and root-relative search URLs."""
+        path = unquote(urlsplit(value).path)
         base = self.baseurl
         if not (path == base or path.startswith(base + '/')):
             self.error(file, f'{what} lacks {base}', value)
@@ -219,14 +223,78 @@ def check_sitemap(site, file, text, model=None):
     return len(locs)
 
 
+def check_search(site, text, posts):
+    """Match by URL, independently of row order, date ties and the feed limit."""
+    try:
+        data = json.loads(text)
+    except ValueError as error:
+        site.error(INDEX, 'invalid JSON', str(error))
+        return set()
+    if not isinstance(data, dict):
+        site.error(INDEX, 'expected a JSON object', type(data).__name__)
+        return set()
+    version = data.get('version')
+    if type(version) is not int or version != 1:  # JSON true is not version 1.
+        site.error(INDEX, 'expected version 1', version)
+        return set()
+    if not isinstance(data.get('posts'), list):
+        site.error(INDEX, 'expected a posts array', type(data.get('posts')).__name__)
+        return set()
+
+    expected = {}
+    for post in posts:
+        url = post['url']
+        if url in expected:
+            site.error(INDEX, 'multiple Jekyll posts have the same URL', url)
+        expected[url] = post
+
+    seen = {}
+    for number, row in enumerate(data['posts'], 1):
+        url = row.get('url') if isinstance(row, dict) else None
+        if not isinstance(url, str) or not url:
+            site.error(INDEX, f'row {number} needs a post URL', url)
+            continue
+        if url in seen:
+            site.error(INDEX, f'duplicate post in rows {seen[url]} and {number}', url)
+        seen[url] = number
+        if url not in expected:
+            site.error(INDEX, f'row {number} has an unknown post URL', url)
+            continue
+        post = expected[url]
+        label = f'row {number} {url}'
+        for key in ('title', 'description', 'text'):
+            if not isinstance(row.get(key), str) or (key == 'title' and not row[key].strip()):
+                site.error(INDEX, f'{label} invalid {key}', row.get(key))
+        if row.get('date') != post['date']:
+            site.error(INDEX, f'{label} expected date {post["date"]}', row.get('date'))
+        tags = row.get('tags')
+        if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags) or tags != post['tags']:
+            site.error(INDEX, f'{label} expected tags {post["tags"]!r}', tags)
+        rest = site.check_path(INDEX, label, url)
+        if site.root and rest:
+            target = site.check_target(INDEX, 'post', url, rest)
+            if target and target.relative_to(site.root).as_posix() != post['path']:
+                site.error(INDEX, f'{label} does not resolve to {post["path"]}', str(target))
+    for url in sorted(expected.keys() - seen.keys()):
+        site.error(INDEX, 'missing published post', url)
+    matched = expected.keys() & seen.keys()
+    print(f'Checked {INDEX} against {len(posts)} published posts, {len(matched)} distinct URLs matched.')
+    return matched
+
+
 class Head(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.canonical = []
         self.meta = {}
+        self.search = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        # Some layout fixtures supply a navigation target named search.html
+        # without the actual search controls.
+        if 'data-search' in attrs or INDEX in (attrs.get('data-index') or ''):
+            self.search = True
         if tag == 'link' and 'canonical' in (attrs.get('rel') or '').lower().split():
             self.canonical.append(attrs.get('href'))
         if tag == 'meta' and attrs.get('property') in ('og:url', 'og:image'):
@@ -238,10 +306,13 @@ def check_pages(site, model):
     pages = sorted(path for path in site.root.rglob('*')
                    if path.suffix.lower() in ('.html', '.htm') and path.is_file())
     images = 0
+    search_page = None
     for page in pages:
         file = page.relative_to(site.root).as_posix()
         head = Head()
         head.feed(page.read_text(encoding='utf-8'))
+        if head.search:
+            search_page = file
         item = rendered.get(file)
         if len(head.canonical) > 1 or (item and item['layout'] and not head.canonical):
             site.error(file, 'needs exactly one canonical link', head.canonical)
@@ -263,7 +334,7 @@ def check_pages(site, model):
             rest = site.check_url(file, 'og:image', image, external=True)
             if rest:
                 site.check_target(file, 'og:image', image, rest)
-    return len(pages), images
+    return len(pages), images, search_page
 
 
 def report(site, summary):
@@ -288,13 +359,18 @@ def offline(root, model_file):
             counts[name] = 0
             continue
         counts[name] = check(site, name, path.read_text(encoding='utf-8'), part)
-    pages, images = check_pages(site, model)
+    pages, images, search_page = check_pages(site, model)
+    index = site.root / INDEX
+    if index.is_file():
+        check_search(site, index.read_bytes(), model['search_posts'])
+    elif search_page:
+        site.error(INDEX, f'missing index for {search_page}', site.baseurl + '/' + INDEX)
     names = list(counts)
     return report(site, f'Checked {counts[names[0]]} {names[0]} entries, {counts[names[1]]} '
                         f'{names[1]} URLs, canonical metadata in {pages} HTML files and {images} og:image values')
 
 
-def live(base):
+def live(base, model_file=None):
     from urllib.request import Request, urlopen
     from urllib.error import HTTPError
     base = base.rstrip('/') + '/'
@@ -323,6 +399,15 @@ def live(base):
             targets.update((name, link.get('href')) for entry in root.findall(ATOM + 'entry')
                            for link in entry.findall(ATOM + 'link'))
             targets.update((name, loc.text.strip()) for loc in root.iter(SITEMAP + 'loc'))
+    if model_file:
+        posts = json.loads(Path(model_file).read_text())['search_posts']
+        status, text = fetch(base + INDEX)
+        if status != 200:
+            site.error(INDEX, 'HTTPS status', status)
+        else:
+            matched = check_search(site, text, posts)
+            linked = {url for _, url in targets}
+            targets.update((INDEX, site.origin + url) for url in matched if site.origin + url not in linked)
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=6) as pool:
         for (name, url), (status, _) in zip(sorted(targets), pool.map(lambda t: fetch(t[1], 'HEAD'), sorted(targets))):
@@ -333,8 +418,8 @@ def live(base):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] == '--live':
-        sys.exit(live(sys.argv[2]))
+    if len(sys.argv) in (3, 4) and sys.argv[1] == '--live':
+        sys.exit(live(*sys.argv[2:]))
     if len(sys.argv) == 3:
         sys.exit(offline(sys.argv[1], sys.argv[2]))
     sys.exit(__doc__)

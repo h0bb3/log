@@ -35,7 +35,7 @@ end
 puts JSON.generate({ url: config.fetch('url'), duplicates: comments.select { |_, files| files.length > 1 } })
 RUBY
 
-# What the locked feed/sitemap plugins should select (read only, no second render).
+# Full search archive and feed/sitemap selections (read only, no second render).
 BUNDLE_GEMFILE="$check_dir/../../Gemfile" BUNDLE_FROZEN=true ruby -rbundler/setup \
   "$check_dir/site-metadata-model.rb" "$source_dir" "$build_dir/model.json"
 
