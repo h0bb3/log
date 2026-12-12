@@ -53,8 +53,11 @@ try {
   await page.goto(new URL(chain[0], base).href, { waitUntil: 'domcontentloaded' });
   await page.focus('.post-series summary'); await page.keyboard.press('Space');
   assert(await page.$eval('.post-series details', el => el.open));
-  await page.click('.post-series [rel="next"]');
-  await page.waitForFunction(() => document.querySelector('.series-heading')?.textContent.includes('Part 2 of 9'));
+  // With JavaScript off, page-side polling (waitForFunction) is not reliable across the
+  // navigation in every Chromium (t361): wait for the navigation itself, then read the heading.
+  await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('.post-series [rel="next"]')]);
+  assert.equal(page.url(), new URL(chain[1], base).href);
+  assert.match(await page.$eval('.series-heading', el => el.textContent), /Part 2 of 9/);
   await page.goto(new URL('2026/11/24/image-forge.html', base).href, { waitUntil: 'domcontentloaded' });
   assert.equal((await page.$$('.post-series')).length, 0);
   console.log('PASS 320px no-JS native details and following Next; unrelated article has no series');
