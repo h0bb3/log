@@ -26,7 +26,7 @@ repo=$(cd -- "$check_dir/../.." && pwd)
 artifacts=${BROWSER_ARTIFACTS:-${TMPDIR:-/tmp}/log-browser}
 port=${BROWSER_PORT:-18780}
 limit=${BROWSER_TIMEOUT:-900}
-all=(search post-code post-images-viewer post-toc post-series post-print not-found a11y wasm-demos)
+all=(search post-code post-images-viewer post-toc post-series post-print not-found a11y comparisons wasm-demos)
 suites=("$@")
 [ ${#suites[@]} -gt 0 ] || suites=("${all[@]}")
 
@@ -93,6 +93,9 @@ run() {
       python3 "$check_dir/post-print-pdf.py" "$out" ;;
     not-found) NOT_FOUND_SCREENSHOT="$out/not-found.png" node_suite not-found.mjs --site-dir "$preview/log" ;;
     a11y) A11Y_REPORT_DIR="$out" node_suite a11y.mjs "$base" ;;
+    comparisons)  # switchers, then Copy link (t327)
+      COMPARE_SCREENSHOT_DIR="$out" node_suite comparisons.mjs "$base" &&
+      COMPARE_LINK_SCREENSHOT_DIR="$out/links" node_suite compare-links.mjs "$base" ;;
     wasm-demos) WASM_SCREENSHOT_DIR="$out" node_suite wasm-demos.mjs "${base}assets/wasm-demos/" ;;
     selftest-fail) SELFTEST_SCREENSHOT_DIR="$out" node_suite browser-selftest.mjs "$base" ;;
     *) echo "unknown suite $name"; return 2 ;;

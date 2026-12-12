@@ -370,6 +370,24 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .prose .cmp-tabs[data-side="left"] button.active { background: var(--red-fill); border-color: var(--red-fill); color: var(--accent-ink); }
 .prose .cmp-tabs[data-side="right"] button.active { background: var(--cyan); border-color: var(--cyan); color: var(--accent-ink); }
 .cmp-hint { font-size: .73rem; color: var(--faint); }
+/* Copy link (t327): added by compare.js, so it never exists without JavaScript. */
+.cmp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .7rem; margin-left: auto; }
+.cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-tools { justify-content: space-between; margin-left: 0; }
+.prose .cmp-tools .cmp-link {
+  margin: 0 0 0 auto; padding: .3rem .5rem; border: 1px solid transparent; border-radius: 5px; background: none;
+  color: var(--muted); font: 500 .74rem/1.2 var(--mono); letter-spacing: .02em; transition: color .2s, border-color .2s;
+}
+.prose .cmp-tools .cmp-link:hover { color: var(--cyan); border-color: var(--line); }
+.prose .cmp-tools .cmp-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cmp-link-status { color: var(--green); font-size: .74rem; }
+.cmp-link-status:empty { display: none; }
+.cmp-link-manual { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; font: 400 .8rem/1.4 var(--sans); color: var(--muted); }
+.cmp-link-manual[hidden] { display: none; }
+.cmp-link-manual input {
+  flex: 1 1 14rem; min-width: 0; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--card); color: var(--fg); font: 400 .74rem/1.3 var(--mono);
+}
+@media (pointer: coarse) { .prose .cmp-tools .cmp-link { min-height: 44px; } }
 .cmp-stage {
   position: relative; overflow: hidden; border-radius: var(--r);
   box-shadow: var(--shadow-lg); outline: 1px solid var(--line);

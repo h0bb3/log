@@ -19,23 +19,23 @@ In earlier posts we taught a 308-channel diffusion transformer to read those buf
 
 Before getting into how the models were trained, drag the slider below on a held-out tropical reef frame. You can swap **both sides independently** — compare the raw unlit albedo or surface normals directly against any world, or wipe **Painterly Gouache** straight across **Bioluminescent Abyss** and **Graphic Novel Ink** to see every clownfish, yellow tang, and royal blue tang stay locked to the exact same pixels.
 
-<figure class="cmp">
+<figure class="cmp" data-cmp-key="reef-c6">
   <div class="cmp-bar">
     <div class="cmp-tabs" data-side="left">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c6-albedo.jpg" data-label="INPUT · Unlit Flat Albedo">Unlit Albedo</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-normal.jpg" data-label="INPUT · Camera Normals">Normals</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-pcultra.jpg" data-label="WORLD 1 · Stylized 3D">Stylized 3D</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss">Bioluminescent</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache">Gouache</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink">Ink</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c6-albedo.jpg" data-label="INPUT · Unlit Flat Albedo" data-key="albedo">Unlit Albedo</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Normals</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-pcultra.jpg" data-label="WORLD 1 · Stylized 3D" data-key="stylized">Stylized 3D</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss" data-key="biolum">Bioluminescent</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache" data-key="gouache">Gouache</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink" data-key="ink">Ink</button>
     </div>
     <div class="cmp-tabs" data-side="right">
       <span class="cmp-lbl">Right:</span>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-pcultra.jpg" data-label="WORLD 1 · Stylized 3D">Stylized 3D</button>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c6-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss">Bioluminescent</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache">Gouache</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink">Ink</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-pcultra.jpg" data-label="WORLD 1 · Stylized 3D" data-key="stylized">Stylized 3D</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c6-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss" data-key="biolum">Bioluminescent</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache" data-key="gouache">Gouache</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c6-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink" data-key="ink">Ink</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
@@ -113,23 +113,23 @@ Why? In ordinary text-to-video diffusion, CFG has to push a weak text prompt har
 
 Combined with our **Overlapping MultiDiffusion Latent Co-Denoising** (shared noise canvas + 20-frame sliding window overlap blended at every denoising step), all four worlds render arbitrary 15-second shots with **zero window seams**. Drag the slider below across **frame 161 (`6.71 s`)** — dead-centre on the exact window boundary that used to trigger rock swaps — and compare any two worlds or inspect the unlit camera normals underneath:
 
-<figure class="cmp">
+<figure class="cmp" data-cmp-key="shark-c5">
   <div class="cmp-bar">
     <div class="cmp-tabs" data-side="left">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c5-pcultra.jpg" data-label="WORLD 1 · Stylized 3D">Stylized 3D</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss">Bioluminescent</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache">Gouache</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink">Ink</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-normal.jpg" data-label="INPUT · Camera Normals">Normals</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-albedo.jpg" data-label="INPUT · Unlit Flat Albedo">Albedo</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c5-pcultra.jpg" data-label="WORLD 1 · Stylized 3D" data-key="stylized">Stylized 3D</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss" data-key="biolum">Bioluminescent</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache" data-key="gouache">Gouache</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink" data-key="ink">Ink</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Normals</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-albedo.jpg" data-label="INPUT · Unlit Flat Albedo" data-key="albedo">Albedo</button>
     </div>
     <div class="cmp-tabs" data-side="right">
       <span class="cmp-lbl">Right:</span>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-pcultra.jpg" data-label="WORLD 1 · Stylized 3D">Stylized 3D</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss">Bioluminescent</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache">Gouache</button>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c5-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink">Ink</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-pcultra.jpg" data-label="WORLD 1 · Stylized 3D" data-key="stylized">Stylized 3D</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss" data-key="biolum">Bioluminescent</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c5-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache" data-key="gouache">Gouache</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c5-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink" data-key="ink">Ink</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
@@ -150,22 +150,22 @@ Combined with our **Overlapping MultiDiffusion Latent Co-Denoising** (shared noi
 
 One of my favourite stress tests is the held-out deep-water shark pass at **`−32 m`**. Because the engine passes per-pixel world water depth (`−world_y / 50`) directly into the 308-channel input, every adapter interprets the exact same physical depth through its own artistic lens — from deep teal scattering to midnight bioluminescence, moody green impasto paint, and muted sepia ink:
 
-<figure class="cmp">
+<figure class="cmp" data-cmp-key="deep-c3">
   <div class="cmp-bar">
     <div class="cmp-tabs" data-side="left">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-pcultra.jpg" data-label="WORLD 1 · Stylized 3D">Stylized 3D</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss">Bioluminescent</button>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c3-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache">Gouache</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink">Ink</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-depth.jpg" data-label="INPUT · Planar Depth">Planar Depth</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-pcultra.jpg" data-label="WORLD 1 · Stylized 3D" data-key="stylized">Stylized 3D</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss" data-key="biolum">Bioluminescent</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c3-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache" data-key="gouache">Gouache</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink" data-key="ink">Ink</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-depth.jpg" data-label="INPUT · Planar Depth" data-key="depth">Planar Depth</button>
     </div>
     <div class="cmp-tabs" data-side="right">
       <span class="cmp-lbl">Right:</span>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-pcultra.jpg" data-label="WORLD 1 · Stylized 3D">Stylized 3D</button>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c3-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss">Bioluminescent</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache">Gouache</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink">Ink</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-pcultra.jpg" data-label="WORLD 1 · Stylized 3D" data-key="stylized">Stylized 3D</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g4-c3-biolum.jpg" data-label="WORLD 2 · Bioluminescent Abyss" data-key="biolum">Bioluminescent</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-ghibli.jpg" data-label="WORLD 3 · Painterly Gouache" data-key="gouache">Gouache</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g4-c3-moebius.jpg" data-label="WORLD 4 · Graphic Novel Ink" data-key="ink">Ink</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>

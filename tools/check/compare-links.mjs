@@ -1,0 +1,308 @@
+#!/usr/bin/env node
+// Copy link for image comparisons (t327). Use a rendered Jekyll site (see AGENTS.md).
+// Copies a chosen view, opens the copied address in a new tab at 390 and 1440 px and compares
+// pixels, labels, aria-pressed and aria-valuenow with the view that was copied.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import puppeteer from 'puppeteer-core';
+
+const base = new URL(process.argv[2] || 'http://127.0.0.1:8765/log/');
+const selected = process.argv[3];
+const live = selected === '--live';
+const screenshots = process.env.COMPARE_LINK_SCREENSHOT_DIR;
+if (screenshots) await mkdir(screenshots, { recursive: true });
+const paths = {
+  single: '2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html',
+  dual: '2026/12/10/one-engine-four-worlds.html'
+};
+const viewports = {
+  phone: { width: 390, height: 844, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  desktop: { width: 1440, height: 900 }
+};
+const scenarios = ['round-trip', 'keyboard', 'touch', 'denied', 'no-clipboard', 'unknown-key', 'late-image', 'no-js', 'print'];
+assert(!selected || live || scenarios.includes(selected), `unknown scenario: ${selected}`);
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
+  headless: true, args: ['--disable-audio-output'] });
+
+// The state a reader sees in one figure: images (pixels), labels, alt, pressed buttons and slider.
+function inspect(index) {
+  const figure = document.querySelectorAll('.cmp')[index];
+  const side = side => {
+    const group = [...figure.querySelectorAll('.cmp-tabs')].find(group => (group.dataset.side || 'left') === side);
+    const image = side === 'left' ? figure.querySelector('.cmp-before') : figure.querySelector('.cmp-after, .cmp-stage > img:not(.cmp-before)');
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 32;
+    const context = canvas.getContext('2d'); context.drawImage(image, 0, 0, 32, 32);
+    let hash = 2166136261;
+    for (const value of context.getImageData(0, 0, 32, 32).data) hash = Math.imul(hash ^ value, 16777619);
+    const buttons = group ? [...group.querySelectorAll('button[data-src]')] : [];
+    return { src: image.currentSrc || image.src, alt: image.alt, hash: hash >>> 0, complete: image.complete && image.naturalWidth > 0,
+      label: figure.querySelector(`.cmp-tag.${side}`).textContent, state: group?.dataset.state,
+      pressed: buttons.map(button => button.getAttribute('aria-pressed')),
+      keys: buttons.map(button => button.dataset.key) };
+  };
+  return { key: figure.dataset.cmpKey, left: side('left'), right: side('right'),
+    pos: figure.querySelector('.cmp-knob').getAttribute('aria-valuenow') };
+}
+
+async function open(url, viewport, options = {}) {
+  const page = await browser.newPage();
+  const errors = [], requests = [], gates = new Set(), held = new Map();
+  page.on('pageerror', error => errors.push(`JavaScript: ${error.message}`));
+  page.on('console', message => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
+  await page.setViewport(viewport);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  if (options.javaScript === false) await page.setJavaScriptEnabled(false);
+  await page.evaluateOnNewDocument(mode => {
+    window.copied = [];
+    window.compareRejections = [];
+    addEventListener('unhandledrejection', event => compareRejections.push(String(event.reason)));
+    if (mode === 'none') { try { Object.defineProperty(Navigator.prototype, 'clipboard', { get: () => undefined }); } catch {} return; }
+    const clipboard = navigator.clipboard;
+    if (!clipboard) return;
+    // Record what would be copied; 'denied' rejects like a refused permission.
+    clipboard.writeText = async text => {
+      if (mode === 'denied') throw new DOMException('Write permission denied.', 'NotAllowedError');
+      window.copied.push(text);
+    };
+  }, options.clipboard || 'ok');
+  await page.setRequestInterception(true);
+  page.on('request', request => {
+    requests.push(request.url());
+    if (gates.has(request.url())) held.set(request.url(), request);
+    else request.continue().catch(() => {});
+  });
+  page.gate = url => gates.add(url);
+  page.release = async url => {
+    for (let i = 0; i < 200 && !held.has(url); i++) await delay(20);
+    assert(held.has(url), `expected pending request: ${url}`);
+    const request = held.get(url); gates.delete(url); held.delete(url); await request.continue();
+  };
+  page.requests = requests; page.errors = errors;
+  if (options.before) await options.before(page);
+  const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
+  assert.equal(response.status(), 200);
+  return page;
+}
+
+const settled = (page, index) => page.waitForFunction(index => {
+  const figure = document.querySelectorAll('.cmp')[index];
+  return [...figure.querySelectorAll('.cmp-stage img')].every(image => image.complete && image.naturalWidth > 0) &&
+    [...figure.querySelectorAll('.cmp-tabs')].every(group => group.dataset.state === 'ready');
+}, { timeout: 15000 }, index);
+const choose = (page, index, side, key) => page.evaluate((index, side, key) => {
+  const figure = document.querySelectorAll('.cmp')[index];
+  const group = [...figure.querySelectorAll('.cmp-tabs')].find(group => (group.dataset.side || 'left') === side);
+  group.querySelector(`button[data-key="${key}"]`).click();
+}, index, side, key);
+// Put the slider at an exact percentage with the real pointer (or keys for 0/100).
+async function slide(page, index, pct, viewport) {
+  const knob = (await page.$$('.cmp-knob'))[index];
+  if (pct === 0 || pct === 100) { await knob.focus(); await page.keyboard.press(pct ? 'End' : 'Home'); return; }
+  const stage = (await page.$$('.cmp-stage'))[index];
+  await stage.evaluate(stage => stage.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const box = await stage.boundingBox();
+  const x = box.x + box.width * pct / 100, y = box.y + box.height * .5;
+  if (viewport.hasTouch) await page.touchscreen.tap(x, y);
+  else { await page.mouse.click(x, y); }
+  assert.equal(Number(await knob.evaluate(knob => knob.getAttribute('aria-valuenow'))), pct);
+}
+async function copy(page, index, how = 'click') {
+  const button = (await page.$$('.cmp .cmp-link'))[index];
+  assert(button, 'copy link button exists');
+  if (how === 'keyboard') { await button.focus(); await page.keyboard.press('Enter'); }
+  else if (how === 'touch') {
+    await button.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = await button.boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  } else await button.click();
+}
+async function copiedURL(page) {
+  await page.waitForFunction(() => copied.length > 0);
+  return page.evaluate(() => copied.at(-1));
+}
+// The restored view must equal the copied one and sit just below the sticky header.
+async function restored(url, viewport, expected, index) {
+  const page = await open(url, viewport);
+  try {
+    await settled(page, index);
+    await page.waitForFunction(() => document.readyState === 'complete');
+    await delay(100);
+    const view = await page.evaluate(inspect, index);
+    for (const side of ['left', 'right']) {
+      for (const field of ['src', 'alt', 'hash', 'label', 'pressed']) assert.deepEqual(view[side][field], expected[side][field], `${side} ${field} restored`);
+      assert(view[side].complete || !expected[side].complete);
+    }
+    assert.equal(view.pos, expected.pos, 'aria-valuenow restored');
+    const place = await page.evaluate(index => {
+      const header = document.querySelector('.site-head');
+      const figure = document.querySelectorAll('.cmp')[index];
+      return { header: header.getBoundingClientRect().bottom, top: figure.getBoundingClientRect().top, height: innerHeight };
+    }, index);
+    assert(place.top >= place.header - 1 && place.top <= place.header + 48, `figure opens below the header (${JSON.stringify(place)})`);
+    assert.deepEqual(await page.evaluate(() => compareRejections), []);
+    assert.deepEqual(page.errors, []);
+    if (screenshots) await page.screenshot({ path: resolve(screenshots, `restored-${expected.key}-${viewport.width}.png`) });
+    return view;
+  } finally { await page.close(); }
+}
+
+const cases = [];
+for (const [vpName, viewport] of Object.entries(viewports)) {
+  const add = (scenario, run) => { if (live ? scenario === 'round-trip' : !selected || selected === scenario) cases.push({ name: `${vpName}:${scenario}`, run: () => run(viewport) }); };
+
+  add('round-trip', async viewport => {
+    // Single switcher: last figure, a changed layer and the slider at 37 %.
+    // Dual switcher: last figure, both layers changed, slider at 0 and then 100 %.
+    for (const [type, path, choices, positions] of [
+      ['single', paths.single, { left: 'depth' }, [37]],
+      ['dual', paths.dual, { left: 'ink', right: 'stylized' }, [0, 100]],
+      ['dual-first', paths.dual, { right: 'gouache' }, [37]]]) {
+      const page = await open(new URL(path, base).href, viewport);
+      try {
+        const index = type === 'dual-first' ? 0 : await page.$$eval('.cmp', figures => figures.length - 1);
+        await settled(page, index);
+        for (const [side, key] of Object.entries(choices)) { await choose(page, index, side, key); await settled(page, index); }
+        for (const pct of positions) {
+          await slide(page, index, pct, viewport);
+          const expected = await page.evaluate(inspect, index);
+          await copy(page, index);
+          const url = await copiedURL(page);
+          const hash = new URL(url).hash;
+          assert.match(hash, new RegExp(`^#compare=${expected.key}&`));
+          for (const [side, key] of Object.entries(choices)) assert.match(hash, new RegExp(`&${side}=${key}(&|$)`));
+          assert.match(hash, new RegExp(`&pos=${pct}$`));
+          assert.equal(new URL(url).pathname, new URL(path, base).pathname);
+          assert.equal(await page.$$eval('.cmp-link-status', all => all.filter(s => s.textContent).map(s => s.textContent).join()), 'Link copied ✓');
+          assert(await page.$$eval('.cmp-link-manual', all => all.every(label => label.hidden)), 'no manual field after success');
+          if (screenshots && pct === positions[0]) await page.screenshot({ path: resolve(screenshots, `copied-${type}-${viewport.width}.png`) });
+          await restored(url, viewport, expected, index);
+        }
+        assert.deepEqual(page.errors, []);
+      } finally { await page.close(); }
+    }
+  });
+
+  add('keyboard', async viewport => {
+    const page = await open(new URL(paths.single, base).href, viewport);
+    try {
+      await settled(page, 0);
+      const before = await page.evaluate(() => location.href);
+      await choose(page, 0, 'left', 'engine'); await settled(page, 0);
+      await slide(page, 0, 100, viewport);
+      await page.keyboard.down('Shift'); await page.keyboard.press('ArrowLeft'); await page.keyboard.up('Shift');
+      await copy(page, 0, 'keyboard');
+      const url = await copiedURL(page);
+      assert.match(url, /#compare=shark-c5&left=engine&pos=90$/);
+      assert.equal(await page.evaluate(() => document.activeElement.className), 'cmp-link', 'focus stays on the button');
+      assert.equal(await page.evaluate(() => location.href), before, 'copying and dragging never change the address');
+    } finally { await page.close(); }
+  });
+
+  add('touch', async viewport => {
+    if (!viewport.hasTouch) return;
+    const page = await open(new URL(paths.dual, base).href, viewport);
+    try {
+      await settled(page, 1);
+      await slide(page, 1, 37, viewport);
+      await copy(page, 1, 'touch');
+      assert.match(await copiedURL(page), /#compare=shark-c5&left=stylized&right=ink&pos=37$/);
+      const box = await (await page.$$('.cmp .cmp-link'))[1].boundingBox();
+      assert(box.height >= 44, 'touch target is at least 44 px high');
+    } finally { await page.close(); }
+  });
+
+  for (const scenario of ['denied', 'no-clipboard']) add(scenario, async viewport => {
+    const page = await open(new URL(paths.dual, base).href, viewport, { clipboard: scenario === 'denied' ? 'denied' : 'none' });
+    try {
+      await settled(page, 2);
+      assert(await page.$$eval('.cmp-link-manual', all => all.every(label => label.hidden && getComputedStyle(label).display === 'none')), 'manual field hidden until needed');
+      await copy(page, 2);
+      await page.waitForFunction(() => [...document.querySelectorAll('.cmp-link-manual')].some(label => !label.hidden));
+      const state = await page.evaluate(() => {
+        const field = document.querySelectorAll('.cmp-link-manual input')[2];
+        return { value: field.value, focused: document.activeElement === field,
+          selected: field.selectionStart === 0 && field.selectionEnd === field.value.length,
+          status: document.querySelectorAll('.cmp-link-status')[2].textContent,
+          visible: field.getBoundingClientRect().width > 100 };
+      });
+      assert.match(state.value, /#compare=deep-c3&left=gouache&right=biolum&pos=50$/);
+      assert(state.focused && state.selected && state.visible, `selectable address shown: ${JSON.stringify(state)}`);
+      assert.equal(state.status, '');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no horizontal scroll');
+      if (screenshots) await page.screenshot({ path: resolve(screenshots, `${scenario}-${viewport.width}.png`) });
+      assert.deepEqual(await page.evaluate(() => compareRejections), []);
+    } finally { await page.close(); }
+  });
+
+  add('unknown-key', async viewport => {
+    for (const hash of ['#compare=reef-c6&left=bogus&right=ink&pos=37', '#compare=reef-c6&left=../x&pos=500', '#compare=nope&left=ink&pos=37']) {
+      const page = await open(new URL(paths.dual, base).href + hash, viewport);
+      try {
+        await settled(page, 0);
+        await page.waitForFunction(() => document.readyState === 'complete');
+        await delay(300);
+        const view = await page.evaluate(inspect, 0);
+        const defaults = await page.$eval('.cmp', figure => [...figure.querySelectorAll('.cmp-stage img')].map(image => image.src));
+        const known = hash.includes('right=ink');
+        assert.equal(view.left.pressed[0], 'true', 'unknown left key keeps the default');
+        assert.equal(view.right.pressed[known ? 3 : 1], 'true');
+        assert.equal(view.pos, hash.includes('pos=37') && !hash.startsWith('#compare=nope') ? '37' : '46');
+        const extra = page.requests.filter(url => url.includes('noatun-g4-c6-') && !defaults.includes(url) && !(known && url.endsWith('noatun-g4-c6-moebius.jpg')));
+        assert.deepEqual(extra, [], 'an unknown key requests no extra image');
+      } finally { await page.close(); }
+    }
+  });
+
+  add('late-image', async viewport => {
+    const engine = new URL('assets/img/noatun-g3-c5-engine.jpg', base).href;
+    // A late restored image loses to a newer manual choice …
+    let page = await open(new URL(paths.single, base).href + '#compare=shark-c5&left=engine&pos=20', viewport, { before: page => page.gate(engine) });
+    try {
+      await page.waitForFunction(() => document.querySelector('.cmp .cmp-tabs').dataset.state === 'loading');
+      const pending = await page.evaluate(inspect, 0);
+      assert.equal(pending.left.pressed[0], 'true', 'active stays on the shown image while pending');
+      await copy(page, 0);
+      assert.match(await copiedURL(page), /left=gate2&pos=20$/, 'a pending choice is not in the link');
+      await choose(page, 0, 'left', 'normals');
+      await settled(page, 0);
+      await page.release(engine);
+      await delay(400);
+      const view = await page.evaluate(inspect, 0);
+      assert.equal(view.left.pressed[3], 'true'); assert.match(view.left.src, /c5-normal\.jpg$/);
+      assert.equal(view.left.label, 'INPUT · Camera Normals');
+    } finally { await page.close(); }
+    // … and is shown once it arrives when nobody chose anything else.
+    page = await open(new URL(paths.single, base).href + '#compare=shark-c5&left=engine&pos=20', viewport, { before: page => page.gate(engine) });
+    try {
+      await page.waitForFunction(() => document.querySelector('.cmp .cmp-tabs').dataset.state === 'loading');
+      await delay(200); await page.release(engine); await settled(page, 0);
+      const view = await page.evaluate(inspect, 0);
+      assert.equal(view.left.pressed[1], 'true'); assert.equal(view.left.label, 'ENGINE · PC-Ultra GT'); assert.equal(view.pos, '20');
+    } finally { await page.close(); }
+  });
+
+  add('no-js', async viewport => {
+    const page = await open(new URL(paths.dual, base).href + '#compare=reef-c6&left=ink&pos=10', viewport, { javaScript: false });
+    try {
+      assert.equal(await page.$$eval('.cmp-link, .cmp-tools', all => all.length), 0, 'no control without JavaScript');
+      assert.equal(await page.$eval('.cmp-knob', knob => knob.getAttribute('aria-valuenow')), '46');
+    } finally { await page.close(); }
+  });
+
+  add('print', async viewport => {
+    const page = await open(new URL(paths.single, base).href, viewport);
+    try {
+      await settled(page, 0);
+      await page.emulateMediaType('print');
+      assert(await page.$$eval('.cmp-link, .cmp-tools', all => all.length > 0 && all.every(node => !node.getClientRects().length)), 'hidden in print');
+    } finally { await page.close(); }
+  });
+}
+
+try {
+  for (const test of cases) {
+    try { await test.run(); console.log(JSON.stringify({ result: 'PASS', case: test.name })); }
+    catch (error) { process.exitCode = 1; console.error(JSON.stringify({ result: 'FAIL', case: test.name, message: error.message })); }
+  }
+} finally { await browser.close(); }

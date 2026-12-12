@@ -19,14 +19,14 @@ The rule never changed: **zero lit RGB leaves the engine at runtime.** Every sha
 
 Before digging into the maths and training loop, drag the slider below on **frame 161** — the exact frame right after the old 6.7-second rock-swap boundary — and toggle the left layer between Gate 2, the PC-Ultra engine target, and the raw unlit G-buffers feeding the network.
 
-<figure class="cmp">
+<figure class="cmp" data-cmp-key="shark-c5">
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c5-gate2.jpg" data-label="GATE 2 · 3 G-Buffers">Gate 2</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-engine.jpg" data-label="ENGINE · PC-Ultra GT">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-albedo.jpg" data-label="INPUT · Unlit Albedo">Unlit Albedo</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-normal.jpg" data-label="INPUT · Camera Normals">Camera Normals</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c5-gate2.jpg" data-label="GATE 2 · 3 G-Buffers" data-key="gate2">Gate 2</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-albedo.jpg" data-label="INPUT · Unlit Albedo" data-key="albedo">Unlit Albedo</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
@@ -92,14 +92,14 @@ We locked out a brand-new 10-second (241-frame) multi-species reef tour — **`c
 
 Drag the slider below from raw **Unlit Albedo** (zero lighting, zero fog, zero caustics) across to **Stage 3 Neural**, or switch the left layer to **Engine PC-Ultra** to check how tightly the synthesized reef tracks the rasterized ground truth:
 
-<figure class="cmp">
+<figure class="cmp" data-cmp-key="reef-c6">
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c6-albedo.jpg" data-label="INPUT · Unlit Flat Albedo">Unlit Albedo</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-engine.jpg" data-label="ENGINE · PC-Ultra GT">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-normal.jpg" data-label="INPUT · Camera Normals">Camera Normals</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-class.jpg" data-label="INPUT · Semantic Class IDs">Semantic Class</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c6-albedo.jpg" data-label="INPUT · Unlit Flat Albedo" data-key="albedo">Unlit Albedo</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-class.jpg" data-label="INPUT · Semantic Class IDs" data-key="class">Semantic Class</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
@@ -131,13 +131,13 @@ Even more satisfying than the new tropical fish shot is sliding Gate 2 directly 
 
 In Gate 2, `c4` was the poster child for missing lighting context: the close-up lavender-purple barrel sponge drifted into flat bubblegum pink (`frame-mean ΔE00 = 25.80`) and lost its porous 3D surface shading. With camera-space normals and fixed-scale metric distance in Gate 3, frame colour error drops **3.8×** (`25.80 → 6.85`), LPIPS falls from `0.518 → 0.393`, depth-edge recall climbs to `κ@2 = 0.87`, and sharp caustic ripples appear across the seafloor sand:
 
-<figure class="cmp">
+<figure class="cmp" data-cmp-key="sponge-c4">
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c4-gate2.jpg" data-label="GATE 2 · Pink Drift">Gate 2</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-engine.jpg" data-label="ENGINE · PC-Ultra GT">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-normal.jpg" data-label="INPUT · Camera Normals">Camera Normals</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c4-gate2.jpg" data-label="GATE 2 · Pink Drift" data-key="gate2">Gate 2</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
@@ -160,13 +160,13 @@ In Gate 2, the deep shark pass sat thirty-two metres below the surface, yet the 
 
 Feeding per-pixel world water depth (`-world_y / 50`) straight into `metric_cue` changed the entire atmosphere of the shot. LPIPS plunges by **`−0.179`** (`0.507 → 0.328`), low-pass colour drift drops `21.87 → 14.86`, and frame-to-frame temporal flicker drops **3×** (`13.13 → 4.40`):
 
-<figure class="cmp">
+<figure class="cmp" data-cmp-key="deep-c3">
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c3-gate2.jpg" data-label="GATE 2 · Bright / Milky">Gate 2</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-engine.jpg" data-label="ENGINE · PC-Ultra GT">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-depth.jpg" data-label="INPUT · Planar Depth">Planar Depth</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c3-gate2.jpg" data-label="GATE 2 · Bright / Milky" data-key="gate2">Gate 2</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-depth.jpg" data-label="INPUT · Planar Depth" data-key="depth">Planar Depth</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
