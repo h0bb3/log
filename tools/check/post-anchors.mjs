@@ -166,6 +166,7 @@ try {
       await next.evaluate(a => { a.closest('.post-heading').scrollIntoView({ block: 'center' }); a.closest('.post-heading').firstElementChild.focus(); });
       await page.keyboard.press('Tab');
       assert(await next.evaluate(a => document.activeElement === a), `${run}: Tab from heading reaches its link`);
+      await new Promise(r => setTimeout(r, 300));  // past the .2s fade
       const focused = await next.evaluate(a => { const s = getComputedStyle(a); return { opacity: +s.opacity, outline: s.outlineStyle, width: parseFloat(s.outlineWidth) }; });
       assert(focused.opacity === 1 && focused.outline === 'solid' && focused.width >= 2, `${run}: focus visible ${JSON.stringify(focused)}`);
       const y1 = await page.evaluate(() => scrollY);

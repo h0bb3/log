@@ -26,3 +26,4 @@
 @media (pointer: coarse) {
   .prose .post-anchor { min-width: 44px; min-height: 44px; margin-block: -.75rem; display: inline-flex; align-items: center; justify-content: center; }
 }
+@media (prefers-reduced-motion: reduce) { .prose .post-anchor { transition: none; } }
