@@ -77,11 +77,16 @@ const headingNames = async page => {
 };
 const chipBox = (page, i) => page.evaluate(i => { const r = document.querySelectorAll('.post-anchor-status')[i].getBoundingClientRect();
   return { w: r.width, left: r.left, right: r.right, vw: document.documentElement.clientWidth }; }, i);
-// A receipt beside the "#" must not touch the heading or the text after it; a toast sits at the viewport's bottom edge.
+// A receipt beside the "#" must not touch the heading or the text after it (a quiet one is visually hidden).
 const coversHeading = (page, i) => page.evaluate(i => { const st = document.querySelectorAll('.post-anchor-status')[i], c = st.getBoundingClientRect();
-  if (st.classList.contains('is-toast')) return !(c.bottom <= innerHeight && c.bottom > innerHeight - 60 && c.left >= 0 && c.right <= document.documentElement.clientWidth);
+  if (st.classList.contains('is-quiet')) return c.width > 1 || c.height > 1;
   const wrap = st.closest('.post-heading'), boxes = [...wrap.firstElementChild.getClientRects(), ...(wrap.nextElementSibling?.getClientRects() || [])];
   return boxes.some(r => r.left < c.right - 1 && c.left < r.right - 1 && r.top < c.bottom - 1 && c.top < r.bottom - 1); }, i);
+const gapToText = anchor => anchor.evaluate(a => { const h = a.closest('.post-heading').firstElementChild, rects = h.getClientRects(), last = rects[rects.length - 1];
+  // The glyph's own box: a touch target is wider than the "#" it shows.
+  const range = document.createRange(); range.selectNodeContents(a); const r = range.getBoundingClientRect();
+  return { dx: r.left - last.right, dy: Math.abs((r.top + r.bottom) / 2 - (last.top + last.bottom) / 2) }; });
+const glyph = (page, i) => page.evaluate(i => { const a = document.querySelectorAll('.post-anchor')[i]; return { text: a.textContent, copied: a.classList.contains('is-copied'), color: getComputedStyle(a).color }; }, i);
 const status = (page, i) => page.evaluate(i => document.querySelectorAll('.post-anchor-status')[i].textContent, i);
 
 try {
@@ -135,6 +140,8 @@ try {
         const l = await look();
         assert.equal(l.opacity, 1, `${run}: visible on touch`);
         assert(l.w >= 44 && l.h >= 44, `${run}: 44 px touch target ${l.w}×${l.h}`);
+        const gap = await gapToText(anchor);
+        assert(gap.dx >= 0 && gap.dx < 16 && gap.dy < 12, `${run}: # close to the last word on touch too (t359) ${JSON.stringify(gap)}`);
         await page.evaluate(axeSource);
         const axe = await page.evaluate(() => axe.run({ include: [['.post-heading']] }, { runOnly: ['color-contrast', 'link-name', 'empty-heading'] }));
         assert.deepEqual(axe.violations.map(v => v.id), [], `${run}: axe ${JSON.stringify(axe.violations.map(v => v.nodes.map(n => n.failureSummary)))}`);
@@ -144,9 +151,8 @@ try {
         await new Promise(r => setTimeout(r, 300));
         assert.equal((await look()).opacity, 1, `${run}: shown on heading hover`);
         // The "#" follows the heading's last word on its last line, not the far edge of the column.
-        const gap = await anchor.evaluate(a => { const h = a.closest('.post-heading').firstElementChild, rects = h.getClientRects(), last = rects[rects.length - 1], r = a.getBoundingClientRect();
-          return { dx: r.left - last.right, dy: Math.abs((r.top + r.bottom) / 2 - (last.top + last.bottom) / 2) }; });
-        assert(gap.dx >= 0 && gap.dx < 24 && gap.dy < 12, `${run}: # beside the last word ${JSON.stringify(gap)}`);
+        const gap = await gapToText(anchor);
+        assert(gap.dx >= 0 && gap.dx < 16 && gap.dy < 12, `${run}: # beside the last word ${JSON.stringify(gap)}`);
         await page.mouse.move(2, 2);
         await new Promise(r => setTimeout(r, 300));
         await page.evaluate(axeSource);
@@ -155,8 +161,11 @@ try {
 
       // Click: exact URL, no page movement, address bar updated, receipt comes and goes.
       const y0 = await page.evaluate(() => scrollY);
+      const restColor = (await glyph(page, i)).color;
       if (touch) await anchor.tap(); else await anchor.click();
       await page.waitForFunction(i => document.querySelectorAll('.post-anchor-status')[i].textContent === 'link copied ✓', { timeout: 5000 }, i);
+      const ticked = await glyph(page, i);
+      assert(ticked.text === '✓' && ticked.copied, `${run}: the # turns into ✓ where the reader acted (t357)`);
       const expected = article + '#' + encodeURIComponent(plain[i].id);
       const copied = await page.evaluate(() => navigator.clipboard.readText());
       assert.equal(copied, expected, `${run}: copied URL`);
@@ -166,10 +175,31 @@ try {
       const chip = await chipBox(page, i);
       assert(chip.w > 40 && chip.left >= 0 && chip.right <= chip.vw, `${run}: receipt on screen ${JSON.stringify(chip)}`);
       assert(!await coversHeading(page, i), `${run}: the receipt does not cover heading text`);
-      const axe = await page.evaluate(i => axe.run(document.querySelectorAll('.post-anchor-status')[i], { runOnly: ['color-contrast'] }), i);
-      assert.deepEqual(axe.violations.map(v => v.id), [], `${run}: receipt contrast`);
+      for (const sel of ['.post-anchor-status', '.post-anchor']) {
+        const axe = await page.evaluate((sel, i) => axe.run(document.querySelectorAll(sel)[i], { runOnly: ['color-contrast'] }), sel, i);
+        assert.deepEqual(axe.violations.map(v => v.id), [], `${run}: receipt contrast ${sel}`);
+      }
       if (shots) await page.screenshot({ path: join(shots, `copied-${run}.png`) });
       await page.waitForFunction(i => document.querySelectorAll('.post-anchor-status')[i].textContent === '', { timeout: 5000 }, i);
+      await new Promise(r => setTimeout(r, 300));
+      const rest = await glyph(page, i);
+      assert(rest.text === '#' && !rest.copied, `${run}: back to # after the receipt`);
+      if (touch) assert.equal(rest.color, restColor, `${run}: no hover colour left behind by a tap (t358)`);
+
+      // Touch: a heading whose last line has no room beside the "#" keeps the receipt at the ✓, nowhere else.
+      if (touch) {
+        const k = await page.evaluate(() => [...document.querySelectorAll('.post-anchor-tools')].findIndex(t => t.getBoundingClientRect().right > document.documentElement.clientWidth - 130));
+        assert(k >= 0, `${run}: expected a heading ending near the right edge`);
+        const tight = (await page.$$('.post-anchor'))[k];
+        await tight.evaluate(a => a.closest('.post-heading').scrollIntoView({ block: 'center' }));
+        await tight.tap();
+        await page.waitForFunction(k => document.querySelectorAll('.post-anchor-status')[k].textContent === 'link copied ✓', { timeout: 5000 }, k);
+        assert.equal((await glyph(page, k)).text, '✓');
+        assert(await page.evaluate(k => document.querySelectorAll('.post-anchor-status')[k].classList.contains('is-quiet'), k), `${run}: no room: words for screen readers only`);
+        assert(!await coversHeading(page, k), `${run}: quiet receipt is visually hidden`);
+        if (shots) await page.screenshot({ path: join(shots, `copied-tight-${run}.png`) });
+        await page.waitForFunction(k => document.querySelectorAll('.post-anchor')[k].textContent === '#', { timeout: 5000 }, k);
+      }
 
       // Keyboard: Tab reaches the link with a visible focus ring; Enter copies.
       await page.evaluate(() => navigator.clipboard.writeText('reset'));
@@ -216,15 +246,25 @@ try {
     const { page } = await open(article, { width: 390, touch: true, clipboard });
     const anchor = (await page.$$('.post-anchor'))[1];
     await anchor.evaluate(a => a.scrollIntoView({ block: 'center' }));
+    const before = await anchor.evaluate(a => a.getBoundingClientRect().toJSON());
     await anchor.tap();
-    await page.waitForFunction(() => document.querySelectorAll('.post-anchor-status')[1].textContent === 'copy from the address bar', { timeout: 5000 });
+    await page.waitForSelector('.post-anchor-manual:not([hidden]) input', { timeout: 5000 });
+    const manual = await page.evaluate(() => { const m = document.querySelector('.post-anchor-manual'), f = m.querySelector('input'), r = f.getBoundingClientRect();
+      return { after: m.previousElementSibling.querySelector('.post-anchor') === document.querySelectorAll('.post-anchor')[1], label: m.textContent, value: f.value,
+        focused: document.activeElement === f, selected: f.selectionStart === 0 && f.selectionEnd === f.value.length, readOnly: f.readOnly, left: r.left, right: r.right, vw: document.documentElement.clientWidth }; });
+    const want = article + '#' + encodeURIComponent(plain[1].id);
+    assert(manual.after && manual.label === 'copy this link:' && manual.value === want && manual.focused && manual.selected && manual.readOnly, `${clipboard}: selected link field under the heading (t360) ${JSON.stringify(manual)}`);
+    assert(manual.left >= 0 && manual.right <= manual.vw, `${clipboard}: field on screen`);
+    assert.deepEqual(await anchor.evaluate(a => a.getBoundingClientRect().toJSON()), before, `${clipboard}: the # stays put`);
+    assert.equal(await status(page, 1), '', `${clipboard}: no copied receipt`);
+    assert.equal((await glyph(page, 1)).text, '#');
     assert.equal(await page.evaluate(() => location.hash), '#' + encodeURIComponent(plain[1].id));
-    const chip = await chipBox(page, 1);
-    assert(chip.left >= 0 && chip.right <= chip.vw, `${clipboard}: instruction on screen ${JSON.stringify(chip)}`);
-    assert(!await coversHeading(page, 1), `${clipboard}: instruction does not cover heading text`);
+    await page.evaluate(axeSource);
+    const axe = await page.evaluate(() => axe.run(document.querySelector('.post-anchor-manual'), { runOnly: ['color-contrast', 'label'] }));
+    assert.deepEqual(axe.violations.map(v => v.id), [], `${clipboard}: field accessibility`);
     if (shots) await page.screenshot({ path: join(shots, `${clipboard}-390.png`) });
     await page.close();
-    pass(`${clipboard} clipboard: address bar updated, instruction shown`);
+    pass(`${clipboard} clipboard: selected link field under the heading, the # stays put`);
   }
 
   // A short article's headings without IDs stay as authored (no ID, no link), as the contents leave them.

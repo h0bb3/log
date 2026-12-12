@@ -34,16 +34,16 @@
     tools.append(link, status);
     wrap.append(heading, tools);
 
-    // The receipt sits right of the "#"; with no room there it becomes a toast at the
-    // bottom of the viewport (above or below the "#" it covered heading or body text).
-    const show = (text, copied, ms) => {
-      status.classList.remove('is-toast');
-      status.classList.toggle('is-copied', copied);
-      status.textContent = text;
-      if (status.getBoundingClientRect().right > document.documentElement.clientWidth - 8) status.classList.add('is-toast');
-      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied', 'is-toast'); }, ms);
+    // Receipt where the reader acted (t357): the "#" itself turns into a green "✓",
+    // and "link copied ✓" floats beside it when the line has room. Without room the
+    // words stay for screen readers only; nothing covers text or appears elsewhere.
+    let clear, manual;
+    const reset = () => {
+      status.textContent = '';
+      status.classList.remove('is-quiet');
+      link.textContent = '#';
+      link.classList.remove('is-copied');
     };
-    let clear;
     link.addEventListener('click', async event => {
       // New tab/window and other modified clicks keep the browser's own behaviour.
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -52,14 +52,34 @@
       // The address bar shows the section, but the page does not move.
       if (location.hash !== link.hash) history.replaceState(history.state, '', link.hash);
       clearTimeout(clear);
-      status.classList.remove('is-copied');
-      status.textContent = '';
+      reset();
       try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(href);
-        show('link copied ✓', true, 2500);
+        if (manual) manual.hidden = true;
+        link.textContent = '✓';
+        link.classList.add('is-copied');
+        status.textContent = 'link copied ✓';
+        if (status.getBoundingClientRect().right > document.documentElement.clientWidth - 8) status.classList.add('is-quiet');
+        clear = setTimeout(reset, 2500);
       } catch {
-        show('copy from the address bar', false, 5000);
+        // As the comparisons do (t331/t332): a selected read-only field on its own row
+        // under the heading. Phone address bars hide or shorten the fragment (t360).
+        if (!manual) {
+          manual = document.createElement('label');
+          manual.className = 'post-anchor-manual';
+          const field = document.createElement('input');
+          field.type = 'text';
+          field.readOnly = true;
+          field.spellcheck = false;
+          manual.append('copy this link:', field);
+          wrap.after(manual);
+        }
+        const field = manual.querySelector('input');
+        field.value = href;
+        manual.hidden = false;
+        field.focus({ preventScroll: true });
+        field.select();
       }
     });
   }

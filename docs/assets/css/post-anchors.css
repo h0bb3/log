@@ -13,24 +13,34 @@
 .post-anchor-tools { position: relative; display: inline-block; margin-left: .35em; font: 500 .9em/1 var(--mono); letter-spacing: 0; }
 .prose .post-anchor { display: inline-block; padding: .2rem .35rem; border-radius: 5px; color: var(--faint);
   text-decoration: none; transition: color .2s, opacity .2s; }
-.prose .post-anchor:hover { color: var(--cyan); }
+.prose .post-anchor.is-copied { color: var(--green); }
 .prose .post-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
-/* The receipt floats beside the "#" on the heading's last line (as a small toast at the bottom
-   of the viewport when that line has no room: above or below it covered text), so neither the heading nor the text below moves. */
+/* Hover colour only where hover is real: a tap must not leave the "#" cyan (t358). */
+@media (hover: hover) { .prose .post-anchor:not(.is-copied):hover { color: var(--cyan); } }
+/* "link copied ✓" floats beside the "#" on the heading's last line, so nothing moves.
+   Without room there it is kept for screen readers only (is-quiet): the "#" has already
+   turned into a green "✓" where the reader acted (t357). */
 .post-anchor-status { position: absolute; left: calc(100% + .3rem); top: 50%; transform: translateY(-50%); z-index: 1; white-space: nowrap;
   padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--card);
-  font: 500 .74rem/1.3 var(--mono); letter-spacing: .02em; color: var(--muted); pointer-events: none; }
-.post-anchor-status.is-toast { position: fixed; left: 50%; top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; box-shadow: var(--shadow-lg); }
+  font: 500 .74rem/1.3 var(--mono); letter-spacing: .02em; color: var(--green); pointer-events: none; }
 .post-anchor-status:empty { display: none; }
-.post-anchor-status.is-copied { color: var(--green); }
+.post-anchor-status.is-quiet { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+/* Refused or missing clipboard (t360): like the comparisons' field (t331), a selected
+   read-only link on its own row under the heading. */
+.post-anchor-manual { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin: -.2rem 0 1rem; font: 500 .74rem/1.3 var(--mono); color: var(--muted); }
+.post-anchor-manual[hidden] { display: none; }
+.post-anchor-manual input { flex: 1 1 14rem; min-width: 0; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--card); color: var(--fg); font: 400 .74rem/1.3 var(--mono); }
+.post-anchor-manual input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Anything but touch (mouse, trackpad, keyboard-only): hidden until the heading
-   is hovered or the link focused. Touch: always there, in the faint tone, with a 44 px target that does not
-   make the heading taller. */
+   is hovered or the link focused. Touch: always there, in the faint tone, with a 44 px
+   target that does not make the heading taller; the glyph sits at the target's left
+   edge so it keeps the desktop distance from the last word (t359). */
 @media not (pointer: coarse) {
   .prose .post-anchor { opacity: 0; }
-  .prose .post-heading:hover .post-anchor, .prose .post-anchor:focus-visible, .post-anchor-tools:has(.post-anchor-status:not(:empty)) .post-anchor { opacity: 1; }
+  .prose .post-heading:hover .post-anchor, .prose .post-anchor:focus-visible, .prose .post-anchor.is-copied { opacity: 1; }
 }
 @media (pointer: coarse) {
-  .prose .post-anchor { min-width: 44px; min-height: 44px; margin-block: -.75rem; display: inline-flex; align-items: center; justify-content: center; }
+  .prose .post-anchor { min-width: 44px; min-height: 44px; margin-block: -.75rem; display: inline-flex; align-items: center; justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { .prose .post-anchor { transition: none; } }
