@@ -34,20 +34,20 @@
     tools.append(link, status);
     wrap.append(heading, tools);
 
-    // The receipt sits right of the "#"; with no room there it goes above, nudged inside the viewport.
+    // The receipt sits right of the "#"; with no room there it goes below (above would cover the heading's previous line), nudged inside the viewport.
     const show = (text, copied, ms) => {
       status.style.translate = '';
-      status.classList.remove('is-above');
+      status.classList.remove('is-below');
       status.classList.toggle('is-copied', copied);
       status.textContent = text;
       const edge = 8, width = document.documentElement.clientWidth;
       if (status.getBoundingClientRect().right > width - edge) {
-        status.classList.add('is-above');
+        status.classList.add('is-below');
         const r = status.getBoundingClientRect();
         const shift = r.left < edge ? edge - r.left : r.right > width - edge ? width - edge - r.right : 0;
         if (shift) status.style.translate = `${Math.round(shift)}px 0`;
       }
-      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied', 'is-above'); status.style.translate = ''; }, ms);
+      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied', 'is-below'); status.style.translate = ''; }, ms);
     };
     let clear;
     link.addEventListener('click', async event => {

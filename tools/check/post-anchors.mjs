@@ -77,6 +77,8 @@ const headingNames = async page => {
 };
 const chipBox = (page, i) => page.evaluate(i => { const r = document.querySelectorAll('.post-anchor-status')[i].getBoundingClientRect();
   return { w: r.width, left: r.left, right: r.right, vw: document.documentElement.clientWidth }; }, i);
+const coversHeading = (page, i) => page.evaluate(i => { const st = document.querySelectorAll('.post-anchor-status')[i], c = st.getBoundingClientRect();
+  return [...st.closest('.post-heading').firstElementChild.getClientRects()].some(r => r.left < c.right - 1 && c.left < r.right - 1 && r.top < c.bottom - 1 && c.top < r.bottom - 1); }, i);
 const status = (page, i) => page.evaluate(i => document.querySelectorAll('.post-anchor-status')[i].textContent, i);
 
 try {
@@ -160,10 +162,7 @@ try {
       assert(Math.abs(await page.evaluate(() => scrollY) - y0) <= 1, `${run}: page did not move`);
       const chip = await chipBox(page, i);
       assert(chip.w > 40 && chip.left >= 0 && chip.right <= chip.vw, `${run}: receipt on screen ${JSON.stringify(chip)}`);
-      const covers = await page.evaluate(i => { const st = document.querySelectorAll('.post-anchor-status')[i], c = st.getBoundingClientRect();
-        if (st.classList.contains('is-above')) return false;
-        return [...st.closest('.post-heading').firstElementChild.getClientRects()].some(r => r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom); }, i);
-      assert(!covers, `${run}: the receipt beside the # does not cover heading text`);
+      assert(!await coversHeading(page, i), `${run}: the receipt does not cover heading text`);
       const axe = await page.evaluate(i => axe.run(document.querySelectorAll('.post-anchor-status')[i], { runOnly: ['color-contrast'] }), i);
       assert.deepEqual(axe.violations.map(v => v.id), [], `${run}: receipt contrast`);
       if (shots) await page.screenshot({ path: join(shots, `copied-${run}.png`) });
@@ -219,6 +218,7 @@ try {
     assert.equal(await page.evaluate(() => location.hash), '#' + encodeURIComponent(plain[1].id));
     const chip = await chipBox(page, 1);
     assert(chip.left >= 0 && chip.right <= chip.vw, `${clipboard}: instruction on screen ${JSON.stringify(chip)}`);
+    assert(!await coversHeading(page, 1), `${clipboard}: instruction does not cover heading text`);
     if (shots) await page.screenshot({ path: join(shots, `${clipboard}-390.png`) });
     await page.close();
     pass(`${clipboard} clipboard: address bar updated, instruction shown`);
