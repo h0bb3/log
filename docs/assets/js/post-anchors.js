@@ -10,21 +10,14 @@
     !heading.closest('nav, aside, figure, .cmp, [hidden], [aria-hidden="true"]'));
   if (!headings.length) return;
 
-  // post-toc.js (loaded first) names headings only when it builds a list; name
-  // the rest the same way, reserving every ID already in the document.
-  const used = new Set([...document.querySelectorAll('[id]')].map(el => el.id));
+  // Only headings that already have an ID: Kramdown names Markdown headings and
+  // post-toc.js names the rest when it builds a list. A heading without one
+  // (raw HTML in a short article) stays as authored, as the contents leave it.
   const label = heading => heading.textContent.replace(/\s+/g, ' ').trim();
 
   for (const heading of headings) {
+    if (!heading.id) continue;
     const text = label(heading);
-    if (!heading.id) {
-      const slug = text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join('-') || 'heading';
-      const stem = `section-${slug}`;
-      let id = stem, suffix = 2;
-      while (used.has(id)) id = `${stem}-${suffix++}`;
-      heading.id = id;
-      used.add(id);
-    }
     const wrap = document.createElement('div');
     wrap.className = 'post-heading';
     heading.before(wrap);

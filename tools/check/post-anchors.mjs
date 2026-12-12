@@ -7,7 +7,7 @@
 // (never the heading text or the link's "#"), that the receipt comes and goes,
 // the address bar changes without the page moving, focus is visible, phone vs
 // desktop visibility, contrast (axe) where the link is shown, refused/missing
-// clipboard, IDs for unnamed/colliding headings, no-JS and print (no link,
+// clipboard, no IDs invented for short articles, contents-named IDs, no-JS and print (no link,
 // same heading geometry), unchanged heading names, contents list and search
 // index, and that pages other than articles do not load it.
 import assert from 'node:assert/strict';
@@ -32,7 +32,7 @@ await browser.defaultBrowserContext().overridePermissions(base.origin, ['clipboa
 let passed = 0;
 const pass = name => { passed++; console.log(`PASS ${name}`); };
 
-async function open(url, { width = 1440, touch = false, js = true, scheme = 'light', clipboard = 'real', post = true } = {}) {
+async function open(url, { width = 1440, touch = false, js = true, scheme = 'light', clipboard = 'real', post = true, body = fixture } = {}) {
   const page = await browser.newPage();
   const errors = [], scripts = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -49,7 +49,7 @@ async function open(url, { width = 1440, touch = false, js = true, scheme = 'lig
     const u = request.url();
     if (u.includes('post-anchors.js')) scripts.push(u);
     if (u.endsWith('/anchor-fixture.html')) return request.respond({ status: 200, contentType: 'text/html',
-      body: template.replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + fixture) });
+      body: template.replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + body) });
     if (u.startsWith('https://api.github.com/')) return request.respond({ status: 200, contentType: 'application/json', body: '{"total_count":0,"incomplete_results":false,"items":[]}' });
     request.continue();
   });
@@ -211,15 +211,26 @@ try {
     pass(`${clipboard} clipboard: address bar updated, instruction shown`);
   }
 
-  // Headings without IDs get the contents list's slugs; colliding ones a suffix. Aside/figure are left alone.
+  // A short article's headings without IDs stay as authored (no ID, no link), as the contents leave them.
   {
     const { page, errors } = await open(new URL('anchor-fixture.html', base).href);
-    const got = await page.$$eval('.post-anchor', as => as.map(a => a.getAttribute('href')));
-    assert.deepEqual(got, ['#' + encodeURIComponent('section-räksmörgås-co'), '#kept', '#' + encodeURIComponent('section-räksmörgås-co-2')]);
+    assert.deepEqual(await page.$$eval('.post-anchor', as => as.map(a => a.getAttribute('href'))), ['#kept']);
+    assert.deepEqual(await page.$$eval('.prose h2, .prose h3', hs => hs.map(h => h.id)), ['', 'kept', '', '', '']);
     assert.equal(await page.$$eval('aside .post-anchor, figure .post-anchor', x => x.length), 0);
     assert.deepEqual(errors, []);
     await page.close();
-    pass('unnamed and colliding headings get unique IDs; aside/figure excluded');
+    pass('headings without IDs and aside/figure headings get no link');
+  }
+  // In a long article the contents name unnamed headings first; those get links to the same IDs.
+  {
+    const many = '<h2>Räksmörgås &amp; co</h2><p>a</p><h2>Räksmörgås &amp; co</h2><p>b</p><h3>Third</h3><p>c</p><h2>Fourth</h2><p>d</p>';
+    const { page, errors } = await open(new URL('anchor-fixture.html', base).href, { body: many });
+    const want = ['section-räksmörgås-co', 'section-räksmörgås-co-2', 'section-third', 'section-fourth'].map(id => '#' + encodeURIComponent(id));
+    assert.deepEqual(await page.$$eval('.post-anchor', as => as.map(a => a.getAttribute('href'))), want);
+    assert.deepEqual(await page.$$eval('.post-toc a', as => as.map(a => a.getAttribute('href'))), want);
+    assert.deepEqual(errors, []);
+    await page.close();
+    pass('contents-named headings: links and contents share the IDs');
   }
 
   // Footer headings (series, read next, comments) are not article sections.
