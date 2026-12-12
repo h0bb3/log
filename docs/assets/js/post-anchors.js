@@ -34,15 +34,20 @@
     tools.append(link, status);
     wrap.append(heading, tools);
 
-    // The receipt floats above the "#"; nudge it back inside the viewport when the "#" is near an edge.
+    // The receipt sits right of the "#"; with no room there it goes above, nudged inside the viewport.
     const show = (text, copied, ms) => {
-      status.style.transform = '';
+      status.style.translate = '';
+      status.classList.remove('is-above');
       status.classList.toggle('is-copied', copied);
       status.textContent = text;
-      const r = status.getBoundingClientRect(), edge = 8, width = document.documentElement.clientWidth;
-      const shift = r.left < edge ? edge - r.left : r.right > width - edge ? width - edge - r.right : 0;
-      if (shift) status.style.transform = `translateX(${Math.round(shift)}px)`;
-      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied'); status.style.transform = ''; }, ms);
+      const edge = 8, width = document.documentElement.clientWidth;
+      if (status.getBoundingClientRect().right > width - edge) {
+        status.classList.add('is-above');
+        const r = status.getBoundingClientRect();
+        const shift = r.left < edge ? edge - r.left : r.right > width - edge ? width - edge - r.right : 0;
+        if (shift) status.style.translate = `${Math.round(shift)}px 0`;
+      }
+      clear = setTimeout(() => { status.textContent = ''; status.classList.remove('is-copied', 'is-above'); status.style.translate = ''; }, ms);
     };
     let clear;
     link.addEventListener('click', async event => {

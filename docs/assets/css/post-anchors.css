@@ -15,10 +15,12 @@
   text-decoration: none; transition: color .2s, opacity .2s; }
 .prose .post-anchor:hover { color: var(--cyan); }
 .prose .post-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
-/* The receipt floats above the "#", so neither the heading nor the text below moves. */
-.post-anchor-status { position: absolute; right: 0; bottom: calc(100% + .2rem); z-index: 1; white-space: nowrap;
+/* The receipt floats beside the "#" on the heading's last line (above it only when the
+   line has no room), so neither the heading nor the text below moves. */
+.post-anchor-status { position: absolute; left: calc(100% + .3rem); top: 50%; transform: translateY(-50%); z-index: 1; white-space: nowrap;
   padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--card);
   font: 500 .74rem/1.3 var(--mono); letter-spacing: .02em; color: var(--muted); pointer-events: none; }
+.post-anchor-status.is-above { left: auto; right: 0; top: auto; bottom: calc(100% + .2rem); transform: none; }
 .post-anchor-status:empty { display: none; }
 .post-anchor-status.is-copied { color: var(--green); }
 /* Anything but touch (mouse, trackpad, keyboard-only): hidden until the heading
