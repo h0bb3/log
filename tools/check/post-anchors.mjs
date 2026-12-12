@@ -131,7 +131,10 @@ try {
       assert(!toc.some(([t]) => t.includes('#') || /link to section/i.test(t)));
 
       // Visibility: always (faint) on touch; hidden on desktop until hover/focus.
-      const i = 2;
+      // A heading whose last line leaves room for the chip inside the text column (others get the quiet receipt, tested below).
+      const i = await page.evaluate(() => { const p = document.querySelector('article.post > .prose'), edge = p.getBoundingClientRect().right - parseFloat(getComputedStyle(p).paddingRight);
+        return [...document.querySelectorAll('.post-anchor-tools')].findIndex((t, n) => n >= 1 && t.getBoundingClientRect().right < edge - 130); });
+      assert(i >= 1, `${run}: expected a heading with room for the chip`);
       const anchor = (await page.$$('.post-anchor'))[i];
       await anchor.evaluate(a => a.closest('.post-heading').scrollIntoView({ block: 'center' }));
       await page.mouse.move(2, 2);
