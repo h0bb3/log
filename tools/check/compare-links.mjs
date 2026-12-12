@@ -52,6 +52,7 @@ async function open(url, viewport, options = {}) {
   page.on('pageerror', error => errors.push(`JavaScript: ${error.message}`));
   page.on('console', message => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
   await page.setViewport(viewport);
+  await page.setCacheEnabled(false);
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   if (options.javaScript === false) await page.setJavaScriptEnabled(false);
   await page.evaluateOnNewDocument(mode => {
@@ -244,12 +245,13 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
         await page.waitForFunction(() => document.readyState === 'complete');
         await delay(300);
         const view = await page.evaluate(inspect, 0);
-        const defaults = await page.$eval('.cmp', figure => [...figure.querySelectorAll('.cmp-stage img')].map(image => image.src));
         const known = hash.includes('right=ink');
+        // The figure's authored images, plus the one valid choice in the first address.
+        const allowed = ['albedo', 'biolum', ...(known ? ['moebius'] : [])].map(name => `noatun-g4-c6-${name}.jpg`);
         assert.equal(view.left.pressed[0], 'true', 'unknown left key keeps the default');
         assert.equal(view.right.pressed[known ? 3 : 1], 'true');
         assert.equal(view.pos, hash.includes('pos=37') && !hash.startsWith('#compare=nope') ? '37' : '46');
-        const extra = page.requests.filter(url => url.includes('noatun-g4-c6-') && !defaults.includes(url) && !(known && url.endsWith('noatun-g4-c6-moebius.jpg')));
+        const extra = page.requests.filter(url => url.includes('noatun-g4-c6-') && !allowed.some(name => url.endsWith(`/${name}`)));
         assert.deepEqual(extra, [], 'an unknown key requests no extra image');
       } finally { await page.close(); }
     }
