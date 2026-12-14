@@ -193,6 +193,8 @@ p, li { text-wrap: pretty; }
 @media (max-width: 560px) {
   .bento { grid-template-columns: 1fr; }
   .tile, .tile.feature, .bento .tile:nth-child(2), .bento .tile:nth-child(5):last-child { grid-column: auto; min-height: 22rem; }
+  /* One column: the feature blurb is unclamped and rises into the image, so it gets the small tiles' stronger scrim. */
+  .tile.feature::before { background: linear-gradient(to top, #16161ef2 0%, #16161ec8 42%, #16161e00 78%); }
 }
 
 /* ---------- latest ---------- */

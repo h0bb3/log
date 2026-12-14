@@ -35,20 +35,22 @@ The first minute is a short, unforced tutorial. You walk to the car, drive out o
 Everything you upgrade needs a part you found in the world. Scrap alone only buys Hardware. You choose a project, preview what it does, and drag the part onto the car on a lift. You can also strip a spare car you parked in the garage, or a wreck on the road, for its components.
 
 ![The workshop showing six kinds of parts with illustrated cards and scrap costs](/log/assets/img/dust-workshop.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
+*The six kinds of parts at the workbench, with their scrap costs.*
 
 ![A contour map with the garage, the car and salvage locations marked](/log/assets/img/dust-map.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
 *The field map. Click to set a waypoint; north is always up.*
 
 ## Afterlight
 
-The first version was built over two days in November. It played, but it looked like a prototype. Yesterday the game got a full art pass, called *Afterlight*: an illustrated road movie at the edge of a dry sea. The interface became a rally roadbook with condensed type and stencil symbols. The cars were remodelled in Blender. The driver got a procedural walk with leg IK. The engine sound is now synthesized live from speed, throttle, slope and load instead of being a looped recording.
+The first version was built over two days in November. It played, but it looked like a prototype. On December 13 the game got a full art pass, called *Afterlight*: an illustrated road movie at the edge of a dry sea. The interface became a rally roadbook with condensed type and stencil symbols. The cars were remodelled in Blender. The driver got a procedural walk with leg IK. The engine sound is now synthesized live from speed, throttle, slope and load instead of being a looped recording.
 
-There is a photo mode too. Press **V**, orbit the car, cycle the light and press **F8** to save a frame. The two pictures below came from it.
+There is a photo mode too. Press **V**, orbit the car, cycle the light and press **F8** to save a frame. The picture below came from it.
 
 ![The car seen low against an evening sky with dust behind it](/log/assets/img/dust-sundown.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
+*Photo mode with the Sundown light.*
 
 ![Garage 07 at night, lit from inside, with its number on the wall](/log/assets/img/dust-night.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
-*Garage 07 after dark.*
+*Garage 07 after dark, back in normal play.*
 
 ## How it was built
 
