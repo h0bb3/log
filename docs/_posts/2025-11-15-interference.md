@@ -104,6 +104,8 @@ void initDistanceLUT() {
 
 For a [full screen version of the interference effect go here.](https://h0bb3.github.io/log/assets/wasm-demos/interference/)
 
+<!-- feed-demo: A live WebAssembly interference effect runs here in the article, with Start/Stop/Reset, an FPS counter and seven ways to combine the two wave patterns. -->
+
 <div style="text-align: center; margin: 30px 0;">
     <canvas id="canvas" width="512" height="320"></canvas>
 
@@ -131,6 +133,8 @@ For a [full screen version of the interference effect go here.](https://h0bb3.gi
         <button id="mode6Btn" class="render-mode-btn">Binary OR</button>
     </div>
 </div>
+
+<!-- /feed-demo -->
 
 Try switching between modes to see how different combination methods produce dramatically different patterns. Mode 1 and Mode 6 give you the sharpest contrast, while Mode 2 is the smoothest.
 

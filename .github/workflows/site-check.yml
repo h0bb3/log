@@ -26,6 +26,7 @@ jobs:
           python3 tools/check/site-metadata.py
           python3 tools/check/site-search-index.py
           python3 tools/check/site-anchors.py
+          python3 tools/check/feed-content-fixtures.py
       - name: Check that validation left no build files
         run: |
           test ! -e docs/_site

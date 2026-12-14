@@ -14,6 +14,8 @@ Today I'm experimenting with WebAssembly for high-performance graphics. The goal
 
 Generating random colors for every pixel at 60+ FPS is computationally intensive. Let's see how WASM performs:
 
+<!-- feed-demo: A live WebAssembly demo runs here in the article: C++ fills a 640×480 canvas with random pixels every frame, with Start, Stop and an FPS overlay. -->
+
 <div style="text-align: center; margin: 30px 0;">
   <canvas id="demo-canvas" width="640" height="480" style="border: 2px solid #333; border-radius: 8px;"></canvas>
   <br><br>
@@ -21,6 +23,8 @@ Generating random colors for every pixel at 60+ FPS is computationally intensive
   <button onclick="stopDemo()" style="padding: 10px 20px; background: #f44336; color: white; border: none; border-radius: 4px; cursor: pointer;">Stop Demo</button>
   <button onclick="toggleFpsOverlay()" style="padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">Toggle FPS</button>
 </div>
+
+<!-- /feed-demo -->
 
 ## Performance Results
 

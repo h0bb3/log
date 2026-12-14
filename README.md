@@ -16,6 +16,7 @@ python3 tools/check/post-images.py
 python3 tools/check/site-metadata.py
 python3 tools/check/site-search-index.py
 python3 tools/check/site-anchors.py
+python3 tools/check/feed-content-fixtures.py
 ```
 
 `Gemfile.lock` fixes the validation dependencies. `tools/check/jekyll.sh` always

@@ -134,6 +134,8 @@ This creates persistence of vision - particles leave trails that slowly fade to 
 
 For a [full screen version of the fireworks effect go here.](https://h0bb3.github.io/log/assets/wasm-demos/fireworks/)
 
+<!-- feed-demo: A live WebAssembly fireworks show runs here in the article, with Start/Stop/Reset, an FPS counter and four firework styles. -->
+
 <div style="text-align: center; margin: 30px 0;">
     <canvas id="canvas" width="512" height="320"></canvas>
 
@@ -158,6 +160,8 @@ For a [full screen version of the fireworks effect go here.](https://h0bb3.githu
         <button id="doubleBtn" class="render-mode-btn">Double</button>
     </div>
 </div>
+
+<!-- /feed-demo -->
 
 Try the different explosion styles. "Rings" gives you clean geometric patterns, "Burst" is colorful chaos, and "Double" adds that extra pop with the white overlay.
 

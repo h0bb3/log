@@ -1,0 +1,158 @@
+{%- comment -%}
+Feed variant of a rendered post (t337). A feed reader shows <content> without
+the site's CSS and JavaScript and often ignores xml:base, so:
+- a WASM demo between <!-- feed-demo: sentence --> and <!-- /feed-demo -->
+  becomes that sentence plus a link to the article;
+- scripts, styles, iframes and the YouTube player/fallback are removed; the
+  existing print-media block (poster + link) becomes a linked poster and link;
+- an image comparison (.cmp) becomes both visible images with their labels;
+- a video keeps its markup and gets a plain link to the file after it;
+- root-relative and fragment URLs become absolute.
+The article page itself is unchanged. Result in fc_html.
+{%- endcomment -%}
+{%- assign fc_url = include.url -%}
+{%- assign fc_root = site.url | append: '/' -%}
+{%- assign fc_html = include.content -%}
+
+{%- comment -%} WASM demos {%- endcomment -%}
+{%- if fc_html contains '<!-- feed-demo:' -%}
+  {%- assign fc_parts = fc_html | split: '<!-- feed-demo:' -%}
+  {%- capture fc_html -%}
+  {%- for fc_part in fc_parts -%}
+    {%- if forloop.first -%}{{ fc_part }}
+    {%- elsif fc_part contains '<!-- /feed-demo -->' -%}
+      {%- assign fc_sentence = fc_part | split: '-->' | first | strip -%}
+      {%- assign fc_block = fc_part | split: '<!-- /feed-demo -->' | first -%}
+      <p><em>{{ fc_sentence }}</em> <a href="{{ fc_url }}">Open the article to run the demo.</a></p>
+      {{- fc_part | remove_first: fc_block | remove_first: '<!-- /feed-demo -->' -}}
+    {%- else -%}<!-- feed-demo:{{ fc_part }}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+{%- endif -%}
+
+{%- comment -%} Elements a reader cannot use {%- endcomment -%}
+{%- include feed-strip.html html=fc_html open='<script' close='</script>' -%}
+{%- include feed-strip.html html=fs_out open='<style' close='</style>' -%}
+{%- include feed-strip.html html=fs_out open='<iframe' close='</iframe>' -%}
+{%- include feed-strip.html html=fs_out open='<div class="youtube-player">' close='</div>' -%}
+{%- include feed-strip.html html=fs_out open='<p class="youtube-fallback">' close='</p>' -%}
+{%- assign fc_html = fs_out -%}
+
+{%- comment -%} The legacy iframe frame has height 0 in an inline style {%- endcomment -%}
+{%- if fc_html contains '<div class="print-video-frame"' -%}
+  {%- assign fc_parts = fc_html | split: '<div class="print-video-frame"' -%}
+  {%- capture fc_html -%}
+  {%- for fc_part in fc_parts -%}
+    {%- if forloop.first -%}{{ fc_part }}
+    {%- else -%}
+      {%- assign fc_open = fc_part | split: '>' | first | append: '>' -%}
+      <div>{{ fc_part | remove_first: fc_open }}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+{%- endif -%}
+
+{%- comment -%} YouTube/print-media: poster and link {%- endcomment -%}
+{%- if fc_html contains '<div class="print-media">' -%}
+  {%- assign fc_parts = fc_html | split: '<div class="print-media">' -%}
+  {%- capture fc_html -%}
+  {%- for fc_part in fc_parts -%}
+    {%- if forloop.first -%}{{ fc_part }}
+    {%- elsif fc_part contains '</div>' -%}
+      {%- assign fc_inner = fc_part | split: '</div>' | first -%}
+      {%- assign fc_poster = '' -%}
+      {%- if fc_inner contains 'class="print-poster" src="' -%}
+        {%- assign fc_poster = fc_inner | split: 'class="print-poster" src="' | last | split: '"' | first -%}
+      {%- endif -%}
+      {%- assign fc_anchor = fc_inner | split: '<a href="' | last -%}
+      {%- assign fc_link = fc_anchor | split: '"' | first -%}
+      {%- assign fc_label = fc_anchor | split: '</a>' | first | remove_first: fc_link | remove_first: '">' | strip_html | strip -%}
+      {%- if fc_link contains 'youtube.com/' -%}
+        {%- assign fc_text = 'Watch on YouTube: ' | append: fc_label -%}
+        {%- assign fc_alt = 'YouTube video: ' | append: fc_label | replace: '"', '&quot;' -%}
+      {%- else -%}
+        {%- assign fc_text = fc_label -%}
+        {%- assign fc_alt = 'Video: ' | append: fc_label | replace: '"', '&quot;' -%}
+      {%- endif -%}
+      {%- if fc_poster != '' -%}<p><a href="{{ fc_link }}"><img src="{{ fc_poster }}" alt="{{ fc_alt }}"></a></p>{%- endif -%}
+      <p><a href="{{ fc_link }}">▶ {{ fc_text }}</a></p>
+      {{- fc_part | remove_first: fc_inner | remove_first: '</div>' -}}
+    {%- else -%}<div class="print-media">{{ fc_part }}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+{%- endif -%}
+
+{%- comment -%} Image comparisons: the two visible layers with their labels {%- endcomment -%}
+{%- if fc_html contains '<figure class="cmp"' -%}
+  {%- assign fc_parts = fc_html | split: '<figure class="cmp"' -%}
+  {%- capture fc_html -%}
+  {%- for fc_part in fc_parts -%}
+    {%- if forloop.first -%}{{ fc_part }}
+    {%- elsif fc_part contains '</figure>' -%}
+      {%- assign fc_figure = fc_part | split: '</figure>' | first -%}
+      {%- assign fc_stage = fc_figure | split: 'class="cmp-stage"' | last -%}
+      {%- assign fc_left = '' -%}
+      {%- assign fc_right = '' -%}
+      {%- assign fc_images = fc_stage | split: '<img' -%}
+      {%- for fc_image in fc_images offset: 1 -%}
+        {%- assign fc_tag = fc_image | split: '>' | first -%}
+        {%- if fc_tag contains 'cmp-before' -%}{%- assign fc_left = fc_tag -%}{%- else -%}{%- assign fc_right = fc_tag -%}{%- endif -%}
+      {%- endfor -%}
+      {%- assign fc_left_label = '' -%}
+      {%- assign fc_right_label = '' -%}
+      {%- if fc_stage contains 'cmp-tag left">' -%}{%- assign fc_left_label = fc_stage | split: 'cmp-tag left">' | last | split: '</span>' | first | strip -%}{%- endif -%}
+      {%- if fc_stage contains 'cmp-tag right">' -%}{%- assign fc_right_label = fc_stage | split: 'cmp-tag right">' | last | split: '</span>' | first | strip -%}{%- endif -%}
+      {%- assign fc_caption = '' -%}
+      {%- if fc_figure contains '<figcaption' -%}
+        {%- assign fc_caption = fc_figure | split: '<figcaption' | last | split: '</figcaption>' | first -%}
+        {%- assign fc_caption_open = fc_caption | split: '>' | first | append: '>' -%}
+        {%- assign fc_caption = fc_caption | remove_first: fc_caption_open | strip -%}
+      {%- endif -%}
+      <figure class="cmp-feed">
+      {%- if fc_left != '' %}<p><strong>{{ fc_left_label }}</strong></p><img{{ fc_left }}>{% endif -%}
+      {%- if fc_right != '' %}<p><strong>{{ fc_right_label }}</strong></p><img{{ fc_right }}>{% endif %}
+      <figcaption>{% if fc_caption != '' %}{{ fc_caption }} {% endif %}<a href="{{ fc_url }}">Compare them interactively in the article.</a></figcaption></figure>
+      {{- fc_part | remove_first: fc_figure | remove_first: '</figure>' -}}
+    {%- else -%}<figure class="cmp"{{ fc_part }}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+{%- endif -%}
+
+{%- comment -%} Videos: a plain link after the player {%- endcomment -%}
+{%- if fc_html contains '<video' -%}
+  {%- assign fc_parts = fc_html | split: '<video' -%}
+  {%- capture fc_html -%}
+  {%- for fc_part in fc_parts -%}
+    {%- if forloop.first -%}{{ fc_part }}
+    {%- else -%}
+      {%- assign fc_tag = fc_part | split: '>' | first -%}
+      {%- assign fc_src = '' -%}
+      {%- if fc_tag contains ' src="' -%}{%- assign fc_src = fc_tag | split: ' src="' | last | split: '"' | first -%}{%- endif -%}
+      {%- assign fc_label = 'Watch the video' -%}
+      {%- if fc_tag contains 'aria-label="' -%}{%- assign fc_label = fc_tag | split: 'aria-label="' | last | split: '"' | first -%}{%- endif -%}
+      {%- if fc_src != '' and fc_part contains '</video>' -%}
+        {%- capture fc_after -%}</video><p><a href="{{ fc_src }}">▶ {{ fc_label }}</a></p>{%- endcapture -%}
+        <video{{ fc_part | replace_first: '</video>', fc_after }}
+      {%- else -%}<video{{ fc_part }}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+{%- endif -%}
+
+{%- comment -%} Absolute URLs: protocol-relative, root-relative, fragments {%- endcomment -%}
+{%- assign fc_fragment = fc_url | append: '#' -%}
+{%- assign fc_attributes = 'src,href,poster,srcset' | split: ',' -%}
+{%- for fc_attribute in fc_attributes -%}
+  {%- assign fc_from = ' ' | append: fc_attribute | append: '="//' -%}
+  {%- assign fc_to = ' ' | append: fc_attribute | append: '="https://' -%}
+  {%- assign fc_html = fc_html | replace: fc_from, fc_to -%}
+  {%- assign fc_from = ' ' | append: fc_attribute | append: '="/' -%}
+  {%- assign fc_to = ' ' | append: fc_attribute | append: '="' | append: fc_root -%}
+  {%- assign fc_html = fc_html | replace: fc_from, fc_to -%}
+{%- endfor -%}
+{%- assign fc_to = ' href="' | append: fc_fragment -%}
+{%- assign fc_html = fc_html | replace: ' href="#', fc_to -%}

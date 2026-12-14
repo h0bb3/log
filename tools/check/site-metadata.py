@@ -110,6 +110,9 @@ def write(root, files):
     shutil.copyfile(repo / 'docs/_layouts/default.html', root / '_layouts/default.html')
     shutil.copyfile(repo / 'docs/_includes/post-image.html', root / '_includes/post-image.html')
     shutil.copyfile(repo / 'docs/404.html', root / '404.html')
+    shutil.copyfile(repo / 'docs/feed.xml', root / 'feed.xml')  # the site's own jekyll-feed template (t337)
+    for name in ['feed-content.html', 'feed-strip.html']:
+        shutil.copyfile(repo / 'docs/_includes' / name, root / '_includes' / name)
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text)

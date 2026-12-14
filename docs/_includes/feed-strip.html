@@ -1,0 +1,16 @@
+{%- comment -%}
+Remove every element that starts with include.open and ends at the first
+following include.close (no nesting). Result in fs_out. Text without a close
+marker is kept as it was.
+{%- endcomment -%}
+{%- assign fs_parts = include.html | split: include.open -%}
+{%- capture fs_out -%}
+{%- for fs_part in fs_parts -%}
+  {%- if forloop.first -%}{{ fs_part }}
+  {%- elsif fs_part contains include.close -%}
+    {%- assign fs_body = fs_part | split: include.close | first -%}
+    {{ fs_part | remove_first: fs_body | remove_first: include.close }}
+  {%- else -%}{{ include.open }}{{ fs_part }}
+  {%- endif -%}
+{%- endfor -%}
+{%- endcapture -%}
