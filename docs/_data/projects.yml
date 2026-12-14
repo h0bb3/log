@@ -1,5 +1,19 @@
 # Projects for the front page; published: false keeps an entry off the site.
 # The first published project is the big tile.
+- name: Dust Protocol
+  kind: WebGL · browser game
+  blurb: Drive out of Garage 07 into a procedural desert, scavenge parts from wrecks and sleeping machines, and bolt them onto your car. The machines kept the water. You kept the car.
+  url: https://dust.vibedit.app/
+  post: /2026/12/14/dust-protocol-afterlight.html
+  image: /assets/img/dust-art.jpg
+  image_width: 1672
+  image_height: 941
+  image_sources:
+    - {path: /assets/img/projects/dust-art-480.webp, width: 480}
+    - {path: /assets/img/projects/dust-art-960.webp, width: 960}
+    - {path: /assets/img/projects/dust-art-1672.webp, width: 1672}
+  cta: Drive it
+
 - name: Butterfly Meadow
   kind: WebGPU · browser
   blurb: A fantasy meadow seen through the senses of a butterfly. Scent, pheromones and UV light drawn as particles in the wind. Wind, leaves and birdsong all synthesized. One 224 KB file, everything procedural.
