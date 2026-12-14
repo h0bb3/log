@@ -16,7 +16,9 @@ thumbnail: assets/img/projects/dust-art-1672.webp
 Play it at [dust.vibedit.app](https://dust.vibedit.app/). You need a browser with WebGL 2, a keyboard and a mouse. Menus work with touch, but driving does not yet. The hosted game sends anonymous run statistics; you can turn that off on the title screen or in Settings.
 
 <video src="/log/assets/vid/dust-protocol-trailer-web.mp4" poster="/log/assets/img/dust-trailer-poster.jpg" controls preload="none" data-autoplay width="960" height="540" loop muted playsinline style="width:100%;height:auto"></video>
-*The 36-second trailer, captured from the live game. Turn the sound on: the engine note is synthesized by the game itself. There is a [full-quality trailer and a vertical cut](https://dust.vibedit.app/trailer/) on the game's site.*
+*The 36-second trailer, captured from the live game. Turn the sound on: the engine note is synthesized by the game itself.*
+
+**[▶ Watch the full-quality trailer on YouTube](https://youtu.be/RThvh8EEM5Q)** · [Vertical cut (Short)](https://www.youtube.com/shorts/F82JusNVjvw) · [Trailer page on the game's site](https://dust.vibedit.app/trailer/)
 
 ## The world
 
