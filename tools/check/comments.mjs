@@ -68,6 +68,8 @@ try {
         (async () => {
           const endpoint = new URL(request.url());
           if (endpoint.hostname !== 'api.github.com') {
+            // An analytics outage must not fail the fixture's console checks.
+            if (!live && endpoint.href === 'https://gc.zgo.at/count.js') return request.respond({ status: 204 });
             // Fixture checks need no remote avatars or large post media. Live
             // checks retain all real resources and API responses.
             if (!live && ['image', 'media'].includes(request.resourceType())) return request.respond({

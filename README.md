@@ -39,11 +39,16 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/log-preview
 
 In another terminal, `npm ci --prefix tools/check` installs the locked browser
 test driver (Node 22.12+). `tools/check/browser.sh` builds that preview, serves it
-on its own port and runs the browser suites, including all four WASM demos.
-Use `tools/check/browser.sh wasm-demos` to run just those checks against the
-built `/log/assets/wasm-demos/`. Logs, counts and screenshots go to
-`$BROWSER_ARTIFACTS` (default `/tmp/log-browser`). See [AGENTS.md](AGENTS.md) for
-individual browser checks and `CLIFFWING_CHROMIUM`. The Actions **Site checks**
-job runs the build, link and fixture checks on pushes and pull requests without
-a browser or GPU.
+on its own port and runs the browser suites. Logs, counts and screenshots go to
+`$BROWSER_ARTIFACTS` (default `/tmp/log-browser`).
+
+- `tools/check/browser.sh comments` runs the comment checks with simulated GitHub
+  responses. Read individual results in `comments.log` and find screenshots in
+  `comments/`.
+- `tools/check/browser.sh wasm-demos` checks all four demos against the built
+  `/log/assets/wasm-demos/`.
+
+See [AGENTS.md](AGENTS.md) for individual browser checks and `CLIFFWING_CHROMIUM`.
+The Actions **Site checks** job runs the build, link and fixture checks on pushes
+and pull requests without a browser or GPU.
 GitHub Pages continues to publish `docs/` using its existing build service.

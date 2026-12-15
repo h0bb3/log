@@ -4,7 +4,7 @@
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
 # Suites: search post-code (with post-anchors) post-images-viewer post-toc post-series (with
-# read-next) post-print not-found a11y wasm-demos, plus selftest-fail
+# read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
 # `npm ci --prefix tools/check`, Python 3 with PyMuPDF for post-print, and
@@ -26,7 +26,7 @@ repo=$(cd -- "$check_dir/../.." && pwd)
 artifacts=${BROWSER_ARTIFACTS:-${TMPDIR:-/tmp}/log-browser}
 port=${BROWSER_PORT:-18780}
 limit=${BROWSER_TIMEOUT:-900}
-all=(search post-code post-images-viewer post-toc post-series post-print not-found a11y comparisons wasm-demos)
+all=(search post-code post-images-viewer post-toc post-series post-print comments not-found a11y comparisons wasm-demos)
 suites=("$@")
 [ ${#suites[@]} -gt 0 ] || suites=("${all[@]}")
 
@@ -94,6 +94,7 @@ run() {
     post-print)
       PRINT_ARTIFACT_DIR="$out" node_suite post-print.mjs "$base" &&
       python3 "$check_dir/post-print-pdf.py" "$out" ;;
+    comments) COMMENTS_SCREENSHOT_DIR="$out" node_suite comments.mjs "$base" ;;
     not-found) NOT_FOUND_SCREENSHOT="$out/not-found.png" node_suite not-found.mjs --site-dir "$preview/log" ;;
     a11y) A11Y_REPORT_DIR="$out" node_suite a11y.mjs "$base" ;;
     comparisons)  # switchers, then Copy link (t327)
