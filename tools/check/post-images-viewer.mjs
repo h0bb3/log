@@ -323,6 +323,15 @@ try {
     await page.focus('.post-image-open'); await page.keyboard.press('Enter'); await ready(page);
     assert.equal(await page.$eval('.post-image-viewer img', el => el.src), source);
     if (shots) await page.screenshot({ path: `${shots}/real-${path.split('/').pop()}.png` });
+    if (path.endsWith('/one-week-at-full-sail.html')) {
+      const positions = () => page.$$eval('.post-image-nav button', buttons => buttons.map(b => b.getBoundingClientRect().x));
+      const first = await positions();
+      assert.equal(await page.$eval('.post-image-count', el => el.textContent), '1 of 14');
+      await page.tap('[data-action="previous"]');
+      await ready(page);
+      assert.equal(await page.$eval('.post-image-count', el => el.textContent), '14 of 14');
+      assert.deepEqual(await positions(), first, 'two-digit image numbers must not move either button');
+    }
     assert.deepEqual(errors, []);
     console.log(`PASS ${path}: actual image/caption, no-JS, identical initial image requests, original candidate`);
     await page.close();
