@@ -121,6 +121,13 @@ async function checkExcerpts(width) {
   await submitQuery(page, longTerm);
   assert.equal(await page.$eval('#search-results p', el => el.textContent), '…' + longTerm + '…');
   assert(await fits(), `full-length term fits at ${width}px`);
+  if (shots) await page.screenshot({ path: `${shots}/long-term-${width}.png`, fullPage: true });
+  assert(await page.$eval('#search-results p', node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = [...range.getClientRects()];
+    return lines.some(rect => rect.top === lines[0].top && rect.width > node.clientWidth / 2);
+  }), `the ellipsis shares the first line with the long term at ${width}px`);
   assert.equal(test.count(), 1);
   test.checkRequests();
   await test.context.close();

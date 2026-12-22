@@ -12,3 +12,5 @@
 .search-results h2 { font: 700 1.12rem/1.4 var(--mono); margin: 0 0 .45rem; text-wrap: pretty; }
 .search-results .search-meta { font: .78rem/1.5 var(--mono); color: var(--muted); }
 .search-results p { margin: .5rem 0 0; font-size: .98rem; line-height: 1.65; }
+/* Allow a long first word to wrap before the browser strands the ellipsis on a line of its own. */
+.search-results .search-lead { line-break: anywhere; }

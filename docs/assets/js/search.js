@@ -103,7 +103,14 @@
       time.textContent = dateFormat.format(post.time);
       meta.append(time, post.tags.length ? ' · ' + post.tags.join(' · ') : '');
       const snippet = document.createElement('p');
-      snippet.textContent = excerpt(post, terms);
+      const text = excerpt(post, terms);
+      const lead = text.match(/^…\S+/u)?.[0];
+      if (lead) {
+        const word = document.createElement('span');
+        word.className = 'search-lead';
+        word.textContent = lead;
+        snippet.append(word, text.slice(lead.length));
+      } else snippet.textContent = text;
       item.append(heading, meta, snippet);
       fragment.append(item);
     }
