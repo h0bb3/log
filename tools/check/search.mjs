@@ -72,6 +72,60 @@ async function bounds(page) {
   }));
   assert.deepEqual(outside, [], 'navigation and search controls fit the viewport');
 }
+async function checkExcerpts(width) {
+  const ring = 'a\u030a';
+  const emoji = '👩🏽‍💻';
+  const longTerm = 'z'.repeat(190);
+  const cases = [
+    { title: 'Long word', text: 'intro ' + 'x'.repeat(240) + ' nål i slutet', expected: 'nål i slutet' },
+    { title: 'Combining marks', text: (ring + ' ').repeat(180) + 'nål', expected: ring + ' nål' },
+    { title: 'Ligatures', text: 'ﬃ '.repeat(120) + 'oﬃce NÅL' + ' efter'.repeat(60), expected: 'oﬃce NÅL' },
+    { title: 'Emoji', text: 'nål ' + 'x'.repeat(184) + 'ﬃ' + emoji + ' vidare', expected: 'nål' },
+    { title: 'First hit', text: 'första nål ' + 'ord '.repeat(70) + 'andra nål', expected: 'första nål' },
+    { title: 'Nål in title', description: 'Title fallback.', text: 'Body.' },
+    { title: 'Description', description: 'Nål in description.', text: 'Body.' },
+    { title: 'Full length', text: 'före '.repeat(30) + longTerm + ' efter' },
+  ];
+  const posts = cases.map(({ title, text, description = '' }, i) => ({
+    title, text, description, date: '2020-01-01', tags: [], url: new URL(`excerpt-${i}.html`, base).pathname,
+  }));
+  const test = await open({ width, data: { version: 1, posts } });
+  const { page } = test;
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+    [...document.querySelectorAll('#search-status, #search-results p')].every(node =>
+      node.clientHeight > 0 && node.scrollWidth <= node.clientWidth));
+  await ready(page);
+  await submitQuery(page, 'nål');
+  const snippets = await page.$$eval('#search-results li', nodes => Object.fromEntries(nodes.map(node =>
+    [node.querySelector('h2').textContent, node.querySelector('p').textContent])));
+  if (shots) await page.screenshot({ path: `${shots}/excerpts-${width}.png`, fullPage: true });
+  const missing = cases.filter(({ title, expected }) => expected && !snippets[title]?.includes(expected));
+  assert.deepEqual(missing.map(item => item.title), [], 'first body match in original spelling');
+  const graphemes = new Intl.Segmenter();
+  for (const { title, description, expected, text } of cases) {
+    if (description) assert.equal(snippets[title], description);
+    if (!expected) continue;
+    const snippet = snippets[title];
+    const content = snippet.replace(/^…|…$/gu, '');
+    assert(text.includes(content), title);
+    assert([...graphemes.segment(content)].length <= 190, title);
+    assert.equal(snippet.startsWith('…'), !text.startsWith(content), title);
+    assert.equal(snippet.endsWith('…'), !text.endsWith(content), title);
+  }
+  assert(snippets.Emoji.endsWith('ﬃ' + emoji + '…'), 'keep the ligature and whole emoji at the cut');
+  assert(await fits(), `visible excerpts at ${width}px`);
+  await submitQuery(page, 'andra nål');
+  assert.match(await page.$eval('#search-results p', el => el.textContent), /^första nål /);
+  await submitQuery(page, 'fice'); // starts inside the ligature
+  assert.match(await page.$eval('#search-results p', el => el.textContent), /oﬃce/);
+  await submitQuery(page, longTerm);
+  assert.equal(await page.$eval('#search-results p', el => el.textContent), '…' + longTerm + '…');
+  assert(await fits(), `full-length term fits at ${width}px`);
+  assert.equal(test.count(), 1);
+  test.checkRequests();
+  await test.context.close();
+  console.log(`PASS ${width}px: first match, long words, Unicode, ellipses, fallbacks and one index request`);
+}
 try {
   const corecad = actual.posts.find(post => post.url.endsWith('/corecad.html'));
   const chosenTag = corecad.tags[0];
@@ -157,6 +211,7 @@ try {
     await test.context.close();
     console.log('PASS Jekyll fixtures: Swedish, entities, AND words, title/body/description/tag, date ties, excerpts and safe text');
   }
+  for (const width of [390, 1440]) await checkExcerpts(width);
   for (const fault of ['http', 'json', 'schema', 'abort']) {
     const test = await open({ fault, url: searchURL + '?q=corecad' });
     const { page } = test;

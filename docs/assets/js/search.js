@@ -16,6 +16,9 @@
     return decoder.value.replace(/\s+/gu, ' ').trim();
   };
   const fold = value => value.normalize('NFKC').toLowerCase();
+  const graphemes = Intl.Segmenter && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  const excerptLimit = 190;
+  const decomposedLength = value => value.normalize('NFKD').length;
   const readURL = () => {
     const params = new URLSearchParams(location.search);
     return { q: (params.get('q') || '').slice(0, 200), tag: params.get('tag') || '' };
@@ -32,12 +35,40 @@
     tag.value = state.tag;
   }
   function excerpt(post, terms) {
-    const positions = terms.map(term => post.bodyFold.indexOf(term)).filter(index => index >= 0);
-    const text = positions.length ? post.text : post.description || post.text;
-    const at = positions.length ? Math.min(...positions) : 0;
-    const start = at > 60 ? text.lastIndexOf(' ', at - 50) + 1 : 0;
-    const end = Math.min(text.length, start + 190);
-    return (start ? '…' : '') + text.slice(start, end).trim() + (end < text.length ? '…' : '');
+    const hit = terms.map(term => ({ term, at: post.bodyFold.indexOf(term) }))
+      .filter(({ at }) => at >= 0)
+      .sort((a, b) => a.at - b.at || b.term.length - a.term.length)[0];
+    const text = hit ? post.text : post.description || post.text;
+    if (text.length <= excerptLimit) return text;
+
+    // Compare lengths in the same decomposed form on both sides. A ring
+    // can compose with its letter and a single ligature can match several letters.
+    const from = hit ? decomposedLength(post.bodyFold.slice(0, hit.at)) : 0;
+    const to = hit ? from + decomposedLength(hit.term) : 0;
+    const chars = [];
+    let offset = 0, hitStart = 0, hitEnd = 0;
+    for (const part of graphemes?.segment(text) ?? text) {
+      const segment = part.segment ?? part;
+      if (offset < to) {
+        if (offset <= from) hitStart = chars.length;
+        hitEnd = chars.length + 1;
+        offset += decomposedLength(segment);
+      }
+      chars.push(segment);
+      if (offset >= to && chars.length > hitStart + excerptLimit) break;
+    }
+    if (chars.length <= excerptLimit) return text;
+
+    // Reserve room for the hit before seeking a word boundary in the context.
+    const context = Math.min(60, Math.max(0, excerptLimit - (hitEnd - hitStart)));
+    let start = Math.max(0, hitStart - context);
+    if (start && chars[start - 1] !== ' ') {
+      const space = chars.indexOf(' ', start);
+      if (space !== -1 && space < hitStart) start = space + 1;
+    }
+    let end = start + excerptLimit;
+    if (chars[end - 1] === ' ') end--;
+    return (start ? '…' : '') + chars.slice(start, end).join('') + (end < chars.length ? '…' : '');
   }
   function render() {
     if (!posts) return;

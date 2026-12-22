@@ -6,7 +6,7 @@
 .search-page button { min-height: 44px; border: 0; cursor: pointer; }
 .search-page button:disabled { opacity: .6; cursor: wait; }
 .search-fallback { font-size: .9rem; margin-block: 1.5rem; }
-#search-status { min-height: 1.7em; font-weight: 600; }
+#search-status { min-height: 1.7em; font-weight: 600; overflow-wrap: anywhere; }
 .search-results { list-style: none; margin: 0; padding: 0; }
 .search-results li { padding-block: 1.3rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .search-results h2 { font: 700 1.12rem/1.4 var(--mono); margin: 0 0 .45rem; text-wrap: pretty; }
