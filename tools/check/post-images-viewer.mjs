@@ -1,20 +1,24 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import axe from 'axe-core';
 import puppeteer from 'puppeteer-core';
 const base = new URL(process.argv[2] || 'http://127.0.0.1:18772/log/');
 const realPaths = ['2026/11/24/image-forge.html', '2026/07/19/one-week-at-full-sail.html'];
 const template = await (await fetch(new URL(realPaths[0], base))).text();
 const svg = (width, height) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#17304a"/><rect x="50%" y="50%" width="50%" height="50%" fill="#d5a145"/><text x="50" y="100" fill="white" font-size="64">${width} × ${height}</text></svg>`;
-const fixture = `<p><img id="landscape" src="viewer-landscape.svg" alt="Wide diagram"><br><em>A caption with &lt;literal&gt; text.</em></p>
-<figure><img id="portrait" src="viewer-portrait.svg" alt="Tall diagram"><figcaption>Portrait caption</figcaption></figure>
+const single = `<p><img id="landscape" src="viewer-landscape.svg" alt="Wide diagram"><br><em>A caption with &lt;literal&gt; text.</em></p>
 <p><a href="#landscape"><img id="linked" src="viewer-landscape.svg" alt="Authored link"></a></p>
 <div class="cmp"><img src="viewer-landscape.svg" alt="Comparison"></div>
 <div class="youtube-preview"><img src="viewer-landscape.svg" alt="Poster"></div>
+<div class="print-media"><img src="viewer-landscape.svg" alt="Film still"></div>
 <div class="card"><img src="viewer-landscape.svg" alt="Card"></div>`;
+const fixture = `${single}
+<figure><img id="portrait" src="viewer-portrait.svg" alt="Tall diagram"><figcaption>Portrait caption</figcaption></figure>
+<p style="margin-top:500vh"><img id="square" loading="lazy" src="viewer-square.svg" width="900" height="900" alt="Square diagram"></p>`;
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
 const shots = process.env.VIEWER_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
-async function open({ width = 390, height = 844, js = true, support = true, viewer = true, fault, path = 'viewer-fixture.html', reduced = false, context = browser } = {}) {
+async function open({ width = 390, height = 844, js = true, support = true, viewer = true, fault, content = fixture, path = 'viewer-fixture.html', reduced = false, context = browser } = {}) {
   const page = await context.newPage();
   const errors = [], imageRequests = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -25,10 +29,12 @@ async function open({ width = 390, height = 844, js = true, support = true, view
     if (!support) HTMLDialogElement.prototype.showModal = undefined;
     if (fault === 'decode' || fault === 'stale') {
       const original = HTMLImageElement.prototype.decode;
+      window.decodes = [];
       HTMLImageElement.prototype.decode = function () {
         if (!this.closest('.post-image-viewer')) return original.call(this);
-        if (fault === 'decode') return Promise.reject(new Error('Fixture decode failure'));
-        return new Promise(resolve => { window.finishDecode = () => original.call(this).then(resolve, resolve); });
+        if (fault === 'decode') return this.src.endsWith('viewer-portrait.svg') ?
+          Promise.reject(new Error('Fixture decode failure')) : original.call(this);
+        return original.call(this).then(() => new Promise((resolve, reject) => window.decodes.push({ resolve, reject })));
       };
     }
   }, support, fault);
@@ -37,7 +43,8 @@ async function open({ width = 390, height = 844, js = true, support = true, view
     const url = new URL(request.url());
     if (request.resourceType() === 'image' && /^https?:/.test(url.protocol)) imageRequests.push(url.pathname);
     if (!viewer && url.pathname.endsWith('post-images-viewer.js')) return request.respond({ status: 200, contentType: 'text/javascript', body: '' });
-    if (url.pathname.endsWith('/viewer-fixture.html')) return request.respond({ status: 200, contentType: 'text/html', body: template.replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + fixture) });
+    if (url.pathname.endsWith('/viewer-fixture.html')) return request.respond({ status: 200, contentType: 'text/html', body: template.replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + content) });
+    if (url.pathname.endsWith('viewer-square.svg')) return request.respond({ status: 200, contentType: 'image/svg+xml', body: svg(900, 900) });
     if (url.pathname.endsWith('viewer-landscape.svg') || url.pathname.endsWith('viewer-portrait.svg')) return request.respond({ status: 200, contentType: 'image/svg+xml', body: url.pathname.includes('portrait') ? svg(1200, 2400) : svg(2400, 1200) });
     if (url.pathname.endsWith('viewer-fail.svg')) return request.respond({ status: 404, body: '' });
     if (url.pathname.endsWith('viewer-abort.svg')) return request.abort();
@@ -60,16 +67,29 @@ async function show(page, selector = '#landscape', key = 'Enter') {
   return scroll;
 }
 async function ready(page) { await page.waitForFunction(() => !!document.querySelector('.post-image-viewer img')?.naturalWidth && !document.querySelector('.post-image-viewer img').hidden); }
+async function selected(page, source, count, caption) {
+  await ready(page);
+  const [src, alt] = await page.$eval(source, el => [el.currentSrc || el.src, el.alt]);
+  assert.deepEqual(await page.$eval('.post-image-viewer[open]', dialog => {
+    const img = dialog.querySelector('img');
+    const stage = dialog.querySelector('.post-image-stage');
+    return {
+      src: img.currentSrc, alt: img.alt, count: dialog.querySelector('.post-image-count').textContent,
+      caption: dialog.querySelector('.post-image-caption').textContent,
+      fit: stage.scrollWidth <= stage.clientWidth + 1 && stage.scrollHeight <= stage.clientHeight + 1,
+    };
+  }), { src, alt, count, caption, fit: true });
+}
 async function close(page, selector, scroll) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('.post-image-viewer').open);
-  assert.equal(await page.evaluate(() => document.activeElement.id), selector.slice(1));
+  assert(await page.$eval(selector, el => el === document.activeElement), 'focus restored to the opener');
   assert(Math.abs(await page.evaluate(() => scrollY) - scroll) < 2, 'background scroll restored');
   assert.equal(await page.$eval('html', el => el.style.overflow), '');
 }
 
-// The media budget stops at the film. Decode each later image before opening
-// the viewer so a broken original cannot pass as a transfer saving.
+// The media budget stops at the film. Scroll to and decode every original
+// so a broken image cannot pass as a transfer saving.
 const noatun = [
   ['2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html', 'neural-quad-c5',
     ['neural-quad-c5', 'neural-gbuffers', 'neural-ablation-c4', 'neural-cfg-c3']],
@@ -85,6 +105,7 @@ async function checkNoatun([path, preview, names], width, js) {
   const expected = names.map(imagePath);
   const images = await page.$$(selector);
   assert.deepEqual(await page.$$eval(selector, imgs => imgs.map(img => new URL(img.src).pathname)), expected);
+  if (js) assert.deepEqual(await page.$$eval('.post-image-open', imgs => imgs.map(img => new URL(img.src).pathname)), expected);
   const poster = imagePath(preview);
   assert.equal(await page.$eval('.youtube-play img', img => new URL(img.src).pathname), poster);
   assert.equal(await page.$eval('meta[property="og:image"]', el => el.content), 'https://h0bb3.github.io' + poster);
@@ -110,12 +131,34 @@ async function checkNoatun([path, preview, names], width, js) {
     assert(data.alt && data.caption && reserved[i][3] > 0, url);
     assert.equal(imageRequests.filter(request => request === url).length, 1, url);
     if (!js) continue;
+    const scroll = await page.evaluate(() => scrollY);
     await image.click();
-    await ready(page);
+    await selected(page, `img.post-image-open[src="${url}"]`, `${i + 1} of ${images.length}`, data.caption);
+    const fourWorlds = preview === 'g4-hero-split' && i === 0;
+    if (fourWorlds) {
+      if (shots) await page.screenshot({ path: `${shots}/four-worlds-${width}-1.png` });
+      assert.deepEqual(imageRequests.filter(url => expected.includes(url)), [url], 'no fetch of the next sheet on open');
+    }
     await page.click('[data-action="original"]');
     assert.deepEqual(await page.$eval('.post-image-viewer img', img => [img.src, img.alt, img.width, img.height]),
       [data.src, data.alt, ...data.natural], url);
     assert.equal(await page.$eval('.post-image-caption', el => el.textContent), data.caption);
+    if (fourWorlds) {
+      const next = `img.post-image-open[src="${expected[1]}"]`;
+      const nextCaption = await page.$eval(next, img => img.parentElement.querySelector('em').textContent.trim());
+      if (width === 390) await page.tap('[data-action="next"]');
+      else await page.click('[data-action="next"]');
+      await selected(page, next, '2 of 2', nextCaption);
+      assert.deepEqual(imageRequests.filter(url => expected.includes(url)), expected, 'only fetch the selected sheet');
+      if (shots) await page.screenshot({ path: `${shots}/four-worlds-${width}-2.png` });
+      await page.evaluate(axe.source);
+      const violations = await page.$eval('.post-image-viewer', async dialog =>
+        (await window.axe.run(dialog)).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
+      assert.deepEqual(violations, [], 'axe in the open viewer');
+      await close(page, selector, scroll);
+      console.log(`PASS Four Worlds ${width}px: 0 → 1 → 2 sheets, navigation from 1:1 to Fit, axe, Escape to first`);
+      continue;
+    }
     await page.keyboard.press('Escape');
     await page.waitForSelector('.post-image-viewer:not([open])');
   }
@@ -125,13 +168,67 @@ async function checkNoatun([path, preview, names], width, js) {
   console.log(`PASS ${path} ${width}px ${js ? 'zoom' : 'no-JS'}: ${top.length} of ${images.length} at top, all decoded with reserved geometry`);
   await context.close();
 }
+async function checkNavigation() {
+  const { page, errors, imageRequests } = await open({ reduced: true });
+  const scroll = await show(page);
+  const dialog = await page.$('dialog.post-image-viewer');
+  await selected(page, '#landscape', '1 of 3', 'A caption with <literal> text.');
+  assert.deepEqual(await page.$$eval('.post-image-nav button', buttons => buttons.map(b => b.getAttribute('aria-label'))),
+    ['Previous image', 'Next image']);
+  await page.keyboard.press('ArrowRight');
+  await selected(page, '#portrait', '2 of 3', 'Portrait caption');
+  await page.keyboard.press('ArrowLeft');
+  await selected(page, '#landscape', '1 of 3', 'A caption with <literal> text.');
+  assert(!imageRequests.some(url => url.endsWith('viewer-square.svg')), 'no prefetch in either direction');
+
+  await page.click('[data-action="original"]');
+  const left = await page.$eval('.post-image-stage', el => el.scrollLeft);
+  await page.keyboard.press('ArrowLeft');
+  assert(await page.$eval('.post-image-stage', (el, left) => el.scrollLeft < left, left), 'pan from zoom controls');
+  await page.focus('.post-image-stage');
+  await page.$eval('.post-image-stage', el => { el.scrollLeft = 0; });
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.querySelector('.post-image-stage').scrollLeft > 0);
+  assert.equal(await page.$eval('.post-image-count', el => el.textContent), '1 of 3', 'pan never selects another image');
+
+  await page.click('[data-action="fit"]');
+  await page.keyboard.press('ArrowLeft');
+  await selected(page, '#square', '3 of 3', 'Square diagram');
+  await page.keyboard.press('ArrowRight');
+  await selected(page, '#landscape', '1 of 3', 'A caption with <literal> text.');
+  await page.focus('[data-action="previous"]');
+  await page.keyboard.press('Space');
+  await selected(page, '#square', '3 of 3', 'Square diagram');
+  assert(await dialog.evaluate(el => el.open && document.querySelectorAll('dialog.post-image-viewer').length === 1));
+  await close(page, '#landscape', scroll);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS one dialog, named buttons, arrow navigation, lazy fetch, zoom pan, Fit, wrap and return to opener');
+}
+async function checkSingle() {
+  const { page, errors } = await open({ content: single });
+  const scroll = await show(page);
+  await ready(page);
+  assert.equal((await page.$$('.post-image-open')).length, 1);
+  assert.equal((await page.$$('.post-image-count, [data-action="previous"], [data-action="next"]')).length, 0);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.$eval('.post-image-viewer img', img => img.alt), 'Wide diagram');
+  if (shots) await page.screenshot({ path: `${shots}/single.png` });
+  await close(page, '#landscape', scroll);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS single article image without navigation or count');
+}
 try {
+  await checkSingle();
+  await checkNavigation();
   for (const post of noatun) {
     for (const [width, js] of [[390, true], [1440, true], [390, false]]) await checkNoatun(post, width, js);
   }
   for (const [width, height] of [[320, 568], [390, 844], [1280, 900], [640, 450]]) {
     const { page, errors } = await open({ width, height, reduced: true });
-    assert.equal((await page.$$('.prose [aria-haspopup="dialog"]')).length, 2);
+    assert.deepEqual(await page.$$eval('.prose [aria-haspopup="dialog"]', imgs => imgs.map(img => img.id)), ['landscape', 'portrait', 'square']);
     assert.equal(await page.$eval('#linked', el => el.getAttribute('role')), null);
     for (const selector of ['#landscape', '#portrait']) {
       const scroll = await show(page, selector, selector === '#portrait' ? 'Space' : 'Enter');
@@ -170,26 +267,44 @@ try {
     await page.close();
   }
   for (const fault of ['fail', 'abort', 'timeout', 'decode', 'stale']) {
-    const { page, errors } = await open({ fault });
-    if (['fail', 'abort', 'timeout'].includes(fault)) await page.$eval('#landscape', (el, fault) => { Object.defineProperty(el, 'currentSrc', { get: () => new URL(`viewer-${fault}.svg`, location.href).href }); }, fault);
+    const { page, errors } = await open({ fault, reduced: true });
+    if (['fail', 'abort', 'timeout'].includes(fault)) await page.$eval('#portrait', (el, fault) => { Object.defineProperty(el, 'currentSrc', { get: () => new URL(`viewer-${fault}.svg`, location.href).href }); }, fault);
     const scroll = await show(page);
     if (fault === 'stale') {
-      await page.waitForFunction(() => typeof window.finishDecode === 'function');
+      const pending = n => page.waitForFunction(n => window.decodes.length === n, {}, n);
+      await pending(1);
       await close(page, '#landscape', scroll);
-      await page.evaluate(() => { window.oldDecode = window.finishDecode; });
-      await show(page, '#portrait');
-      await page.waitForFunction(() => window.finishDecode !== window.oldDecode);
-      await page.evaluate(() => window.oldDecode());
+      const reopened = await show(page, '#portrait');
+      await pending(2);
+      await page.evaluate(() => window.decodes[0].resolve());
       assert(await page.$eval('.post-image-viewer img', el => el.hidden));
-      await page.evaluate(() => window.finishDecode());
+      await page.keyboard.press('ArrowRight');
+      await pending(3);
+      await page.click('[data-action="next"]');
+      await pending(4);
+      await page.evaluate(() => window.decodes[1].resolve());
+      assert(await page.$eval('.post-image-viewer img', el => el.hidden), 'earlier decode cannot reveal a pending image');
+      await page.evaluate(() => window.decodes[3].resolve());
       await ready(page);
-      assert.equal(await page.$eval('.post-image-caption', el => el.textContent), 'Portrait caption');
+      await page.evaluate(() => window.decodes[2].reject(new Error('Late decode failure')));
+      await selected(page, '#landscape', '1 of 3', 'A caption with <literal> text.');
+      await close(page, '#portrait', reopened);
     } else {
+      await ready(page);
+      await page.click('[data-action="next"]');
       await page.waitForFunction(() => document.querySelector('.post-image-status').textContent.startsWith('Could not load'));
+      assert.equal(await page.$eval('.post-image-count', el => el.textContent), '2 of 3');
+      assert(await page.$eval('.post-image-viewer img', el => el.hidden && el.alt === 'Tall diagram'));
+      assert(await page.$$eval('.post-image-zoom button', buttons => buttons.every(b => b.disabled)));
+      assert(await page.$$eval('.post-image-nav button', buttons => buttons.every(b => !b.disabled)));
+      if (shots && fault === 'fail') await page.screenshot({ path: `${shots}/error.png` });
+      if (fault === 'fail') await page.click('[data-action="next"]');
+      else await page.keyboard.press('ArrowRight');
+      await selected(page, '#square', '3 of 3', 'Square diagram');
       await close(page, '#landscape', scroll);
     }
     assert.deepEqual(errors, []);
-    console.log(`PASS ${fault}: recoverable status, close/focus/scroll, stale decode isolation`);
+    console.log(`PASS ${fault}: ${fault === 'stale' ? 'late success and failure ignored' : 'navigated past broken image'}, focus/scroll restored`);
     await page.close();
   }
   for (const path of realPaths) {

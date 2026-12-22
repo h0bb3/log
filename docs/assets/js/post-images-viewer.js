@@ -14,8 +14,13 @@
       <button type="button" data-action="out" disabled aria-label="Zoom out" title="Zoom out">−</button>
       <button type="button" data-action="in" disabled aria-label="Zoom in" title="Zoom in">+</button>
       <button type="button" data-action="fit" disabled aria-label="Fit to screen" title="Fit to screen">fit</button>
-      <button type="button" data-action="original" disabled aria-label="Original size" title="Original size">1:1</button>
+      <button type="button" data-action="original" disabled aria-label="1:1 original size" title="Original size">1:1</button>
     </div>
+    ${images.length > 1 ? `<div class="post-image-nav" role="group" aria-label="Article images">
+      <button type="button" data-action="previous" aria-label="Previous image" title="Previous image">←</button>
+      <span class="post-image-count" aria-live="polite" aria-atomic="true"></span>
+      <button type="button" data-action="next" aria-label="Next image" title="Next image">→</button>
+    </div>` : ''}
     <button type="button" data-action="close" autofocus aria-label="Close" title="Close (Esc)">×</button>
   </div>
   <div class="post-image-stage" tabindex="0" aria-label="Image area. Scroll or swipe to pan when zoomed.">
@@ -25,10 +30,11 @@
   document.body.append(dialog);
   const image = dialog.querySelector('img');
   const stage = dialog.querySelector('.post-image-stage');
+  const count = dialog.querySelector('.post-image-count');
   const caption = dialog.querySelector('.post-image-caption');
   const status = dialog.querySelector('[role="status"]');
-  const controls = [...dialog.querySelectorAll('button:not([data-action="close"])')];
-  let opener, savedScroll, savedOverflow, deadline;
+  const zoom = dialog.querySelectorAll('.post-image-zoom button');
+  let opener, index, savedScroll, savedOverflow, deadline;
   let ticket = 0;
   let scale = 1;
   let fitted = true;
@@ -42,7 +48,8 @@
     image.style.width = `${Math.max(1, Math.round(image.naturalWidth * scale))}px`;
     image.style.height = `${Math.max(1, Math.round(image.naturalHeight * scale))}px`;
     stage.scrollTo({ left: x, top: y, behavior: 'instant' });
-    status.textContent = `${Math.round(scale * 100)}%. Scroll or swipe the image to pan.`;
+    const hint = fitted ? 'Zoom in to pan.' : 'Scroll or swipe the image to pan.';
+    status.textContent = `${Math.round(scale * 100)}%. ${hint}`;
   }
   function fit() {
     if (!ready) return;
@@ -65,11 +72,29 @@
     window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
   }
   function close() { dialog.close(); cleanup(); }
+  function move(step) {
+    select((index + step + images.length) % images.length);
+  }
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('close', () => { if (!dialog.open) cleanup(); });
+  dialog.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    if (fitted && count) {
+      event.preventDefault();
+      move(step);
+    } else if (!fitted && event.target !== stage) {
+      // The stage pans natively when focused. Also pan from the zoom buttons.
+      event.preventDefault();
+      stage.scrollBy({ left: step * 40 });
+    }
+  });
   dialog.querySelector('.post-image-controls').addEventListener('click', event => {
     const action = event.target.closest('button')?.dataset.action;
     if (action === 'close') close();
+    else if (action === 'previous') move(-1);
+    else if (action === 'next') move(1);
     else if (ready) {
       if (action === 'fit') fit();
       else if (['in', 'out', 'original'].includes(action)) {
@@ -80,30 +105,41 @@
   });
   window.addEventListener('resize', () => { if (dialog.open && fitted) fit(); });
 
-  function open(source) {
+  function open(start) {
     if (dialog.open) return;
-    opener = source;
+    opener = images[start];
     savedScroll = { x: scrollX, y: scrollY };
     savedOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
+    select(start);
+    dialog.showModal();
+  }
+  function select(next) {
+    const current = ++ticket;
+    clearTimeout(deadline);
+    index = next;
+    const source = images[index];
     ready = false;
     fitted = true;
     scale = 1;
-    controls.forEach(button => { button.disabled = true; });
+    // Keep keyboard focus in the dialog while zoom is temporarily unavailable.
+    if (dialog.querySelector('.post-image-zoom :focus')) stage.focus({ preventScroll: true });
+    zoom.forEach(button => { button.disabled = true; });
+    if (count) count.textContent = `${index + 1} of ${images.length}`;
     caption.textContent = source.closest('figure')?.querySelector('figcaption')?.textContent.trim() ||
       source.closest('p')?.querySelector(':scope > em')?.textContent.trim() || source.alt || 'Article image';
+    caption.scrollTop = 0;
     image.alt = source.alt;
     image.hidden = true;
     status.textContent = 'Loading image…';
-    dialog.showModal();
-    const current = ++ticket;
     function fail() {
       if (current !== ticket || !dialog.open) return;
       ticket++;
       clearTimeout(deadline);
       image.onload = image.onerror = null;
       image.removeAttribute('src');
-      status.textContent = 'Could not load this image. Close the viewer and try again.';
+      status.textContent = count ? 'Could not load this image. Try another image.' :
+        'Could not load this image. Close the viewer and try again.';
     }
     deadline = setTimeout(fail, 20_000);
     image.onerror = fail;
@@ -116,22 +152,22 @@
         image.onload = image.onerror = null;
         ready = true;
         image.hidden = false;
-        controls.forEach(button => { button.disabled = false; });
+        zoom.forEach(button => { button.disabled = false; });
         fit();
       } catch { fail(); }
     };
     // Reuse the displayed candidate; never predict or prefetch a larger neighbour.
     image.src = source.currentSrc || source.src;
   }
-  images.forEach(img => {
+  images.forEach((img, i) => {
     img.classList.add('post-image-open');
     img.tabIndex = 0;
     img.setAttribute('role', 'button');
     img.setAttribute('aria-label', `Enlarge image${img.alt ? ': ' + img.alt : ''}`);
     img.setAttribute('aria-haspopup', 'dialog');
-    img.addEventListener('click', () => open(img));
+    img.addEventListener('click', () => open(i));
     img.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(img); }
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(i); }
     });
   });
 })();
