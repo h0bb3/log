@@ -23,7 +23,7 @@
     </div>` : ''}
     <button type="button" data-action="close" autofocus aria-label="Close" title="Close (Esc)">×</button>
   </div>
-  <div class="post-image-stage" tabindex="0" aria-label="Image area. Scroll or swipe to pan when zoomed.">
+  <div class="post-image-stage" role="group" tabindex="0" aria-label="Image area. Scroll or swipe to pan when zoomed.">
     <div class="post-image-canvas"><img alt="" hidden></div>
   </div>
   <div class="post-image-description"><p class="post-image-caption"></p><p class="post-image-status" role="status"></p></div>`;
@@ -79,15 +79,15 @@
   dialog.addEventListener('close', () => { if (!dialog.open) cleanup(); });
   dialog.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const step = event.key === 'ArrowRight' ? 1 : -1;
-    if (fitted && count) {
+    const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (fitted && count && dx) {
       event.preventDefault();
-      move(step);
-    } else if (!fitted && event.target !== stage) {
-      // The stage pans natively when focused. Also pan from the zoom buttons.
+      move(dx);
+    } else if (!fitted && (dx || dy) && event.target.closest('button')) {
+      // The stage and long captions have their own native keyboard scrolling.
       event.preventDefault();
-      stage.scrollBy({ left: step * 40 });
+      stage.scrollBy({ left: dx * 40, top: dy * 40 });
     }
   });
   dialog.querySelector('.post-image-controls').addEventListener('click', event => {

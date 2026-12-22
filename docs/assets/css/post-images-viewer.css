@@ -11,7 +11,7 @@
 .post-image-zoom { display: flex; gap: .25rem; }
 .post-image-nav { display: flex; align-items: center; justify-self: center; gap: .5rem; }
 .post-image-count { min-width: 9ch; text-align: center; font: 500 .85rem/1 var(--mono); white-space: nowrap; }
-@media (max-width: 36rem) {
+@media (max-width: 40rem) {
   .post-image-controls { grid-template-columns: 1fr auto; }
   .post-image-nav { grid-row: 2; grid-column: 1 / -1; }
 }
@@ -25,6 +25,7 @@
 .post-image-controls [data-action="close"] { grid-column: -2; justify-self: end; border-color: transparent; background: none; font: 300 1.9rem/1 var(--sans); }
 .post-image-controls button:disabled { opacity: .4; cursor: default; }
 .post-image-stage { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.post-image-stage:focus-visible { outline-offset: -4px; }
 .post-image-canvas { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; padding: 12px; }
 .post-image-viewer img { display: block; max-width: none; object-fit: contain; }
 .post-image-viewer img[hidden] { display: none; }

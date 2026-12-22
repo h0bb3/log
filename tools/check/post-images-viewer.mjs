@@ -67,6 +67,12 @@ async function show(page, selector = '#landscape', key = 'Enter') {
   return scroll;
 }
 async function ready(page) { await page.waitForFunction(() => !!document.querySelector('.post-image-viewer img')?.naturalWidth && !document.querySelector('.post-image-viewer img').hidden); }
+async function checkViewerAxe(page) {
+  await page.evaluate(axe.source);
+  const violations = await page.$eval('.post-image-viewer', async dialog =>
+    (await window.axe.run(dialog)).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
+  assert.deepEqual(violations, [], 'axe in the open viewer');
+}
 async function selected(page, source, count, caption) {
   await ready(page);
   const [src, alt] = await page.$eval(source, el => [el.currentSrc || el.src, el.alt]);
@@ -151,10 +157,7 @@ async function checkNoatun([path, preview, names], width, js) {
       await selected(page, next, '2 of 2', nextCaption);
       assert.deepEqual(imageRequests.filter(url => expected.includes(url)), expected, 'only fetch the selected sheet');
       if (shots) await page.screenshot({ path: `${shots}/four-worlds-${width}-2.png` });
-      await page.evaluate(axe.source);
-      const violations = await page.$eval('.post-image-viewer', async dialog =>
-        (await window.axe.run(dialog)).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
-      assert.deepEqual(violations, [], 'axe in the open viewer');
+      await checkViewerAxe(page);
       await close(page, selector, scroll);
       console.log(`PASS Four Worlds ${width}px: 0 → 1 → 2 sheets, navigation from 1:1 to Fit, axe, Escape to first`);
       continue;
@@ -185,6 +188,11 @@ async function checkNavigation() {
   const left = await page.$eval('.post-image-stage', el => el.scrollLeft);
   await page.keyboard.press('ArrowLeft');
   assert(await page.$eval('.post-image-stage', (el, left) => el.scrollLeft < left, left), 'pan from zoom controls');
+  await page.$eval('.post-image-stage', el => { el.scrollTop = 0; });
+  await page.keyboard.press('ArrowDown');
+  assert(await page.$eval('.post-image-stage', el => el.scrollTop > 0), 'pan down from zoom controls');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.$eval('.post-image-stage', el => el.scrollTop), 0);
   await page.focus('.post-image-stage');
   await page.$eval('.post-image-stage', el => { el.scrollLeft = 0; });
   await page.keyboard.press('ArrowRight');
@@ -194,6 +202,12 @@ async function checkNavigation() {
   await page.click('[data-action="fit"]');
   await page.keyboard.press('ArrowLeft');
   await selected(page, '#square', '3 of 3', 'Square diagram');
+  assert(await page.$eval('.post-image-stage', el => {
+    const style = getComputedStyle(el);
+    return el.matches(':focus-visible') && parseFloat(style.outlineWidth) > 0 &&
+      parseFloat(style.outlineOffset) <= -parseFloat(style.outlineWidth);
+  }), 'the focus ring must fit inside the full-width image area');
+  if (shots) await page.screenshot({ path: `${shots}/stage-focus.png` });
   await page.keyboard.press('ArrowRight');
   await selected(page, '#landscape', '1 of 3', 'A caption with <literal> text.');
   await page.focus('[data-action="previous"]');
@@ -226,7 +240,7 @@ try {
   for (const post of noatun) {
     for (const [width, js] of [[390, true], [1440, true], [390, false]]) await checkNoatun(post, width, js);
   }
-  for (const [width, height] of [[320, 568], [390, 844], [1280, 900], [640, 450]]) {
+  for (const [width, height] of [[320, 568], [390, 844], [580, 450], [640, 450], [667, 375], [1280, 900]]) {
     const { page, errors } = await open({ width, height, reduced: true });
     assert.deepEqual(await page.$$eval('.prose [aria-haspopup="dialog"]', imgs => imgs.map(img => img.id)), ['landscape', 'portrait', 'square']);
     assert.equal(await page.$eval('#linked', el => el.getAttribute('role')), null);
@@ -247,6 +261,12 @@ try {
       await page.click('[data-action="out"]');
       await page.click('[data-action="fit"]');
       assert(await page.$$eval('.post-image-controls button', buttons => buttons.every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'controls reachable, including 200% equivalent viewport');
+      assert(await page.$eval('.post-image-nav', el => {
+        const nav = el.getBoundingClientRect();
+        const zoom = document.querySelector('[data-action="original"]').getBoundingClientRect();
+        return Math.abs(nav.left + nav.width / 2 - innerWidth / 2) < 1 &&
+          (innerWidth <= 640 ? nav.top >= zoom.bottom : nav.left >= zoom.right + 16 && nav.top === zoom.top);
+      }), 'navigation stays centred and clear of the zoom buttons');
       if (shots) await page.screenshot({ path: `${shots}/${width}-${selector.slice(1)}.png` });
       await close(page, selector, scroll);
     }
@@ -273,6 +293,7 @@ try {
     if (fault === 'stale') {
       const pending = n => page.waitForFunction(n => window.decodes.length === n, {}, n);
       await pending(1);
+      await checkViewerAxe(page);
       await close(page, '#landscape', scroll);
       const reopened = await show(page, '#portrait');
       await pending(2);
@@ -297,7 +318,10 @@ try {
       assert(await page.$eval('.post-image-viewer img', el => el.hidden && el.alt === 'Tall diagram'));
       assert(await page.$$eval('.post-image-zoom button', buttons => buttons.every(b => b.disabled)));
       assert(await page.$$eval('.post-image-nav button', buttons => buttons.every(b => !b.disabled)));
-      if (shots && fault === 'fail') await page.screenshot({ path: `${shots}/error.png` });
+      if (fault === 'fail') {
+        await checkViewerAxe(page);
+        if (shots) await page.screenshot({ path: `${shots}/error.png` });
+      }
       if (fault === 'fail') await page.click('[data-action="next"]');
       else await page.keyboard.press('ArrowRight');
       await selected(page, '#square', '3 of 3', 'Square diagram');
