@@ -227,6 +227,27 @@ p, li { text-wrap: pretty; }
 .list a:hover::after { opacity: 1; }
 @media (max-width: 560px) { .year { grid-template-columns: 1fr; } }
 
+#archive .section-head { flex-wrap: wrap; }
+#archive .cmd { white-space: nowrap; }
+#archive .archive { container-type: inline-size; }
+#archive .years { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: .5rem; margin-bottom: 1.3rem; }
+#archive .years a {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem; min-height: 44px; padding: .4rem .5rem;
+  font: 600 .85rem/1.5 var(--mono); color: var(--magenta); background: var(--card); border: 1px solid var(--line); border-radius: 5px; text-decoration: none;
+}
+#archive .years small { font-size: .75rem; font-weight: 400; color: var(--muted); }
+#archive .years a:hover { color: var(--cyan); border-color: var(--cyan); }
+#archive .year:has(:target) { animation: none; }
+#archive .year h3 { place-self: start; }
+#archive .list .t { overflow-wrap: anywhere; }
+@container (width < 32rem) {
+  #archive .year { grid-template-columns: 1fr; }
+}
+@container (width < 17rem) {
+  #archive .list a { flex-direction: column; gap: 0; }
+  #archive .list a::after { display: none; }
+}
+
 .tags { list-style: none; padding: 0; margin: 1.3rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem; }
 .tags a { display: inline-block; font: .76rem/1.5 var(--mono); padding: .18rem .6rem; border-radius: 5px; background: var(--bg2); border: 1px solid var(--line); color: var(--muted); text-decoration: none; transition: color .2s, border-color .2s; }
 .tags a::before { content: "#"; color: var(--deco); }

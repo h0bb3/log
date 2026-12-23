@@ -48,9 +48,16 @@ description: Mostly rants on software development and coding, you have been warn
   <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">ls -l</span> archive/</h2><a href="{{ '/tags.html' | relative_url }}">by tag →</a></div>
   <div class="archive">
   {% assign years = site.posts | group_by_exp: "p", "p.date | date: '%Y'" %}
+  {% if years.size > 0 %}
+  <nav class="years" aria-label="Posts by year">
+    {% for y in years %}
+    <a href="#year-{{ y.name }}" aria-label="{{ y.name }}, {{ y.items.size }} post{% unless y.items.size == 1 %}s{% endunless %}">{{ y.name }} <small>{{ y.items.size }}</small></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
   {% for y in years %}
   <div class="year reveal">
-    <h3>{{ y.name }}</h3>
+    <h3 id="year-{{ y.name }}" tabindex="-1">{{ y.name }}</h3>
     <ol class="list">
       {% for post in y.items %}
       <li><a href="{{ post.url | relative_url }}"><span class="t">{{ post.title }}</span><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d" }}</time></a></li>
