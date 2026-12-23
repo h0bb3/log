@@ -5,11 +5,12 @@
 .search-page select { text-overflow: ellipsis; }
 .search-page #search-help { margin: .5rem 0 1.1rem; font-size: .9rem; }
 .search-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: .8rem; align-items: end; }
-@container page (width < 32rem) {
-  .search-controls { grid-template-columns: minmax(0, 1fr) auto; column-gap: .5rem; }
-  .search-controls button { grid-column: 1 / -1; }
+@container page (width < 34rem) {
+  .search-controls { display: flex; flex-wrap: wrap; column-gap: .5rem; }
+  .search-controls > div { flex: 1 1 auto; }
+  .search-controls button { flex-basis: 100%; }
 }
-@container page (width < 22.5rem) { .search-controls { grid-template-columns: minmax(0, 1fr); } }
+@container page (width < 22.5rem) { .search-controls > div { flex-basis: 100%; } }
 .search-page button { min-height: 44px; justify-content: center; border: 0; cursor: pointer; }
 .search-page button:disabled { opacity: .6; cursor: wait; }
 .search-fallback { font-size: .9rem; margin-block: 1.5rem; }

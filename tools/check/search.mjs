@@ -99,22 +99,31 @@ async function checkSorting() {
       return { tagTop: tag.top, sortTop: sort.top, tagRight: tag.right, sortLeft: sort.left };
     });
     assert(Math.abs(boxes.tagTop - boxes.sortTop) < 2 && boxes.tagRight < boxes.sortLeft, 'sort sits beside tag at 390px');
-    // A long tag must show in full beside Order on common phones.
-    for (const width of [390, 360]) {
+    // A long tag must show in full on phones and just above the breakpoint, also in a wide font
+    // where the fields no longer fit side by side.
+    for (const [width, font] of [[544, ''], [390, ''], [360, ''], [390, 'monospace'], [360, 'monospace']]) {
       await page.setViewport({ width, height: 844 });
-      const fit = await page.evaluate(() => {
+      const fit = await page.evaluate(font => {
         const tag = document.querySelector('#search-tag'), sort = document.querySelector('#search-sort');
-        const probe = tag.cloneNode(false);
-        probe.removeAttribute('id');
-        probe.style.cssText = 'position:absolute;width:max-content';
-        probe.add(new Option('neural-rendering'));
-        tag.parentNode.append(probe);
-        const needed = probe.getBoundingClientRect().width;
-        probe.remove();
-        const a = tag.getBoundingClientRect(), b = sort.getBoundingClientRect();
-        return { needed, width: a.width, sameRow: Math.abs(a.top - b.top) < 2 };
-      });
-      assert(fit.sameRow && fit.width >= fit.needed, `long tag fits beside order at ${width}px: ${JSON.stringify(fit)}`);
+        const option = new Option('neural-rendering');
+        tag.add(option);
+        tag.style.fontFamily = sort.style.fontFamily = font;
+        const sizes = [tag, sort].map(select => {
+          const probe = select.cloneNode(true);
+          probe.removeAttribute('id');
+          probe.style.cssText += ';position:absolute;width:max-content';
+          document.querySelector('.search-page').append(probe);
+          const needed = probe.getBoundingClientRect().width;
+          probe.remove();
+          return { needed, width: select.getBoundingClientRect().width };
+        });
+        const overflow = document.documentElement.scrollWidth > innerWidth;
+        option.remove();
+        tag.style.fontFamily = sort.style.fontFamily = '';
+        return { sizes, overflow };
+      }, font);
+      assert(!fit.overflow && fit.sizes.every(size => size.width >= size.needed - .1),
+        `long tag shows in full at ${width}px ${font}: ${JSON.stringify(fit)}`);
     }
     await page.setViewport({ width: 390, height: 844 });
     assert(await page.evaluate(() => getComputedStyle(document.querySelector('#search-query'), '::placeholder').color ===
