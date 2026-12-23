@@ -9,16 +9,18 @@ thumbnail: assets/img/sir-avatar-thumb.webp
 ---
 
 <video src="/log/assets/vid/sir-avatar-first-vs-v30.mp4" poster="/log/assets/img/sir-avatar-video-poster.jpg" controls preload="none" data-autoplay width="1248" height="650" loop muted playsinline style="width:100%;height:auto"></video>
-*The same test line in the first studio build and in v30, about 26 hours apart. There is no sound, for a reason I get to below.*
+*The same four test lines in the first studio build and in v30, about 26 hours apart. There is no sound, for a reason I get to below.*
 
 Sir Avatar is a 3D head that looks a bit like me, wears round brass glasses and speaks with a clone of my voice. You type something, and he says it. He runs in a browser tab, with no server doing the thinking or the talking.
 
+**[▶ Meet Sir Avatar](https://avatar.vibedit.app/)**, the public version with a different voice. The voice is a 116 MB download, and it starts only when you press the button.
+
 Three days ago I wrote about [a local avatar that narrates my videos]({{ '/2026/12/20/local-open-source-ai-avatar.html' | relative_url }}). That one needed six to seven minutes of rendering per minute of film. This time I wanted one that answers while you wait.
 
-I did not write the code. Agents did, running in circus, my own tool for running coding agents on my machines. One coordinated, some built, one ran the voice lab, and others reviewed. Most of the building was done by Codex, with Claude and Gemini on parts of the building and the reviews. My job was to look, listen and complain. I did a lot of that.
+I did not write the code. Agents did, running in circus, my own tool for running coding agents on my machines. One coordinated, some built, one ran the voice lab, and others reviewed. Codex did most of the building, an Antigravity agent ran the voice lab, and Claude did most of the reviews and the last stretch of the app. My job was to look, listen and complain. I did a lot of that.
 
 ![Timeline from December 21 to 23 with five rows: head and light, mouth, gaze and muscles, voice, and live app. The mouth row has 17 of the 41 dots]({{ '/assets/img/sir-avatar-timeline.png' | relative_url }}){: width="1440" height="796" loading="lazy" decoding="async"}
-*One dot per saved step, placed at its commit time. Seventeen of the 41 are about the mouth.*
+*One dot per build or larger step, placed at its commit time. Seventeen of the 41 are about the mouth.*
 
 ## A mouth pasted on a painting
 
@@ -68,7 +70,7 @@ This is the whole list. The builds before v5 were not numbered consistently, so 
 | v8 | Mouth corners follow the curve of the teeth |
 | v9 | A shadow by the nose bridge was baked into the texture |
 | v10 | Gaze, small head beats, expression |
-| v11 | The head dragged when it moved up and down, and a highlight wandered on the upper lip |
+| v11 | You can drag the head up and down too, and a wandering highlight on the upper lip is gone |
 | v12 | The lips did not close on the P in "experiment" |
 | v13 | The jaw tapers |
 | v14 | He looked sweaty, and light leaked through the head onto the nose |
@@ -77,7 +79,7 @@ This is the whole list. The builds before v5 were not numbered consistently, so 
 | v17 | Skin detail all the way round, and glasses that no longer cut through the ears |
 | v18 | Muscles that move together |
 | v19 | Brows, cheeks and nose tuned against a phone film of me talking |
-| v20 | Lower teeth you can see. The stubble went |
+| v20 | Lower teeth you can see, and no more stubble |
 | v21 | The mouth corners move |
 | v22 | The mouth corners open |
 | v23 | A smoother lip curve |
@@ -89,12 +91,12 @@ This is the whole list. The builds before v5 were not numbered consistently, so 
 | v29 | One small fold, visible from one angle |
 | v30 | The mouth got narrower when it opened |
 
-From v20 to v30, eleven versions in a row, it was only the mouth. We forgive a lot in a face, but not there.
+From v20 to v30, eleven versions in a row, it was nearly all about the mouth. We forgive a lot in a face, but not there.
 
 ## Some of the things that were wrong
 
-![Four faults above and their fixes below: an orange glow at the temple, a shadow by the nose bridge, a dark line at the mouth corner, and a missing chin fold]({{ '/assets/img/sir-avatar-bugs.jpg' | relative_url }}){: width="1624" height="808" loading="lazy" decoding="async"}
-*Faults on top, fixes below. From left: orange light in the temple (v15/v16), a shadow baked in beside the nose bridge (v8/v9), a dark line from the mouth corner (v23/v24), a chin without its fold (v26/v27).*
+![Four faults above and their fixes below: an orange glow at the temple, a shadow by the nose bridge, a dark line at the mouth corner, and a notch cut too deep above the chin]({{ '/assets/img/sir-avatar-bugs.jpg' | relative_url }}){: width="1624" height="808" loading="lazy" decoding="async"}
+*Faults on top, fixes below. From left: orange light in the temple (v15/v16), a shadow baked in beside the nose bridge (v8/v9), a dark line from the mouth corner (v23/v24), a notch cut too deep above the chin (v26/v27).*
 
 **The ear was made of cloth.** Turn the head and the temples glowed orange, because the light that is meant to shine through thin skin shone through the skull too. One ear had been given the same material as the coat. None of this showed from the front, and for the first fourteen versions we mostly looked from the front.
 
@@ -106,9 +108,6 @@ From v20 to v30, eleven versions in a row, it was only the mouth. We forgive a l
 
 <figure class="cmp" data-cmp-key="sir-avatar-jaw">
   <div class="cmp-bar">
-    <div class="cmp-tabs"><span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/sir-avatar-jaw-v29.jpg" data-label="v29 · narrower" data-alt="v29 with the jaw fully open and the mouth corners pulled inward" data-key="v29">v29</button>
-    </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
   <div class="cmp-stage" data-start="50">
@@ -121,7 +120,7 @@ From v20 to v30, eleven versions in a row, it was only the mouth. We forgive a l
   <figcaption>Jaw fully open, no sound. Speech never opened the mouth this far, so no speech test had shown it.</figcaption>
 </figure>
 
-We had tested hundreds of poses and watched the same sentence many times. What finally showed it was opening the jaw slowly, all the way, without any sound. It is a very short test, and it belonged on day one.
+We had tested hundreds of poses and watched the same sentences many times. What finally showed it was opening the jaw slowly, all the way, without any sound. It is a very short test, and it belonged on day one.
 
 How good did he get? An early review scored him 3.5 out of 10 against the best digital humans, then 4 after changes. Nobody has scored v30, so I have no final number to give you. He is still a rendered character, not a filmed person.
 
@@ -130,9 +129,9 @@ How good did he get? An early review scored him 3.5 out of 10 against the best d
 The head was the easy part to judge. Voices were harder.
 
 1. **The tiny one.** The first voice was 137 kB and started in 136 milliseconds. It got 18 words of 196 wrong, and it sounded awful. The Amiga did this better in the eighties. I said that he must sound like a human, otherwise there is no point.
-2. **The bigger ones.** The agent built a training set of 531 clips, 31 minutes, with a larger voice-cloning model as the teacher, and trained three voices of 114 to 157 MB. One of them, Piper, was the best throughout. None of them sounded particularly like me. Neither did the teacher.
-3. **The small ones again.** Several compact models, down to a few megabytes. Interesting, but they either lost consonants or sounded metallic, and Piper had a robotic rhythm at any size.
-4. **The one that stayed.** [Kyutai's Pocket TTS](https://github.com/kyutai-labs/pocket-tts), fine-tuned on about half an hour of one of my own recorded lectures. It pauses and leans on words the way people do. It comes in two sizes, 113 MB and 30 MB, and runs on the processor inside the browser.
+2. **The bigger ones.** The agent built a training set of 531 clips, 31 minutes, with a larger voice-cloning model as the teacher. Two voices were trained on it, and a third only needed a few seconds of me as a sample. They were 114 to 157 MB. The one called Piper was the best throughout. None of the three sounded particularly like me. Neither did the teacher.
+3. **The small ones again.** Several compact models, down to a few megabytes. Interesting, but the smallest lost consonants or sounded metallic, and Piper kept a slightly robotic rhythm.
+4. **The one that stayed.** [Kyutai's Pocket TTS](https://github.com/kyutai-labs/pocket-tts), fine-tuned mainly on about half an hour from one of my own recorded lectures. It pauses and leans on words the way people do. It comes in two sizes, 113 MB and 30 MB, and runs on the processor inside the browser.
 
 We measured word errors, similarity and predicted quality, and the numbers were useful for throwing things away. But the decisions came from listening.
 
@@ -148,9 +147,9 @@ A voice that starts four seconds after you press the button is not a conversatio
 
 So yes, it went from about 4 seconds to 0.45. But don't divide one by the other. The first row was measured while the laptop was busy with other things and with other lines. The fair comparison is the second row: the same lines, twenty plays each, 0.79 to 0.45. The goal was half a second, and 13 of those 20 made it.
 
-The biggest single improvement was not clever at all. A forgotten browser test was using more than eight processor cores in the background. Closing it cut the wait by more than half. After that came the real work: decoding sound in a second thread, trimming the silence at the start, and a buffer that adapts instead of having a fixed size. With the fixed buffer, one line of under seven seconds had 19 small gaps in it.
+The biggest single improvement was not clever at all. A forgotten browser test was using more than eight processor cores in the background. Closing it cut the wait by more than half. The rest was real work: decoding sound in a second thread, trimming the silence at the start, and a buffer that adapts instead of having a fixed size. With the fixed buffer, one line of under seven seconds had 19 small gaps in it.
 
-There was a side effect too. To start fast, the text was cut into short pieces, and the voice drifted between them, so that he became a slightly different person halfway through a paragraph. Keeping whole sentences together fixed that.
+Longer texts had their own problem. The voice model started over every few sentences, and each time the voice could change a little, so that he became a slightly different person halfway through a paragraph. Now it keeps more sentences together before it starts over. A long paragraph can still cross a break, but it happens less often.
 
 ## Now he can answer
 
@@ -174,7 +173,7 @@ The agent suggested a page with three fixed recordings instead. That is the safe
 It ended up as two versions:
 
 - **For colleagues:** the live one, with my voice, behind a secret link. A secret link is not a lock. Anyone who gets it can use it and pass it on. I know that, it is my own voice, and I decided to take the risk.
-- **For everyone else:** a public version with the same head and a neutral voice that isn't mine. It is not up yet. I'll link it here when it is.
+- **For everyone else:** [a public version](https://avatar.vibedit.app/) with the same head and a neutral voice that isn't mine. It is called Marius, comes with Pocket TTS, and was recorded by someone who donated their voice for anyone to use.
 
 That is also why the film at the top is silent.
 
@@ -182,7 +181,7 @@ That is also why the film at the top is silent.
 
 - **Look from every side on day one.** Turn the head all the way round and open the jaw without sound. Several versions fixed faults that had been there from the start.
 - **Test each control on its own.** Two small errors in the same direction look like one big mystery.
-- **Your eyes and ears decide, the numbers sort.** Measurements removed the bad candidates. They never picked the good one.
+- **Your eyes and ears decide.** Measurements removed the bad candidates. They never picked the good one.
 - **Check what else is running** before you optimise anything.
 - **Say one thing at a time.** "The mouth is unpleasant" gave a better version in twenty minutes. "Like an Nvidia tech demo" gave a long day.
 - **Decide who the voice is for before you build it.** Where it runs decides who can take it.
@@ -191,6 +190,6 @@ Agents make every version cheap, and that is why there could be thirty of them. 
 
 ---
 
-*Skin relief adapted from* Infinite, 3D Head Scan *by Lee Perry-Smith, © I-R Entertainment Ltd., [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The voice builds on Pocket TTS by Kyutai, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The head started as a model from Tripo.*
+*Skin relief adapted from* Infinite, 3D Head Scan *by Lee Perry-Smith, © I-R Entertainment Ltd., [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The voices build on Pocket TTS by Kyutai, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The head started as a model from Tripo.*
 
 <script defer src="/log/assets/js/compare.js"></script>
