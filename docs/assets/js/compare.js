@@ -204,7 +204,11 @@
     const narrow = matchMedia('(max-width: 37.5rem)');
     const place = () => {
       const host = narrow.matches && lastTabs ? lastTabs : tools;
-      if (share.parentNode !== host) host.append(share);
+      if (share.parentNode === host) return;
+      // Moving a focused element drops its focus; keyboard readers keep their place when the text size changes.
+      const focused = share.contains(document.activeElement);
+      host.append(share);
+      if (focused) button.focus({ preventScroll: true });
     };
     place();
     narrow.addEventListener?.('change', place);

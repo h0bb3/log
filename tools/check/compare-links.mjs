@@ -424,6 +424,20 @@ if (live || !selected || selected === 'layout') cases.push({ name: 'text-size:la
           await page.screenshot({ path: resolve(screenshots, `layout-${path.includes('four') ? 'dual' : 'single'}-768-text-200.png`) });
         }
       }
+      // Moving the focused link between rows must not drop keyboard focus, whether text size or width changes (t956).
+      const focusStays = async (parent, change) => {
+        await change();
+        await page.waitForFunction(parent => document.querySelector('.cmp-share').parentElement.className === parent, { timeout: 5000 }, parent);
+        assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('.cmp-link')), true, `${path}: copy link keeps focus when moved to ${parent}`);
+      };
+      const text = standard => client.send('Page.setFontSizes', { fontSizes: { standard, fixed: 13 } });
+      await page.setViewport({ width: 768, height: 900 });
+      await text(16);
+      await page.waitForFunction(() => document.querySelector('.cmp-share').parentElement.className === 'cmp-tools');
+      await page.focus('.cmp-link');
+      await focusStays('cmp-tabs', () => text(32));
+      await focusStays('cmp-tools', () => text(16));
+      await focusStays('cmp-tabs', () => page.setViewport({ width: 600, height: 900 }));
       // Verify the manual copy fallback keeps the link in place at 768px 200% text too.
       await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
       await page.setViewport({ width: 768, height: 900 });
