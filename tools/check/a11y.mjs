@@ -1,5 +1,5 @@
 // Accessibility check with axe-core (locked in package-lock, injected from
-// node_modules: no CDN) on six real pages at 390 and 1440 px, light and dark.
+// node_modules: no CDN) at normal and enlarged browser text sizes.
 // A serious or critical violation fails unless a11y-baseline.json lists it with
 // a reason (findings that change the look are proposals, not fixed here).
 //
@@ -34,6 +34,8 @@ const pages = [
   ['iron-tide', '2026/07/21/the-deep-end.html'],      // series part
   ['comparison', '2026/12/10/one-engine-four-worlds.html'],  // image comparison
 ];
+const views = [[320, 100], [390, 100], [1440, 100], [320, 150], [390, 150], [320, 200], [390, 200]];
+
 const gate = new Set(['serious', 'critical']);
 if (reports) await mkdir(reports, { recursive: true });
 
@@ -41,12 +43,17 @@ const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_C
 const failures = [], broken = [], used = new Set(), summary = [];
 try {
   for (const [name, path] of pages) {
-    for (const width of [390, 1440]) {
+    for (const [width, percent] of views) {
       for (const scheme of ['light', 'dark']) {
-        const run = `${name}-${width}-${scheme}`;
+        const run = `${name}-${width}-${scheme}${percent === 100 ? '' : '-' + percent}`;
         const page = await browser.newPage();
         try {
           await page.setViewport({ width, height: 900 });
+          // Change the browser default so rem breakpoints see the same scale as the text.
+          if (percent !== 100) {
+            const client = await page.createCDPSession();
+            await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
+          }
           await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
           // Comments would ask the GitHub API; answer with an empty search so the page settles the same way every run.
           await page.setRequestInterception(true);
@@ -58,6 +65,7 @@ try {
           if (name !== 'not-found') assert(response.status() < 400, `${run}: HTTP ${response.status()}`);
           if (name === 'search') await page.waitForFunction(() => /^\d+ posts?/.test(document.querySelector('[role=status]')?.textContent.trim() || ''), { timeout: 20000 });
           if (name === 'long-article') await page.waitForSelector('.post-toc:not([hidden]) a, .post-code-bar', { timeout: 20000 });
+          assert.equal(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), 16 * percent / 100, 'browser text size');
           await page.evaluate(axeSource);
           const result = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations', 'incomplete'] }));
           const violations = result.violations.map(v => ({
@@ -69,7 +77,7 @@ try {
             const entry = baseline.accepted.find(e => e.rule === v.rule && (e.pages.includes('*') || e.pages.includes(name)));
             if (entry) { used.add(baseline.accepted.indexOf(entry)); v.baseline = entry.reason; } else gated.push(v);
           }
-          const report = { page: name, url: page.url(), width, scheme, axe: axeVersion, violations,
+          const report = { page: name, url: page.url(), width, scheme, percent, axe: axeVersion, violations,
             incomplete: result.incomplete.map(v => ({ rule: v.id, impact: v.impact, nodes: v.nodes.length })), failing: gated.map(v => v.rule) };
           if (reports) await writeFile(join(reports, `${run}.json`), JSON.stringify(report, null, 2));
           summary.push({ run, violations: violations.map(v => `${v.rule}:${v.impact}:${v.nodes.length}`), failing: report.failing });
@@ -78,7 +86,7 @@ try {
         } catch (error) {
           broken.push(`${run}: ${error.message}`);
           console.log(`BROKEN ${run}: ${error.message}`);
-          if (reports) await writeFile(join(reports, `${run}.json`), JSON.stringify({ page: name, width, scheme, error: error.message }, null, 2));
+          if (reports) await writeFile(join(reports, `${run}.json`), JSON.stringify({ page: name, width, scheme, percent, error: error.message }, null, 2));
         } finally {
           await page.close();
         }

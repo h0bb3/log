@@ -21,4 +21,8 @@
   .read-next .card h3 { display: block; -webkit-line-clamp: unset; overflow: visible; }
   .read-next .card:hover { transform: translateY(-2px); }
 }
+@container page (width < 20rem) {
+  .read-next .card { flex-direction: column; align-items: stretch; }
+  .read-next .thumb { flex-basis: auto; aspect-ratio: 16 / 9; border: 0; }
+}
 @media print { .read-next { display: none !important; } }

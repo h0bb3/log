@@ -1,0 +1,81 @@
+// Exercise the shared header and page width on every published article. Code
+// blocks and tables can have their own scrollers without widening the page.
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+
+const base = new URL(process.argv[2] || 'http://127.0.0.1:18780/log/');
+const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
+try {
+  const page = await browser.newPage();
+  const client = await page.createCDPSession();
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.setRequestInterception(true);
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.hostname === 'api.github.com') return request.respond({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"total_count":0,"incomplete_results":false,"items":[]}' });
+    if (url.hostname === 'gc.zgo.at') return request.respond({ contentType: 'text/javascript', body: '' });
+    return request.continue();
+  });
+
+  const mobile = [320, 360, 361, 375, 390];
+  const home = [...mobile, 720, 721, 754, 768, 912, 940, 1024, 1440, 1920];
+  let checks = 0;
+  const response = await page.goto(base.href);
+  assert(response.ok(), `home: HTTP ${response.status()}`);
+  const posts = await page.$$eval('#archive .list a', links => links.map(a => a.href));
+  assert(posts.length > 0, 'expected article links in the archive');
+  const pages = ['', 'tags.html', 'search.html?q=noatun', '404.html', ...posts];
+  for (const path of pages) {
+    const isHome = path === '';
+    if (!isHome) {
+      const response = await page.goto(new URL(path, base).href);
+      assert(response.ok(), `${path}: HTTP ${response.status()}`);
+      if (path.startsWith('search.html')) await page.waitForSelector('#search-results li');
+    }
+    for (const percent of isHome ? [150, 200, 100, 225, 250] : [150, 200]) {
+      // Real browser defaults affect both layout and relative media queries.
+      const standard = 16 * percent / 100;
+      await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
+      for (const width of isHome ? home : mobile) {
+        await page.setViewport({ width, height: 844 });
+        const run = `${page.url()} ${width}px ${percent}%`;
+        const errors = await page.evaluate(checkLayout, { isHome, standard });
+        assert.deepEqual(errors, [], `${run}: ${errors.join(', ')}`);
+        checks++;
+      }
+    }
+  }
+  console.log(`PASS reflow: ${checks} views on ${pages.length} pages, including projects, archive and year jumps`);
+} finally {
+  await browser.close();
+}
+
+function checkLayout({ isHome, standard }) {
+  const root = document.documentElement;
+  const issues = [];
+  if (getComputedStyle(root).fontSize !== `${standard}px`) issues.push('wrong browser text size');
+  if (root.scrollWidth > root.clientWidth) issues.push(`scrollWidth ${root.scrollWidth} > ${root.clientWidth}px`);
+  // A clipped link could escape a document width check.
+  const header = document.querySelector('.site-head');
+  const links = [...header.querySelectorAll('a')].filter(a => a.offsetWidth);
+  if (links.length < 5) issues.push('missing brand or navigation link');
+  for (const link of links) {
+    const r = link.getBoundingClientRect();
+    if (r.left < 0 || r.right > root.clientWidth || link.scrollWidth > link.clientWidth) issues.push(`clipped link ${link.href}`);
+  }
+  if (isHome) {
+    if (standard === 16 && [320, 390, 1440].includes(innerWidth)) {
+      const brand = header.querySelector('.brand').getBoundingClientRect();
+      if (links.some(a => a.getBoundingClientRect().top >= brand.bottom)) issues.push('normal menu wrapped');
+    }
+    for (const selector of ['#projects', '#archive', '#year-2021']) {
+      const target = document.querySelector(selector);
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      const top = target.getBoundingClientRect().top;
+      const bottom = header.getBoundingClientRect().bottom;
+      // Keep the entire 5px focus outline visible.
+      if (top < bottom + 5 || top >= innerHeight) issues.push(`${selector} at ${top}px, header ends at ${bottom}px`);
+    }
+  }
+  return issues;
+}

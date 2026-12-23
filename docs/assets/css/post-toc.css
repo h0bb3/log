@@ -9,7 +9,7 @@
 
 /* Wide screens: the contents sit open in the left margin, clear of the
    58rem wide images, and follow the reader. */
-@media (min-width: 1400px) {
+@media (min-width: 87.5rem) {
   article.post:has(> .post-toc:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) var(--measure) minmax(0, 1fr); }
   article.post:has(> .post-toc:not([hidden])) > .wrap:not(.post-toc) { grid-column: 2; width: auto; margin-inline: 0; }
   article.post:has(> .post-toc:not([hidden])) > .post-head { grid-row: 1; }

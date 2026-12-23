@@ -12,7 +12,7 @@
 .series-links [rel="next"] small::after { content: " →"; }
 @media (max-width: 560px) { .series-links { grid-template-columns: 1fr; } .series-links [rel="next"] { grid-column: 1; } }
 /* Position line in the article meta, linking down to the series box. */
-.series-pos { white-space: nowrap; }
+@container page (width >= 20rem) { .series-pos { white-space: nowrap; } }
 .series-pos a { color: var(--magenta); text-decoration: none; }
 .series-pos a:hover { text-decoration: underline; }
 .post-series summary { min-height: 44px; padding-block: .5rem; cursor: pointer; }

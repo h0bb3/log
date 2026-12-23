@@ -96,7 +96,9 @@ run() {
       python3 "$check_dir/post-print-pdf.py" "$out" ;;
     comments) COMMENTS_SCREENSHOT_DIR="$out" node_suite comments.mjs "$base" ;;
     not-found) NOT_FOUND_SCREENSHOT="$out/not-found.png" node_suite not-found.mjs --site-dir "$preview/log" ;;
-    a11y) A11Y_REPORT_DIR="$out" node_suite a11y.mjs "$base" ;;
+    a11y)
+      A11Y_REPORT_DIR="$out" node_suite a11y.mjs "$base" &&
+      node_suite reflow.mjs "$base" ;;
     comparisons)  # switchers, then Copy link (t327)
       COMPARE_SCREENSHOT_DIR="$out" node_suite comparisons.mjs "$base" &&
       COMPARE_LINK_SCREENSHOT_DIR="$out/links" node_suite compare-links.mjs "$base" ;;

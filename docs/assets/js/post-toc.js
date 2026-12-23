@@ -57,7 +57,7 @@
 
   // Wide screens show the list open in the margin (CSS makes it sticky) and
   // mark the section being read; phones keep the compact closed details.
-  const wide = matchMedia('(min-width: 1400px)');
+  const wide = matchMedia('(min-width: 87.5rem)');
   let current = null, queued = false;
   function mark() {
     queued = false;
