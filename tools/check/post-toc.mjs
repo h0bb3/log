@@ -26,6 +26,11 @@ async function newPage(width, js = true, reduced = false) {
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = new URL(request.url());
+    if (url.hostname === 'gc.zgo.at') return request.respond({ status: 200, contentType: 'application/javascript', body: '' });
+    if (url.hostname === 'api.github.com') {
+      const body = url.pathname === '/search/issues' ? { items: [], total_count: 0, incomplete_results: false } : [];
+      return request.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
+    }
     if (url.pathname.endsWith('/toc-fixture.html') || url.pathname.endsWith('/toc-short.html')) {
       const body = url.pathname.endsWith('/toc-short.html') ? short : fixture;
       return request.respond({ status: 200, contentType: 'text/html', body: template.replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + body) });
@@ -41,7 +46,71 @@ async function checkTarget(page, id, nearTop = true) {
     return target && target.top >= header.bottom && (nearTop ? target.top < header.bottom + 110 : target.bottom <= innerHeight);
   }, { timeout: 5000 }, id, nearTop);
 }
+// Measure the painted line after scroll/resize and layout callbacks have run.
+async function reading(page) {
+  return page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const bar = document.querySelector('.progress');
+    const prose = document.querySelector('article.post > .prose').getBoundingClientRect();
+    const header = document.querySelector('.site-head').getBoundingClientRect();
+    return { start: scrollY + prose.top - header.bottom, end: scrollY + prose.bottom - innerHeight,
+      y: scrollY, width: bar.getBoundingClientRect().width, full: document.documentElement.clientWidth };
+  });
+}
+async function scrollToY(page, top) {
+  await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), top);
+  return reading(page);
+}
+function checkLine(state, fraction) {
+  const tolerance = fraction === 0 || fraction === 1 ? 0 : 1; // Scrolling can round a midpoint to a whole pixel.
+  assert(Math.abs(state.width - state.full * fraction) <= tolerance, `expected ${fraction * 100}%: ${JSON.stringify(state)}`);
+}
 try {
+  for (const width of [390, 1440]) {
+    const { page, errors } = await newPage(width);
+    await page.goto(new URL('toc-fixture.html', base).href, { waitUntil: 'networkidle2' });
+    const initial = await reading(page);
+    const { start, end } = initial;
+    assert(start > 0 && end > start);
+    checkLine(initial, 0);
+    checkLine(await scrollToY(page, Math.floor(start)), 0);
+    const middle = await scrollToY(page, (start + end) / 2);
+    checkLine(middle, .5);
+    if (shots) await page.screenshot({ path: `${shots}/${width}-halfway.png` });
+    await page.$eval('.comments-body', el => { el.style.height = '200vh'; });
+    const after = await reading(page);
+    assert.equal(after.y, middle.y);
+    assert.equal(after.width, middle.width, 'loading comments must not move the line');
+    checkLine(await scrollToY(page, Math.ceil(end)), 1);
+    const footer = await scrollToY(page, await page.evaluate(() => document.documentElement.scrollHeight));
+    assert(footer.y > end + 2 * page.viewport().height);
+    checkLine(footer, 1);
+    checkLine(await scrollToY(page, middle.y), .5);
+    assert.deepEqual(errors, []);
+    console.log(`PASS ${width}px reading progress: start, halfway, +2 screens of comments, end, footer, back up`);
+    await page.close();
+  }
+  for (const width of [390, 1440]) {
+    const { page, errors } = await newPage(width, true, true);
+    const id = 'warm-starting-three-new-worlds-in-1800-steps-each';
+    await page.goto(real + '#' + id, { waitUntil: 'networkidle2' });
+    await checkTarget(page, id);
+    const linked = await reading(page);
+    assert(linked.y > linked.start && linked.y < linked.end);
+    checkLine(linked, (linked.y - linked.start) / (linked.end - linked.start));
+    assert(await page.$eval('.progress', el => el.getAttribute('aria-hidden') === 'true' && !el.getAnimations().length));
+    if (shots) await page.screenshot({ path: `${shots}/${width}-fragment.png` });
+    await page.setViewport({ width, height: 520 });
+    const resized = await reading(page);
+    checkLine(resized, (resized.y - resized.start) / (resized.end - resized.start));
+    assert(resized.width < linked.width, 'a shorter viewport leaves more to read');
+    const lastLine = await page.$eval('.prose > p:last-of-type', el => scrollY + el.getBoundingClientRect().bottom - innerHeight);
+    checkLine(await scrollToY(page, Math.ceil(lastLine)), 1);
+    if (shots) await page.screenshot({ path: `${shots}/${width}-last-line.png` });
+    assert.deepEqual(errors, []);
+    console.log(`PASS ${width}px One Engine, Four Worlds: fragment, reduced motion, resize, last line`);
+    await page.close();
+  }
   for (const width of [390, 1280]) {
     for (const path of [real, new URL('toc-fixture.html', base).href]) {
       const { page, errors } = await newPage(width);
@@ -117,18 +186,29 @@ try {
     console.log(`PASS initial fragment ${id}, reduced motion ${reduced}`);
     await page.close();
   }
-  for (const js of [true, false]) {
-    const { page } = await newPage(390, js);
+  for (const [width, js] of [[390, true], [1440, true], [390, false]]) {
+    const { page, errors } = await newPage(width, js);
     await page.goto(new URL('toc-short.html#short-anchor', base).href, { waitUntil: 'networkidle2' });
     assert(await page.$eval('[data-post-toc]', el => el.hidden && !el.children.length));
     assert.equal(await page.$eval('.prose h3', el => el.id), '');
-    if (!js) {
+    assert(await page.$eval('.progress', el => getComputedStyle(el).display === 'none'), 'short article hides the line');
+    if (js) {
+      // Changing only the text height must work even without a contents list or a scroll event.
+      const available = await page.$eval('.site-head', el => innerHeight - el.getBoundingClientRect().bottom);
+      for (const extra of [1, 0]) {
+        await page.$eval('article.post > .prose', (el, height) => { el.style.height = height + 'px'; }, available + extra);
+        await page.waitForFunction(hidden => (getComputedStyle(document.querySelector('.progress')).display === 'none') === hidden,
+          { timeout: 5000 }, extra === 0);
+      }
+    } else {
       await page.goto(real + '#how-one-geometry-stream-feeds-four-worlds', { waitUntil: 'networkidle2' });
       assert(await page.$eval('[data-post-toc]', el => el.hidden));
       await checkTarget(page, 'how-one-geometry-stream-feeds-four-worlds', false);
       assert.equal(await page.$$eval('.prose h2, .prose h3', els => els.length), 7);
+      assert(await page.$eval('.progress', el => getComputedStyle(el).display === 'none'));
     }
-    console.log(`PASS short article${js ? '' : ', no-JS real article and old anchor'}`);
+    assert.deepEqual(errors, []);
+    console.log(`PASS ${width}px short article${js ? ', exact fit below the header' : ', no-JS real article and old anchor'}`);
     await page.close();
   }
 } finally { await browser.close(); }

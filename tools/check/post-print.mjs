@@ -46,7 +46,7 @@ try {
     const mediaBefore = requests.filter(r => r.type === 'media').length;
     const playsBefore = await page.evaluate(() => window.printPlayCalls);
     await page.emulateMediaType('print');
-    assert(await page.$$eval('.site-head, .post-foot, .post-code-bar, .cmp-bar, .cmp-knob, .youtube-player, video, iframe', els => els.every(el => getComputedStyle(el).display === 'none')));
+    assert(await page.$$eval('.site-head, .progress, .post-foot, .post-code-bar, .cmp-bar, .cmp-knob, .youtube-player, video, iframe', els => els.every(el => getComputedStyle(el).display === 'none')));
     assert(await page.$$eval('.prose pre', els => els.every(el => getComputedStyle(el).whiteSpace === 'pre-wrap' && el.scrollWidth <= el.clientWidth + 1)), 'code wraps without horizontal clipping');
     assert(await page.$$eval('.prose table', els => els.every(el => getComputedStyle(el).display === 'table' && el.scrollWidth <= el.clientWidth + 1)), 'tables fit');
     assert(await page.$$eval('.cmp-stage', stages => stages.every(stage => {

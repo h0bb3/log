@@ -246,10 +246,6 @@ p, li { text-wrap: pretty; }
 .meta time { color: var(--green); }
 .dek { font-size: 1.2rem; color: var(--muted); margin: 0; }
 .progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 6; transform-origin: 0 50%; transform: scaleX(0); background: var(--hypr); }
-@supports (animation-timeline: scroll()) {
-  .progress { animation: grow linear both; animation-timeline: scroll(root); }
-  @keyframes grow { to { transform: scaleX(1); } }
-}
 
 .prose { font: 400 1.1rem/1.78 var(--sans); }
 .prose > * { margin-block: 0 1.2em; }

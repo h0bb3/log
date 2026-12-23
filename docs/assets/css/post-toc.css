@@ -13,7 +13,10 @@
   article.post:has(> .post-toc:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) var(--measure) minmax(0, 1fr); }
   article.post:has(> .post-toc:not([hidden])) > .wrap:not(.post-toc) { grid-column: 2; width: auto; margin-inline: 0; }
   article.post:has(> .post-toc:not([hidden])) > .post-head { grid-row: 1; }
-  article.post:has(> .post-toc:not([hidden])) > .prose { grid-row: 2; }
+  article.post:has(> .post-toc:not([hidden])) > .prose { grid-row: 2; align-self: start; }
+  /* In the grid the last margin no longer collapses outside the reading area.
+     Some posts end with one or more scripts after the last visible block. */
+  .post-toc:not([hidden]) + .prose > :nth-last-child(1 of :not(script, style, [hidden], .print-media)) { margin-bottom: 0; }
   article.post:has(> .post-toc:not([hidden])) > .post-foot { grid-row: 3; }
   article.post > .post-toc.wrap { grid-column: 1; grid-row: 2; align-self: start; justify-self: start; position: sticky; top: 4.5rem;
     width: calc((100vw - 58rem) / 2 - 3rem); max-height: calc(100dvh - 6rem); margin: .4rem 0 0 1.5rem; overflow-y: auto; overscroll-behavior: contain; }
