@@ -12,7 +12,7 @@ const waitFor = async (page, fn, ...args) => {
     if (await page.evaluate(fn, ...args)) return;
     await new Promise(resolve => setTimeout(resolve, 50));
   }
-  throw new Error('Timed out waiting for image load');
+  throw new Error(`Timed out waiting for ${fn}`);
 };
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
 try {
