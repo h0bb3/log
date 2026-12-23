@@ -74,15 +74,19 @@ async function checkViewerAxe(page) {
   assert.deepEqual(violations, [], 'axe in the open viewer');
 }
 async function checkViewerBounds(page, label) {
-  // The dialog hides its overflow, so document width alone misses clipped controls.
+  // The dialog hides its overflow, so document dimensions alone miss clipped controls.
   const issues = await page.$eval('dialog.post-image-viewer[open]', (dialog, { width, height }) => {
-    const issues = [], rects = [];
+    const issues = [], rects = [dialog.querySelector('.post-image-stage').getBoundingClientRect()];
     if (dialog.scrollWidth > dialog.clientWidth) issues.push(`dialog ${dialog.scrollWidth} > ${dialog.clientWidth}px`);
+    if (dialog.scrollHeight > dialog.clientHeight) issues.push(`dialog ${dialog.scrollHeight} > ${dialog.clientHeight}px high`);
     for (const el of dialog.querySelectorAll('button, .post-image-count, .post-image-caption, .post-image-status')) {
       const name = el.dataset.action || el.className;
       const r = el.getBoundingClientRect();
       const min = el.matches('button') ? 44 : 1;
       if (r.width < min || r.height < min) issues.push(`${name} too small`);
+      if (el.matches('.post-image-caption') && (el.scrollHeight > el.clientHeight) !== (el.tabIndex === 0))
+        issues.push('caption should be a Tab stop only when scrollable');
+      if (el.matches('.post-image-status') && el.scrollHeight > el.clientHeight) issues.push('zoom hint clipped');
       if (r.left < 0 || r.right > width || r.top < 0 || r.bottom > height || el.scrollWidth > el.clientWidth)
         issues.push(`${name} clipped`);
       if (rects.some(b => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top))
@@ -124,6 +128,19 @@ const noatun = [
     ['g3-seam-f160-f161', 'g3-c6-butterfly-5buf']],
   [fourWorldsPath, 'g4-hero-split', ['g4-how-it-works', 'g4-pilot-evolution']],
 ];
+async function checkCaptionScroll(page) {
+  const caption = await page.$('.post-image-caption');
+  await page.focus('.post-image-stage');
+  await page.keyboard.press('Tab');
+  assert(await caption.evaluate(el => el === document.activeElement), 'Tab reaches the long caption');
+  await page.keyboard.press('End');
+  await page.waitForFunction(el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1, {}, caption);
+  const { x, y, width, height } = await caption.boundingBox();
+  const finger = await page.touchscreen.touchStart(x + width / 2, y + 8);
+  for (let i = 1; i <= 5; i++) await finger.move(x + width / 2, y + 8 + (height - 16) * i / 5);
+  await finger.end();
+  await page.waitForFunction(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1, {}, caption);
+}
 async function checkViewerReflow() {
   const { page, errors } = await open({ path: fourWorldsPath, reduced: true });
   const client = await page.createCDPSession();
@@ -133,9 +150,9 @@ async function checkViewerReflow() {
     caption: img.parentElement.querySelector('em').textContent.trim(),
   })));
   assert.equal(images.length, 2);
-  for (const [width, height] of [[320, 568], [360, 740], [390, 844]]) {
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [667, 375], [844, 390]]) {
     await page.setViewport({ width, height, hasTouch: true, isMobile: true });
-    for (const percent of [150, 175, 200]) {
+    for (const percent of [100, 150, 175, 200]) {
       const standard = 16 * percent / 100;
       await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
       assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), `${standard}px`);
@@ -143,13 +160,28 @@ async function checkViewerReflow() {
       for (const [i, { selector, caption }] of images.entries()) {
         if (i) await page.tap('[data-action="next"]');
         await selected(page, selector, `${i + 1} of 2`, caption);
-        const label = `${width}px ${percent}% image ${i + 1}`;
+        const label = `${width}×${height} ${percent}% image ${i + 1}`;
         await checkViewerBounds(page, label);
         if (shots && !i) await page.screenshot({ path: `${shots}/four-worlds-${width}-text-${percent}.png` });
         const fittedWidth = await imageWidth();
+        if (width > height) {
+          assert(fittedWidth >= width * .6, `${label}: Fit only ${fittedWidth}px wide`);
+          // The article image can be taller than the screen. One + must already show more detail.
+          const articleWidth = await page.$eval(selector, img => img.width);
+          await page.tap('[data-action="in"]');
+          assert(await imageWidth() > articleWidth, `${label}: still no larger than in the article after one +`);
+        }
         await page.tap('[data-action="original"]');
-        assert(await imageWidth() > fittedWidth, `${label}: 1:1 zoom`);
+        assert(await page.$eval('.post-image-viewer img', img => img.width === img.naturalWidth), `${label}: 1:1 zoom`);
         await checkViewerBounds(page, `${label} at 1:1`);
+        if (width > height) {
+          const panHeight = await page.$eval('.post-image-stage', el => el.clientHeight);
+          assert(panHeight >= height * .75, `${label}: only ${panHeight}px high at 1:1`);
+          if (!i && percent === 200) {
+            if (width === 568) await checkViewerAxe(page);
+            await checkCaptionScroll(page);
+          }
+        }
         await page.tap('[data-action="fit"]');
         assert.equal(await imageWidth(), fittedWidth, `${label}: one tap on Fit restores the opening size`);
       }
@@ -159,7 +191,7 @@ async function checkViewerReflow() {
   }
   assert.deepEqual(errors, []);
   await page.close();
-  console.log('PASS Four Worlds at 320–390px, 150–200% text: controls, captions, Fit, Next and Close');
+  console.log('PASS Four Worlds in portrait and landscape, 100–200% text: controls, caption scrolling, Fit, Next and Close');
 }
 async function checkNoatun([path, preview, names], width, js) {
   const context = await browser.createBrowserContext();

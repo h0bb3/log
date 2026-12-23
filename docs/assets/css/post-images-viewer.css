@@ -41,3 +41,22 @@
   .post-image-controls button { padding-inline: .125rem; }
   .post-image-description { padding-inline: max(.5rem, env(safe-area-inset-left)) max(.5rem, env(safe-area-inset-right)); }
 }
+
+/* Keep the image height independent of both the caption and the longer pan hint. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .post-image-viewer[open] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(27%, 7.5rem, 33%); }
+  .post-image-controls { grid-column: 1 / -1; gap: 8px;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
+  .post-image-zoom, .post-image-nav { gap: 4px; }
+  .post-image-controls button { padding-inline: .125rem; }
+  .post-image-controls [data-action="close"] { font-size: min(1.9rem, 42px); }
+  /* Keep the arrows centred while there is room, then let zoom push them right. */
+  @container page (width >= calc(320px + 7.5rem)) {
+    .post-image-controls { grid-template-columns: minmax(max-content, 1fr) auto 1fr; }
+    .post-image-nav { grid-area: 1 / 2; }
+  }
+  .post-image-description { display: grid; grid-template-rows: minmax(0, 1fr) fit-content(60%);
+    padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 8px; }
+  .post-image-caption { max-height: none; max-height: round(down, 100%, 1lh); overscroll-behavior: contain; }
+  .post-image-status { overflow: auto; }
+}

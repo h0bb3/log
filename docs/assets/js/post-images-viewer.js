@@ -40,6 +40,21 @@
   let fitted = true;
   let ready = false;
 
+  // The text can change without resizing its box, and rotation can resize the
+  // box without changing the text. Only add a Tab stop while scrolling is needed.
+  function updateScrollFocus() {
+    for (const el of [caption, status]) {
+      if (el.scrollHeight > el.clientHeight) el.tabIndex = 0;
+      else el.removeAttribute('tabindex');
+    }
+  }
+  const textChanges = new MutationObserver(updateScrollFocus);
+  const sizeChanges = window.ResizeObserver && new ResizeObserver(updateScrollFocus);
+  for (const el of [caption, status]) {
+    textChanges.observe(el, { childList: true });
+    sizeChanges?.observe(el);
+  }
+
   function resize(nextScale) {
     const ratio = nextScale / scale;
     const x = (stage.scrollLeft + stage.clientWidth / 2) * ratio - stage.clientWidth / 2;
