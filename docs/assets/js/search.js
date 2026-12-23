@@ -4,6 +4,7 @@
   const form = root.querySelector('form');
   const query = root.querySelector('[name=q]');
   const tag = root.querySelector('[name=tag]');
+  const sort = root.querySelector('[name=sort]');
   const submit = form.querySelector('[type=submit]');
   const status = root.querySelector('[role=status]');
   const results = root.querySelector('#search-results');
@@ -19,9 +20,14 @@
   const graphemes = Intl.Segmenter && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const excerptLimit = 190;
   const decomposedLength = value => value.normalize('NFKD').length;
+  const normalizeSort = value => value === 'oldest' || value === 'newest' ? value : '';
   const readURL = () => {
     const params = new URLSearchParams(location.search);
-    return { q: (params.get('q') || '').slice(0, 200), tag: params.get('tag') || '' };
+    return {
+      q: (params.get('q') || '').slice(0, 200),
+      tag: params.get('tag') || '',
+      sort: normalizeSort(params.get('sort') || ''),
+    };
   };
   let state = readURL(), posts = null, loading = false;
   function setInputs() {
@@ -33,6 +39,7 @@
       tag.add(option);
     }
     tag.value = state.tag;
+    sort.value = state.sort;
   }
   function excerpt(post, terms) {
     const hit = terms.map(term => ({ term, at: post.bodyFold.indexOf(term) }))
@@ -86,7 +93,13 @@
       }
       if (score >= 0) matches.push({ post, score, titleHits });
     }
-    matches.sort((a, b) => b.titleHits - a.titleHits || b.score - a.score || b.post.time - a.post.time || a.post.url.localeCompare(b.post.url));
+    if (state.sort === 'oldest') {
+      matches.sort((a, b) => a.post.time - b.post.time || a.post.url.localeCompare(b.post.url));
+    } else if (state.sort === 'newest') {
+      matches.sort((a, b) => b.post.time - a.post.time || a.post.url.localeCompare(b.post.url));
+    } else {
+      matches.sort((a, b) => b.titleHits - a.titleHits || b.score - a.score || b.post.time - a.post.time || a.post.url.localeCompare(b.post.url));
+    }
     const fragment = document.createDocumentFragment();
     const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
     for (const { post } of matches) {
@@ -121,9 +134,13 @@
         state.q && state.tag ? 'Try fewer words or another tag.' : state.q ? 'Try fewer or different words.' : 'Choose another tag.'}`;
   }
   function apply() {
-    state = { q: query.value.replace(/\s+/gu, ' ').trim().slice(0, 200), tag: tag.value };
+    state = {
+      q: query.value.replace(/\s+/gu, ' ').trim().slice(0, 200),
+      tag: tag.value,
+      sort: normalizeSort(sort.value),
+    };
     const url = new URL(location.href);
-    for (const key of ['q', 'tag']) {
+    for (const key of ['q', 'tag', 'sort']) {
       if (state[key]) url.searchParams.set(key, state[key]);
       else url.searchParams.delete(key);
     }
@@ -138,6 +155,7 @@
     submit.disabled = true;
     retry.disabled = true;
     tag.disabled = true;
+    sort.disabled = true;
     status.textContent = 'Loading posts…';
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -175,6 +193,7 @@
       submit.disabled = false;
       retry.disabled = false;
       tag.disabled = false;
+      sort.disabled = false;
       if (retryHadFocus && (document.activeElement === retry || document.activeElement === document.body)) {
         (retry.hidden ? query : retry).focus();
       }
@@ -184,6 +203,7 @@
   setInputs();
   form.addEventListener('submit', event => { event.preventDefault(); apply(); });
   tag.addEventListener('change', apply);
+  sort.addEventListener('change', apply);
   retry.addEventListener('click', load);
   window.addEventListener('popstate', () => { state = readURL(); setInputs(); render(); });
   load();

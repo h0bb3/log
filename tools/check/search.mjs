@@ -71,6 +71,133 @@ async function bounds(page) {
     return r.width && (r.left < 0 || r.right > innerWidth) ? [{ label: node.textContent || node.id, left: r.left, right: r.right, width: innerWidth }] : [];
   }));
   assert.deepEqual(outside, [], 'navigation and search controls fit the viewport');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'document fits the viewport width');
+}
+async function checkSorting() {
+  const posts = [
+    { title: 'Older body', date: '2020-01-01T12:00:00Z', tags: ['project'], description: 'Earlier entry.', text: 'An older body match for alpha here.', url: new URL('sort-older.html', base).pathname },
+    { title: 'Alpha headline', date: '2020-02-01T12:00:00Z', tags: ['project'], description: 'Newer headline entry.', text: 'A newer title match.', url: new URL('sort-headline.html', base).pathname },
+    { title: 'Tie Z', date: '2020-03-01T12:00:00Z', tags: ['project'], description: 'Shared date A.', text: 'Body match for alpha on the shared date.', url: new URL('sort-tie-a.html', base).pathname },
+    { title: 'Tie A', date: '2020-03-01T12:00:00Z', tags: ['other'], description: 'Shared date B.', text: 'Body match for alpha on the shared date.', url: new URL('sort-tie-b.html', base).pathname },
+  ];
+  const data = { version: 1, posts };
+  const snippets = page => page.$$eval('#search-results li', nodes => Object.fromEntries(nodes.map(node => [node.querySelector('h2').textContent, node.querySelector('p').textContent])));
+  const statusText = page => page.$eval('#search-status', el => el.textContent);
+  {
+    const test = await open({ width: 390, data });
+    const { page } = test;
+    await ready(page);
+    assert.deepEqual(await page.$$eval('#search-sort option', nodes => nodes.map(o => [o.value, o.textContent])), [
+      ['', 'Relevance'],
+      ['oldest', 'Oldest first'],
+      ['newest', 'Newest first'],
+    ]);
+    // Tag and order sit side by side at 390 px.
+    const boxes = await page.evaluate(() => {
+      const tag = document.querySelector('#search-tag').getBoundingClientRect();
+      const sort = document.querySelector('#search-sort').getBoundingClientRect();
+      return { tagTop: tag.top, sortTop: sort.top, tagRight: tag.right, sortLeft: sort.left };
+    });
+    assert(Math.abs(boxes.tagTop - boxes.sortTop) < 2 && boxes.tagRight < boxes.sortLeft, 'sort sits beside tag at 390px');
+    // Empty search: default newest, oldest first, newest first, back to default.
+    assert.deepEqual(await titles(page), ['Tie Z', 'Tie A', 'Alpha headline', 'Older body']);
+    assert.equal(await statusText(page), '4 posts.');
+    await page.select('#search-sort', 'oldest');
+    assert.deepEqual(await titles(page), ['Older body', 'Alpha headline', 'Tie Z', 'Tie A']);
+    assert.equal(await statusText(page), '4 posts.');
+    assert.equal(new URL(page.url()).searchParams.get('sort'), 'oldest');
+    await page.select('#search-sort', 'newest');
+    assert.deepEqual(await titles(page), ['Tie Z', 'Tie A', 'Alpha headline', 'Older body']);
+    assert.equal(await statusText(page), '4 posts.');
+    assert.equal(new URL(page.url()).searchParams.get('sort'), 'newest');
+    await page.select('#search-sort', '');
+    assert.equal(new URL(page.url()).search, '');
+    // Query with older body hit, newer title hit and same-date tie: all three orders differ.
+    await submitQuery(page, 'alpha');
+    const relevanceStatus = await statusText(page);
+    const relevanceSnippets = await snippets(page);
+    assert.equal(relevanceStatus, '4 posts matching “alpha”.');
+    assert.deepEqual(await titles(page), ['Alpha headline', 'Tie Z', 'Tie A', 'Older body']);
+    await page.select('#search-sort', 'oldest');
+    assert.deepEqual(await titles(page), ['Older body', 'Alpha headline', 'Tie Z', 'Tie A']);
+    assert.equal(await statusText(page), relevanceStatus);
+    assert.deepEqual(await snippets(page), relevanceSnippets);
+    await page.select('#search-sort', 'newest');
+    assert.deepEqual(await titles(page), ['Tie Z', 'Tie A', 'Alpha headline', 'Older body']);
+    assert.equal(await statusText(page), relevanceStatus);
+    assert.deepEqual(await snippets(page), relevanceSnippets);
+    // Tag filter + sort + Back/Forward history.
+    await page.select('#search-tag', 'project');
+    assert.deepEqual(await titles(page), ['Tie Z', 'Alpha headline', 'Older body']);
+    assert.equal(await statusText(page), '3 posts matching “alpha” tagged “project”.');
+    await page.select('#search-sort', 'oldest');
+    assert.deepEqual(await titles(page), ['Older body', 'Alpha headline', 'Tie Z']);
+    assert.equal(await statusText(page), '3 posts matching “alpha” tagged “project”.');
+    assert.equal(new URL(page.url()).searchParams.get('q'), 'alpha');
+    assert.equal(new URL(page.url()).searchParams.get('tag'), 'project');
+    assert.equal(new URL(page.url()).searchParams.get('sort'), 'oldest');
+    await page.goBack();
+    assert.equal(await page.$eval('#search-sort', el => el.value), 'newest');
+    assert.deepEqual(await titles(page), ['Tie Z', 'Alpha headline', 'Older body']);
+    await page.goBack();
+    assert.equal(await page.$eval('#search-tag', el => el.value), '');
+    assert.equal(await page.$eval('#search-sort', el => el.value), 'newest');
+    assert.deepEqual(await titles(page), ['Tie Z', 'Tie A', 'Alpha headline', 'Older body']);
+    await page.goForward();
+    await page.goForward();
+    assert.equal(await page.$eval('#search-tag', el => el.value), 'project');
+    assert.equal(await page.$eval('#search-sort', el => el.value), 'oldest');
+    assert.deepEqual(await titles(page), ['Older body', 'Alpha headline', 'Tie Z']);
+    // Tag-only search with sort.
+    await submitQuery(page, '');
+    assert.equal(await statusText(page), '3 posts tagged “project”.');
+    assert.deepEqual(await titles(page), ['Older body', 'Alpha headline', 'Tie Z']);
+    await page.select('#search-sort', 'newest');
+    assert.equal(await statusText(page), '3 posts tagged “project”.');
+    assert.deepEqual(await titles(page), ['Tie Z', 'Alpha headline', 'Older body']);
+    assert.equal(test.count(), 1, 'sorting, filtering and history reuse one index fetch');
+    // Controls fit at 320 px and 200% browser text without overlap or horizontal overflow.
+    const client = await page.createCDPSession();
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    await page.setViewport({ width: 320, height: 844 });
+    await bounds(page);
+    const controlErrors = await page.evaluate(() => {
+      const ids = ['search-query', 'search-tag', 'search-sort'];
+      const nodes = [...ids.map(id => document.getElementById(id)), document.querySelector('#search-form button[type=submit]')];
+      const rects = nodes.map(node => ({ id: node.id || 'submit', rect: node.getBoundingClientRect() }));
+      const errors = [];
+      for (const { id, rect } of rects) {
+        if (rect.height < 44) errors.push(`${id} height ${rect.height}`);
+        if (rect.left < 0 || rect.right > innerWidth) errors.push(`${id} outside viewport`);
+      }
+      for (let i = 1; i < rects.length; i++) {
+        if (rects[i].rect.top < rects[i - 1].rect.bottom - 1) errors.push(`${rects[i].id} overlaps ${rects[i - 1].id}`);
+      }
+      return errors;
+    });
+    assert.deepEqual(controlErrors, [], 'search controls fit cleanly at 320px and 200% text');
+    if (shots) await page.screenshot({ path: `${shots}/sort-320-200.png`, fullPage: true });
+    test.checkRequests();
+    await test.context.close();
+  }
+  // Direct links for sort=oldest, sort=newest and unknown sort fallback.
+  for (const [queryString, expectedSort, expectedTitles, expectedStatus] of [
+    ['?q=alpha&tag=project&sort=oldest', 'oldest', ['Older body', 'Alpha headline', 'Tie Z'], '3 posts matching “alpha” tagged “project”.'],
+    ['?q=alpha&sort=newest', 'newest', ['Tie Z', 'Tie A', 'Alpha headline', 'Older body'], '4 posts matching “alpha”.'],
+    ['?q=alpha&sort=bogus', '', ['Alpha headline', 'Tie Z', 'Tie A', 'Older body'], '4 posts matching “alpha”.'],
+  ]) {
+    const test = await open({ width: 1440, data, url: searchURL + queryString });
+    const { page } = test;
+    await ready(page);
+    assert.equal(await page.$eval('#search-sort', el => el.value), expectedSort);
+    assert.deepEqual(await titles(page), expectedTitles);
+    assert.equal(await statusText(page), expectedStatus);
+    assert.equal(test.count(), 1);
+    await bounds(page);
+    test.checkRequests();
+    await test.context.close();
+  }
+  console.log('PASS sorting: relevance/oldest/newest, same-date URL tie, empty/tag/direct/unknown/history, one fetch and 320px/200% text');
 }
 async function checkExcerpts(width) {
   const ring = 'a\u030a';
@@ -219,6 +346,7 @@ try {
     console.log('PASS Jekyll fixtures: Swedish, entities, AND words, title/body/description/tag, date ties, excerpts and safe text');
   }
   for (const width of [390, 1440]) await checkExcerpts(width);
+  await checkSorting();
   for (const fault of ['http', 'json', 'schema', 'abort']) {
     const test = await open({ fault, url: searchURL + '?q=corecad' });
     const { page } = test;
