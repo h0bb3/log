@@ -33,7 +33,7 @@ try {
       return [r.left, r.top + scrollY, r.width, r.height];
     }));
     const before = await geometry();
-    assert.equal(before.length, baseline ? 5 : 4);
+    assert.equal(before.length, 5);
     if (!baseline) assert.equal(await page.$$eval('.bento a', links => links.filter(link => /cliffwing|wingsuit/i.test(link.href + link.textContent)).length), 0, 'unpublished Cliffwing has no project link');
     released = true;
     await Promise.all(pending.map(request => request.continue()));
