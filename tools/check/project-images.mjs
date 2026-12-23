@@ -6,6 +6,14 @@ const base = process.argv[2] || 'http://127.0.0.1:18769/log/';
 const baseline = process.argv.includes('--baseline');
 const shots = process.env.PROJECT_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
+const waitFor = async (page, fn, ...args) => {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if (await page.evaluate(fn, ...args)) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error('Timed out waiting for image load');
+};
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
 try {
   for (const [width, dpr, js, percent = 100] of [[320, 2, true, 200], [390, 3, true, 200], [768, 1, true, 200], [1440, 1, true, 200], [2400, 1, true, 200], [390, 1, true], [390, 2, true], [390, 3, true], [560, 1, true], [561, 1, true], [1000, 1, true], [1001, 1, true], [1440, 1, true], [1440, 2, true], [390, 3, false]]) {
@@ -28,6 +36,7 @@ try {
       request.continue();
     });
     await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await waitFor(page, () => [...document.querySelectorAll('link[rel="stylesheet"]')].every(link => link.sheet));
     const geometry = () => page.$$eval('.bento .tile', tiles => tiles.map(tile => {
       const r = tile.getBoundingClientRect();
       return [r.left, r.top + scrollY, r.width, r.height];
@@ -40,7 +49,7 @@ try {
     const selected = [];
     for (let i = 0; i < before.length; i++) {
       await page.$$eval('.bento .tile', (tiles, i) => tiles[i].scrollIntoView({ behavior: 'instant', block: 'center' }), i);
-      await page.waitForFunction(i => { const img = document.querySelectorAll('.bento img')[i]; return img.complete && img.naturalWidth > 0; }, {}, i);
+      await waitFor(page, i => { const img = document.querySelectorAll('.bento img')[i]; return img.complete && img.naturalWidth > 0; }, i);
       const data = await page.$$eval('.bento img', (imgs, i) => {
         const img = imgs[i], rect = img.getBoundingClientRect();
         let sizesWidth = null;
@@ -90,7 +99,7 @@ try {
     const after = await geometry();
     before.forEach((rect, i) => rect.forEach((value, j) => assert(Math.abs(value - after[i][j]) < 1, `tile ${i + 1} geometry shifts when images arrive`)));
     await page.$eval('.latest', el => el.scrollIntoView({ behavior: 'instant' }));
-    await page.waitForFunction(() => [...document.querySelectorAll('.latest img')].every(img => img.complete && img.naturalWidth));
+    await waitFor(page, () => [...document.querySelectorAll('.latest img')].every(img => img.complete && img.naturalWidth));
     assert.equal(requests.filter(url => url.endsWith('/corecad.jpg')).length, 1, 'CoreCAD tile and latest card share one fetch');
     if (shots && js && ((width === 390 && dpr === 3) || (width === 1440 && dpr === 1))) {
       await (await page.$('.bento')).screenshot({ path: `${shots}/${width}.png` });
