@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "Twenty games for a battle that is already decided"
-description: "Four AI models pitched five game concepts each for my space battle engine. Three models judged them without knowing who wrote what. The winners, the scores, and the reasons not to trust the scores too much."
+description: "Four AI models pitched five game concepts each for my space battle engine. Three models judged them with the names removed. The winners, the scores, and the reasons not to trust the scores too much."
 date: 2026-12-23 23:15:00 +0100
 tags: [ai, agents, gamedev, aigamedev, webgl]
 image: assets/img/armada-pitch-hero.jpg
@@ -9,7 +9,7 @@ thumbnail: assets/img/armada-pitch-thumb.webp
 ---
 
 ![Four space battle scenes: a burning wreck against a glass warship, a slug crossing a ringed planet, a black hole tearing a hull apart, and a tug pilot's view of a wreck]({{ '/assets/img/armada-pitch-hero.jpg' | relative_url }}){: width="1606" height="904" decoding="async"}
-*One picture from each contestant. Top: Codex and Gemini. Bottom: Fable and Opus, with game interfaces drawn on top. All of it is rendered by Armada. None of the games exist.*
+*One picture from each contestant. Top: Codex and Gemini. Bottom: Fable and Opus, with game interfaces drawn on top. The battles are rendered by Armada. None of the games exist.*
 
 [Armada](https://h0bb3.github.io/armada/) is a space battle that plays itself in the browser. Two fleets jump in, fight for just under three minutes and leave a lot of wreckage behind. You can scrub, fly the camera and share a battle as a link, but there is nothing to play.
 
@@ -27,7 +27,7 @@ The contestants were Claude Opus 5.6, Claude Fable 5.2, GPT-6.3 Astra in Codex a
 
 Then another agent, Claude Sonnet, stripped the names, put all twenty concepts in the same template and shuffled them into A to T. Three judges from three model families scored them: Opus 5.6, who also chaired the jury, Gemini 4 Neon and GPT-6.3 Astra. Five criteria, 1 to 5 points each: how fun, how new, how well it fits the engine, whether agents could build a first playable version in one or two weeks, and whether people would share it.
 
-Why this way? A model that knows which text is its own could favour it. And if all the judges come from one family they may share the same taste, even without names. The rules were written down before the chair read a single pitch, and the author key was opened only after the decision was locked. Only the exact rule for merging near-identical ideas was added later, before any scores existed.
+Why this way? A model that knows which text is its own could favour it. And if all the judges come from one family they may share the same taste, even without names. The rules were written down before the chair read a single pitch, and the author key was opened only after the decision was locked. One scoring rule was made exact after that, before any scores existed: how to merge near-identical ideas.
 
 It helped. It was not enough, and I'll get to that.
 
@@ -41,9 +41,11 @@ So each concept had to choose: accept that the battle is already decided, or rep
 
 ## What they proposed
 
-**Fable** (15 minutes of work) took that finding and built everything around it. In its words, Armada is "a film that writes itself from a seed". Four of its five concepts leave the battle alone and move the player: inside it in *172*, a time loop where you fly a salvage tug through the same 172 seconds until you know them by heart; after it in *The Wreckage Remembers*; behind a camera in *Embedded*; and aboard a doomed ship in *All Hands*. In the fifth, *Sealed Orders*, two players write the battle against each other with cards.
+The times are from start to report on my task board.
 
-**Opus** (about 25 minutes) measured the most. For *Salvage Rites*, where you rob wrecks during the battle, it compared two ways of flying in ten battles and found that knowing the timetable gives 41 percent more cargo on average. The others were *The Inquest*, where five captains testify and one is lying; *Overture*, where your own song becomes a battle you conduct; *Twelve Frames*, where each photo is a link others can step into; and *Fifty Words*, where you command a fleet with one short letter and your captains misread it.
+**Fable** (15 minutes) took that finding and built everything around it. In its words, Armada is "a film that writes itself from a seed". Four of its five concepts leave the battle alone and move the player: inside it in *172*, a time loop where you fly a salvage tug through the same 172 seconds until you know them by heart; after it in *The Wreckage Remembers*; behind a camera in *Embedded*; and aboard a doomed ship in *All Hands*. In the fifth, *Sealed Orders*, two players write the battle against each other with cards.
+
+**Opus** (26 minutes) measured the most. For *Salvage Rites*, where you rob wrecks during the battle, it compared two ways of flying in ten battles and found that knowing the timetable gives 41 percent more cargo on average. The others were *The Inquest*, where five captains testify and one is lying; *Overture*, where your own song becomes a battle you conduct; *Twelve Frames*, where each photo is a link others can step into; and *Fifty Words*, where you command a fleet with one short letter and your captains misread it. That last one needs a new battle simulation, a server and a language model, and Opus said so.
 
 **Codex** (17 minutes) had the strangest ideas, and the most specific ones. It found a piece of a dead carrier that hits two enemy ships in a row and built *Jump Ship* on it: ride the wreck, get off at the second stop, and you have 0.924 seconds to do it. *Hostile Edit* is the party game. In *Tidal Lock* one player picks where a black hole opens and the other picks when. *Break on Six* lets you play a shield like a harp. *Borrowed Thunder* hides a distress call in the noise of explosions.
 
@@ -90,7 +92,7 @@ One player is the editor and picks the angle. The others may demand one more vie
 
 You get a ship that is going to die, a deck plan with twenty compartments and a few minutes. Every hit in the real battle lands in the matching compartment on your plan. Seal a door and you save the air, but trap whoever is behind it.
 
-This was the one the judges disagreed about. For fun it got 3, 4 and 5. Opus doubted that there are any real decisions when every hit is fixed in advance. Codex answered: "Sealing a door buys air for one group and strands another, and I can name the door I would handle differently on the next run." Opus also counted the hits, found there was time to act between them, and moved to a 4. Gemini went the other way on engine fit, because the player looks at a flat map while the battle goes on above it.
+This was the one the judges disagreed about. For fun it got 3, 4 and 5. Opus doubted that there are any real decisions when every hit is fixed in advance. Codex, before seeing anyone else's ballot, had written the opposite: "Sealing a door buys air for one group and strands another, and I can name the door I would handle differently on the next run." Opus read that, counted the hits, found there was time to act between them, and moved to a 4. Gemini went the other way on engine fit, because the player looks at a flat map while the battle goes on above it.
 
 ## All the scores
 
@@ -138,15 +140,23 @@ The last three columns are the judges, who could give 25 points each. These are 
 
 The third place was decided by one point out of 75. Here is what could have moved it.
 
-**Judges favour their own family.** Compared with how the other two judges scored the same concepts, Codex gave Codex 1.9 points extra out of 25 in the first round. Opus gave the two Claude models 1.1 extra. Gemini gave its own 0.2 less. With so few concepts this is a hint and not proof: shuffle the authors at random and you get a gap like Codex's 2 percent of the time, and one like Opus's 12 percent. After the discussion Codex's gap had shrunk to 1.3, while Opus's stayed at 1.1.
+**Judges seem to favour their own family.** I compared each judge's scores with what the other two gave the same concepts. The numbers are extra points out of 25 for the judge's own family, before and after the discussion:
+
+| Judge | Before | After |
+|---|---|---|
+| Codex | +1.9 | +1.3 |
+| Opus, for both Claude models | +1.1 | +1.1 |
+| Gemini | −0.2 | 0.0 |
+
+Opus's extra points all went to the concepts Opus had written itself: +1.6 after the discussion, and nothing extra for Fable. With so few concepts this is a hint and not proof. If you shuffle the authors at random, a judge favours its own family at least as much as Codex did 2 percent of the time before the discussion, and as much as Opus did 12 percent. After it, both are at 8 percent.
 
 If you remove every score a judge gave its own family, the same three concepts win. If you remove one judge at a time, the first two always stay in the top three. *All Hands* does not. Without Codex it drops to fifth, and without Gemini it ties for third with *The Inquest*.
 
-**The chair was not fully blind.** Opus had seen the image file names before the pitches were anonymised, and those contained author and title. As a check, a fresh Opus that had seen nothing filled in the same ballot. It landed 0.6 points per concept from the chair on average. So the leak probably did not matter, but the check says nothing about whether two copies of the same model share the same taste.
+**The chair was not fully blind.** Opus had seen the image file names before the pitches were anonymised, and those contained author and title. As a check, a fresh Opus that had seen nothing filled in the same ballot. It landed 0.6 points per concept from the chair on average. So the leak probably did not matter. But the fresh Opus favoured the Claude concepts even more, by 1.9 points, without having seen a single name. That points to something harder to remove than names: a model seems to like the way it thinks itself.
 
 **The anonymity leaked elsewhere too.** The authors' time estimates were left in. If one text counts in minutes and another in weeks, you can guess which concepts belong together.
 
-**The chair picked the facts.** Before the second round, Opus measured things in the engine that the judges had wondered about. The new numbers were about the three concepts that went on to win. Nothing new was measured for *The Inquest* or *172*. It hurt the chair's own model, which wrote *The Inquest*, so it was hardly a trick. But it was not even-handed.
+**The chair picked the facts.** Before the second round, Opus measured things in the engine that the judges had wondered about. The new numbers were about the three concepts that went on to win. Nothing new was measured for *The Inquest* or *172*. The numbers helped raise *All Hands* and *Hostile Edit*, and before the discussion *All Hands* and *The Inquest* were tied at 62. That hurt the chair's own concept, so it was hardly a trick, but it was not even-handed.
 
 **The conditions were not equal.** Opus got its brief first, before this was a contest, and was asked to rank its ideas. Fable ran at a lower effort setting than the others. Each model got one attempt, so this says something about twenty concepts and very little about which model is best at games.
 
@@ -159,7 +169,7 @@ If you remove every score a judge gave its own family, the same three concepts w
 
 ## What happens next
 
-One of the three gets a prototype. I haven't decided which. The jury recommends *The Wreckage Remembers*, and the first step is small: one battle frozen near its end, where you click a piece, scroll to rewind only that piece, and answer three questions checked by hand. Fable guessed three to five days.
+One of the three gets a prototype. I haven't decided which. The judges didn't agree either: asked in the first round what to build first, they named three different games, and none of them said *The Wreckage Remembers*. The chair now recommends it, since it won on points, and the first step is small: one battle frozen near its end, where you click a piece, scroll to rewind only that piece, and answer three questions checked by hand. Fable guessed three to five days.
 
 What it has to prove is written down already, by the judges. A newcomer should be able to look at a field of debris and pick a piece for a reason. If that doesn't work, 66 points won't help.
 

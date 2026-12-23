@@ -303,6 +303,8 @@ p, li { text-wrap: pretty; }
 .prose table { width: 100%; border-collapse: collapse; font: .9rem/1.5 var(--sans); display: block; overflow-x: auto; overflow-wrap: normal; }
 .prose th, .prose td { text-align: left; padding: .55em .8em; border-bottom: 1px solid var(--line); vertical-align: top; }
 .prose th { font: 600 .74rem var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+/* six short columns fit a 390px phone; without this the last one hides with no hint to scroll */
+@media (max-width: 35rem) { .prose th, .prose td { padding-inline: .4em; } .prose th { letter-spacing: 0; } }
 
 /* images break out of the text column; an italic line right after an image is its caption */
 .prose p:has(> img) { margin-inline: min(0px, (var(--measure) - min(100vw - 2.5rem, 58rem)) / 2); margin-block: 2em; }
