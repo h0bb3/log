@@ -48,8 +48,9 @@
   .post-image-description { padding-inline: max(.5rem, env(safe-area-inset-left)) max(.5rem, env(safe-area-inset-right)); }
 }
 
-/* Keep the image height independent of both the caption and the longer pan hint. */
-@media (orientation: landscape) and (max-height: 500px) {
+/* Keep the image height independent of both the caption and the longer pan hint.
+   Below 12rem the stacked rows leave no image at all, whatever the orientation (t948). */
+@media (orientation: landscape) and (max-height: 500px), (max-height: 12rem) {
   .post-image-viewer[open] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(27%, 7.5rem, 33%); }
   .post-image-controls { grid-column: 1 / -1; gap: 8px;
     padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }

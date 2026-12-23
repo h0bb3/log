@@ -73,9 +73,9 @@ async function checkViewerAxe(page) {
     (await window.axe.run(dialog)).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
   assert.deepEqual(violations, [], 'axe in the open viewer');
 }
-async function checkViewerBounds(page, label) {
+async function checkViewerBounds(page, label, { hintScrolls = false } = {}) {
   // The dialog hides its overflow, so document dimensions alone miss clipped controls.
-  const issues = await page.$eval('dialog.post-image-viewer[open]', (dialog, { width, height }) => {
+  const issues = await page.$eval('dialog.post-image-viewer[open]', (dialog, { width, height, hintScrolls }) => {
     const issues = [], rects = [dialog.querySelector('.post-image-stage').getBoundingClientRect()];
     if (dialog.scrollWidth > dialog.clientWidth) issues.push(`dialog ${dialog.scrollWidth} > ${dialog.clientWidth}px`);
     if (dialog.scrollHeight > dialog.clientHeight) issues.push(`dialog ${dialog.scrollHeight} > ${dialog.clientHeight}px high`);
@@ -93,7 +93,7 @@ async function checkViewerBounds(page, label) {
         const bar = getComputedStyle(el).backgroundImage !== 'none';
         if (bar !== (el.scrollHeight > el.clientHeight && el.clientWidth === el.offsetWidth)) issues.push('caption scroll bar should show exactly when text is hidden');
       }
-      if (el.matches('.post-image-status') && el.scrollHeight > el.clientHeight) issues.push('zoom hint clipped');
+      if (el.matches('.post-image-status') && el.scrollHeight > el.clientHeight && !(hintScrolls && el.tabIndex === 0)) issues.push('zoom hint clipped');
       if (r.left < 0 || r.right > width || r.top < 0 || r.bottom > height || el.scrollWidth > el.clientWidth)
         issues.push(`${name} clipped`);
       if (rects.some(b => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top))
@@ -101,7 +101,7 @@ async function checkViewerBounds(page, label) {
       rects.push(r);
     }
     return issues;
-  }, page.viewport());
+  }, { ...page.viewport(), hintScrolls });
   assert.deepEqual(issues, [], `${label}: ${issues.join(', ')}`);
 }
 // Where in the image the middle of the visible area lies: [.5, .5] is its centre.
@@ -255,12 +255,33 @@ async function checkViewerReflow() {
       await page.waitForSelector('.post-image-viewer:not([open])');
     }
   }
-  // A non-landscape window whose stage drops to <= 24px must never show a negative scale (t893).
-  await page.setViewport({ width: 320, height: 320, hasTouch: false, isMobile: false });
-  await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+  // Square and portrait windows this low also need the side column: stacked, 1:1 left the image 0px (t948).
+  // The hint may scroll in the narrow column, but only as a Tab stop.
+  for (const [width, height] of [[320, 320], [320, 384]]) {
+    await page.setViewport({ width, height, hasTouch: false, isMobile: false });
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    await show(page, images[0].selector);
+    await ready(page);
+    const label = `mouse ${width}×${height} 200%`;
+    await checkViewerBounds(page, label, { hintScrolls: true });
+    if (shots) await page.screenshot({ path: `${shots}/four-worlds-mouse-${width}x${height}-text-200.png` });
+    const fittedWidth = await imageWidth();
+    assert(fittedWidth >= width * .5, `${label}: Fit only ${fittedWidth}px wide`);
+    await page.click('[data-action="original"]');
+    assert(await page.$eval('.post-image-stage', el => el.clientHeight >= innerHeight * .5), `${label}: image area at 1:1`);
+    await checkCentre(page, [.5, .5], `${label} at 1:1`);
+    await checkViewerBounds(page, `${label} at 1:1`, { hintScrolls: true });
+    await checkViewerAxe(page);
+    await page.click('[data-action="fit"]');
+    assert.equal(await imageWidth(), fittedWidth, `${label}: one click on Fit restores the opening size`);
+    await page.click('[data-action="close"]');
+    await page.waitForSelector('.post-image-viewer:not([open])');
+  }
+  // A stage of 24px or less must never show a negative scale (t893).
+  await page.setViewport({ width: 320, height: 72, hasTouch: false, isMobile: false });
   await show(page, images[0].selector);
   await ready(page);
-  assert(await page.$eval('.post-image-stage', el => el.clientHeight <= 24), '320×320 200% exercises the <= 24px stage floor');
+  assert(await page.$eval('.post-image-stage', el => el.clientHeight <= 24), '320×72 exercises the <= 24px stage floor');
   assert.equal(await page.$eval('.post-image-status', el => el.textContent), '0%. Zoom in to pan.');
   await page.click('[data-action="in"]');
   assert.equal(await page.$eval('.post-image-status', el => el.textContent), '5%. Scroll or swipe the image to pan.');
