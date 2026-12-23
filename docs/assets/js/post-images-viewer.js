@@ -49,8 +49,7 @@
     }
     updateCaptionBar();
   }
-  // Phones hide their scroll bars, and whole lines give no other hint that the
-  // caption continues. A classic scroll bar takes up width and needs no copy.
+  // Stands in for a hidden system scroll bar. A classic one takes up width.
   function updateCaptionBar() {
     const { scrollTop, scrollHeight, clientHeight, clientWidth, offsetWidth } = caption;
     const hidden = scrollHeight - clientHeight;
@@ -78,8 +77,7 @@
     showScale(scale);
   }
   function zoomTo(nextScale) {
-    // Measure the image itself: the empty space around a fitted image does not
-    // grow with it. The hint can also change the height of the stage.
+    // Measure the image itself: the space around a fitted image does not grow.
     const from = image.getBoundingClientRect();
     const view = stage.getBoundingClientRect();
     const x = (view.left + stage.clientWidth / 2 - from.left) / from.width;
@@ -98,9 +96,7 @@
     if (!ready) return;
     fitted = true;
     const fitScale = () => Math.min(1, (stage.clientWidth - 24) / image.naturalWidth, (stage.clientHeight - 24) / image.naturalHeight);
-    // The percentage is part of the hint below, so its length can change the
-    // space for the image. Start without scroll bars and with the longest hint
-    // to get the same answer every time. That scale always fits.
+    // The hint's length affects the space. Start from the longest, without scroll bars.
     image.style.width = image.style.height = '1px';
     showScale(1);
     const safe = fitScale();
@@ -108,7 +104,7 @@
     const roomier = fitScale();
     if (roomier > safe) {
       resize(roomier);
-      // 9% on one line can make room for 10% on two. Keep the smaller one then.
+      // 9% on one line can make room for 10% on two.
       if (fitScale() < roomier) resize(safe);
     }
     stage.scrollTo(0, 0);

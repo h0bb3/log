@@ -18,11 +18,11 @@ const fixture = `${single}
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
 const shots = process.env.VIEWER_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
-async function open({ width = 390, height = 844, js = true, support = true, viewer = true, fault, content = fixture, path = 'viewer-fixture.html', reduced = false, context = browser } = {}) {
+async function open({ width = 390, height = 844, js = true, support = true, viewer = true, fault, content = fixture, path = 'viewer-fixture.html', reduced = false, context = browser, touch = width < 500 } = {}) {
   const page = await context.newPage();
   const errors = [], imageRequests = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.setViewport({ width, height, hasTouch: width < 500, isMobile: width < 500 });
+  await page.setViewport({ width, height, hasTouch: touch, isMobile: touch });
   await page.setJavaScriptEnabled(js);
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }]);
   await page.evaluateOnNewDocument((support, fault) => {
@@ -199,7 +199,7 @@ async function checkViewerReflow() {
         }
         await page.tap('[data-action="original"]');
         assert(await page.$eval('.post-image-viewer img', img => img.width === img.naturalWidth), `${label}: 1:1 zoom`);
-        if (width < height) await checkCentre(page, [.5, .5], `${label} at 1:1`);
+        await checkCentre(page, [.5, .5], `${label} at 1:1`);
         await checkViewerBounds(page, `${label} at 1:1`);
         if (!i && percent === 200 && [320, 390].includes(width)) {
           await checkViewerAxe(page);
@@ -344,7 +344,13 @@ async function checkNavigation() {
 }
 async function checkZoomCentre() {
   for (const [width, height] of [[390, 844], [844, 390], [1440, 900]]) {
-    const { page, errors } = await open({ path: fourWorldsPath, width, height, reduced: true });
+    const { page, errors } = await open({ path: fourWorldsPath, width, height, reduced: true, touch: width < 900 });
+    if (width === 844) assert.equal(await page.$eval('.post-image-viewer', el => {
+      el.show();
+      const beside = el.querySelector('.post-image-description').getBoundingClientRect().top < el.querySelector('.post-image-stage').getBoundingClientRect().bottom;
+      el.close();
+      return beside;
+    }), true, 'landscape phone layout');
     const press = action => page.click(`[data-action="${action}"]`);
     await show(page, '.post-image-open');
     await ready(page);

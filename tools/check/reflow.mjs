@@ -71,7 +71,7 @@ function checkLayout({ isHome, standard }) {
   const { width: iconWidth, height: iconHeight } = icon.getBoundingClientRect();
   const text = parseFloat(getComputedStyle(icon.parentElement).fontSize);
   if (iconWidth < text - .1 || iconHeight < text - .1) issues.push(`search icon ${iconWidth}×${iconHeight}px beside ${text}px text`);
-  if (innerWidth >= 19.5 * standard) {
+  if (root.clientWidth >= 19.5 * standard) {
     const middles = nav.map(a => { const r = a.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
     if (Math.max(...middles) - Math.min(...middles) > 4) issues.push('menu links on more than one row');
   }
