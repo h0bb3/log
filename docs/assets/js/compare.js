@@ -201,13 +201,15 @@
     bar.append(manual);
     // Phones hide the hint: there the link joins the last row of choices instead of a row of its own.
     const lastTabs = [...bar.querySelectorAll('.cmp-tabs')].at(-1);
-    const narrow = matchMedia('(max-width: 600px)');
+    const narrow = matchMedia('(max-width: 37.5rem)');
     const place = () => {
       const host = narrow.matches && lastTabs ? lastTabs : tools;
       if (share.parentNode !== host) host.append(share);
     };
     place();
     narrow.addEventListener?.('change', place);
+    // Chromium updates rem media queries without firing MediaQueryList change when only browser font size changes.
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(bar);
 
     let busy = false, clear;
     button.addEventListener('click', async () => {

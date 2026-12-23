@@ -149,6 +149,27 @@ async function restored(url, viewport, expected, index) {
   } finally { await page.close(); }
 }
 
+// t332: the fallback field is the bar's own last row; the copy link and the hint never move.
+const where = (page, index) => page.evaluate(index => {
+  const figure = document.querySelectorAll('.cmp')[index];
+  const box = el => { if (!el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, bottom: r.bottom + scrollY, width: r.width }; };
+  const manual = figure.querySelector('.cmp-link-manual');
+  return { link: box(figure.querySelector('.cmp-link')), hint: box(figure.querySelector('.cmp-hint')), bar: box(figure.querySelector('.cmp-bar')),
+    manual: box(manual), parent: manual.parentElement.className };
+}, index);
+async function staysPut(page, index, click) {
+  const before = await where(page, index);
+  await click();
+  await page.waitForFunction(index => !document.querySelectorAll('.cmp-link-manual')[index].hidden, {}, index);
+  const after = await where(page, index);
+  for (const part of ['link', 'hint']) for (const axis of ['x', 'y']) if (before[part]) {
+    assert(Math.abs(after[part][axis] - before[part][axis]) < .5, `${part} keeps its ${axis} when the field opens (${before[part][axis]} → ${after[part][axis]})`);
+  }
+  assert.equal(after.parent, 'cmp-bar', 'the field belongs to the bar, not the share row');
+  assert(after.manual.y >= after.link.bottom - 12, `the field takes its own row below the link ${JSON.stringify(after)}`);
+  assert(Math.abs(after.manual.width - after.bar.width) < 1, 'the field row spans the bar');
+}
+
 const cases = [];
 for (const [vpName, viewport] of Object.entries(viewports)) {
   const add = (scenario, run) => { if (live ? ['round-trip', 'layout'].includes(scenario) : !selected || selected === scenario) cases.push({ name: `${vpName}:${scenario}`, run: () => run(viewport) }); };
@@ -245,27 +266,6 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
       assert(box.height >= 44, 'touch target is at least 44 px high');
     } finally { await page.close(); }
   });
-
-  // t332: the fallback field is the bar's own last row; the copy link and the hint never move.
-  const where = (page, index) => page.evaluate(index => {
-    const figure = document.querySelectorAll('.cmp')[index];
-    const box = el => { if (!el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, bottom: r.bottom + scrollY, width: r.width }; };
-    const manual = figure.querySelector('.cmp-link-manual');
-    return { link: box(figure.querySelector('.cmp-link')), hint: box(figure.querySelector('.cmp-hint')), bar: box(figure.querySelector('.cmp-bar')),
-      manual: box(manual), parent: manual.parentElement.className };
-  }, index);
-  async function staysPut(page, index, click) {
-    const before = await where(page, index);
-    await click();
-    await page.waitForFunction(index => !document.querySelectorAll('.cmp-link-manual')[index].hidden, {}, index);
-    const after = await where(page, index);
-    for (const part of ['link', 'hint']) for (const axis of ['x', 'y']) if (before[part]) {
-      assert(Math.abs(after[part][axis] - before[part][axis]) < .5, `${part} keeps its ${axis} when the field opens (${before[part][axis]} → ${after[part][axis]})`);
-    }
-    assert.equal(after.parent, 'cmp-bar', 'the field belongs to the bar, not the share row');
-    assert(after.manual.y >= after.link.bottom - 12, `the field takes its own row below the link ${JSON.stringify(after)}`);
-    assert(Math.abs(after.manual.width - after.bar.width) < 1, 'the field row spans the bar');
-  }
 
   for (const scenario of ['denied', 'no-clipboard']) add(scenario, async viewport => {
     // Single-side bars are one flex row on wide screens; there the field once pushed the link under the choices.
@@ -371,6 +371,82 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
     } finally { await page.close(); }
   });
 }
+
+// t894: comparison chrome and compare.js switch at 37.5rem (600px at 100% text),
+// so enlarged text gets the compact bar and shared copy-link row on tablets too.
+if (live || !selected || selected === 'layout') cases.push({ name: 'text-size:layout', run: async () => {
+  const measure = () => [...document.querySelectorAll('.cmp')].map(figure => {
+    const link = figure.querySelector('.cmp-link').getBoundingClientRect();
+    const groups = figure.querySelectorAll('.cmp-tabs');
+    const tabs = [...groups[groups.length - 1].querySelectorAll('button[data-src]')];
+    const last = tabs[tabs.length - 1].getBoundingClientRect();
+    const hint = figure.querySelector('.cmp-hint').getBoundingClientRect();
+    const bar = figure.querySelector('.cmp-bar').getBoundingClientRect();
+    const share = figure.querySelector('.cmp-share');
+    const tools = figure.querySelector('.cmp-tools');
+    return {
+      linkMid: (link.top + link.bottom) / 2, linkWidth: link.width, linkRight: link.right,
+      lastTop: last.top, lastBottom: last.bottom, lastRight: last.right, barRight: bar.right,
+      hintMid: (hint.top + hint.bottom) / 2, hintShown: hint.width > 0,
+      shareParent: share.parentElement.className, toolsShown: getComputedStyle(tools).display !== 'none'
+    };
+  });
+  for (const path of [paths.single, paths.dual]) {
+    const page = await open(new URL(path, base).href, { width: 1201, height: 900 }, { clipboard: 'denied' });
+    try {
+      const client = await page.createCDPSession();
+      await settled(page, 0);
+      for (const [width, percent, narrow] of [[600, 100, true], [601, 100, false], [768, 100, false], [768, 200, true], [900, 150, true], [901, 150, false], [1200, 200, true], [1201, 200, false]]) {
+        const standard = 16 * percent / 100;
+        await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
+        await page.setViewport({ width, height: 900 });
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const rows = await page.evaluate(measure);
+        rows.forEach((row, i) => {
+          const ctx = `${path} fig ${i} ${width}px ${percent}%`;
+          assert(row.linkRight <= row.barRight + 1, `${ctx}: link inside the bar`);
+          if (narrow) {
+            assert(!row.hintShown, `${ctx}: hint hidden`);
+            assert.equal(row.shareParent, 'cmp-tabs', `${ctx}: share moved into last tabs row`);
+            assert(!row.toolsShown, `${ctx}: empty tools hidden`);
+            if (row.lastRight + row.linkWidth + 8 < row.barRight) {
+              assert(row.linkMid > row.lastTop && row.linkMid < row.lastBottom, `${ctx}: link shares last choice row ${JSON.stringify(row)}`);
+            }
+          } else {
+            assert(row.hintShown, `${ctx}: hint shown`);
+            assert.equal(row.shareParent, 'cmp-tools', `${ctx}: share sits in tools`);
+            assert(Math.abs(row.linkMid - row.hintMid) < 4, `${ctx}: link sits on hint row ${JSON.stringify(row)}`);
+          }
+        });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${path} ${width}px ${percent}%: no horizontal scroll`);
+        if (screenshots && width === 768 && percent === 200) {
+          await page.$eval('.cmp', figure => figure.scrollIntoView({ block: 'start', behavior: 'instant' }));
+          await page.screenshot({ path: resolve(screenshots, `layout-${path.includes('four') ? 'dual' : 'single'}-768-text-200.png`) });
+        }
+      }
+      // Verify the manual copy fallback keeps the link in place at 768px 200% text too.
+      await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      await page.setViewport({ width: 768, height: 900 });
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await staysPut(page, 0, () => copy(page, 0));
+      assert.deepEqual(page.errors, []);
+    } finally { await page.close(); }
+    // Also verify a cold load that already starts at 768px and 200% text (without a later resize).
+    const cold = await open(new URL(path, base).href, { width: 768, height: 900 }, {
+      before: async page => {
+        const client = await page.createCDPSession();
+        await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      }
+    });
+    try {
+      await settled(cold, 0);
+      for (const row of await cold.evaluate(measure)) {
+        assert(!row.hintShown && row.shareParent === 'cmp-tabs' && !row.toolsShown, `cold 768px 200%: ${JSON.stringify(row)}`);
+      }
+      assert.deepEqual(cold.errors, []);
+    } finally { await cold.close(); }
+  }
+} });
 
 try {
   for (const test of cases) {

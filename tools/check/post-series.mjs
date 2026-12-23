@@ -65,4 +65,35 @@ try {
   assert.equal((await page.$$('.post-series')).length, 0);
   console.log('PASS 320px no-JS native details and following Next; unrelated article has no series');
   await page.close();
+
+  // .series-links and .pager stack by text size (35rem = 560px at 100% text, t894).
+  for (const [name, path, selector] of [
+    ['series-links', chain[6], '.series-links'],
+    ['pager', '2026/12/03/corecad.html', '.post-foot > .pager']
+  ]) {
+    const p = await browser.newPage();
+    const client = await p.createCDPSession();
+    await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await p.goto(new URL(path, base).href, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector(selector);
+    for (const [width, percent, columns] of [[560, 100, 1], [561, 100, 2], [768, 100, 2], [768, 200, 1], [840, 150, 1], [841, 150, 2], [1120, 200, 1], [1121, 200, 2]]) {
+      const standard = 16 * percent / 100;
+      await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
+      await p.setViewport({ width, height: 900 });
+      await p.$eval(selector, el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+      const boxes = await p.$$eval(`${selector} a`, els => els.map(el => {
+        const r = el.getBoundingClientRect();
+        return { left: Math.round(r.left), right: r.right, top: r.top, bottom: r.bottom };
+      }));
+      assert.equal(boxes.length, 2, `${name} ${width}px ${percent}%: expected prev and next links`);
+      assert.equal(new Set(boxes.map(b => b.left)).size, columns, `${name} ${width}px ${percent}%: expected ${columns} column(s)`);
+      if (columns === 1) assert(boxes[1].top >= boxes[0].bottom - 1, `${name} ${width}px ${percent}%: links should stack`);
+      else assert(Math.abs(boxes[0].top - boxes[1].top) < 2, `${name} ${width}px ${percent}%: links should share a row`);
+      assert(boxes.every(b => b.left >= 0 && b.right <= width + 1), `${name} ${width}px ${percent}%: links within viewport`);
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name} ${width}px ${percent}%: no horizontal scroll`);
+      if (shots && width === 768 && percent === 200) await (await p.$(selector)).screenshot({ path: `${shots}/${name}-768-text-200.png` });
+    }
+    console.log(`PASS ${name}: stacks at <=35rem (560px at 100%, 768/1120px at 200%, 840px at 150%)`);
+    await p.close();
+  }
 } finally { await browser.close(); }

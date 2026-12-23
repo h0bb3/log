@@ -10,7 +10,7 @@
 .series-links [rel="prev"] small::before { content: "← "; }
 .series-links [rel="next"] { grid-column: 2; text-align: right; }
 .series-links [rel="next"] small::after { content: " →"; }
-@media (max-width: 560px) { .series-links { grid-template-columns: 1fr; } .series-links [rel="next"] { grid-column: 1; } }
+@media (max-width: 35rem) { .series-links { grid-template-columns: 1fr; } .series-links [rel="next"] { grid-column: 1; } }
 /* Position line in the article meta, linking down to the series box. */
 @container page (width >= 20rem) { .series-pos { white-space: nowrap; } }
 .series-pos a { color: var(--magenta); text-decoration: none; }

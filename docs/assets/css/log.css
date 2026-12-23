@@ -354,7 +354,7 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .pager .prev small::before { content: "← "; }
 .pager .next small::after { content: " →"; }
 .pager .next { text-align: right; grid-column: 2; }
-@media (max-width: 560px) { .pager { grid-template-columns: 1fr; } .pager .next { grid-column: 1; } }
+@media (max-width: 35rem) { .pager { grid-template-columns: 1fr; } .pager .next { grid-column: 1; } }
 
 /* comments */
 .comments { border-top: 1px solid var(--line); padding-top: 1.8rem; }
@@ -430,7 +430,7 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
   background: var(--card); color: var(--fg); font: 400 .74rem/1.3 var(--mono);
 }
 .cmp-link-manual input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (max-width: 600px) { .cmp-tools:not(:has(.cmp-share)) { display: none; } }
+@media (max-width: 37.5rem) { .cmp-tools:not(:has(.cmp-share)) { display: none; } }
 /* A 44 px target that overlaps the row gaps instead of making the row taller. */
 @media (pointer: coarse) { .prose .cmp-share .cmp-link { min-height: 44px; margin-block: -.45rem; } }
 .cmp-stage {
@@ -480,7 +480,7 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
   font: italic .88rem/1.55 var(--sans); color: var(--muted); margin-top: .8rem;
   padding-inline: max(0px, (min(100vw - 2.5rem, 58rem) - var(--measure)) / 2);
 }
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .cmp-hint { display: none; }
   .prose .cmp-tabs button { padding: .26rem .5rem; font-size: .71rem; }
   .cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-lbl { min-width: 2.9rem; font-size: .72rem; }
