@@ -54,7 +54,11 @@
   function fit() {
     if (!ready) return;
     fitted = true;
-    resize(Math.min(1, (stage.clientWidth - 24) / image.naturalWidth, (stage.clientHeight - 24) / image.naturalHeight));
+    const fitScale = () => Math.min(1, (stage.clientWidth - 24) / image.naturalWidth, (stage.clientHeight - 24) / image.naturalHeight);
+    resize(fitScale());
+    // Replacing a wrapped pan hint with the shorter Fit hint can free several lines.
+    const adjusted = fitScale();
+    if (adjusted !== scale) resize(adjusted);
     stage.scrollTo(0, 0);
   }
   function cleanup() {

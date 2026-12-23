@@ -127,6 +127,7 @@ const noatun = [
 async function checkViewerReflow() {
   const { page, errors } = await open({ path: fourWorldsPath, reduced: true });
   const client = await page.createCDPSession();
+  const imageWidth = () => page.$eval('.post-image-viewer img', img => img.width);
   const images = await page.$$eval('.post-image-open', imgs => imgs.map(img => ({
     selector: `img.post-image-open[src="${img.getAttribute('src')}"]`,
     caption: img.parentElement.querySelector('em').textContent.trim(),
@@ -142,8 +143,15 @@ async function checkViewerReflow() {
       for (const [i, { selector, caption }] of images.entries()) {
         if (i) await page.tap('[data-action="next"]');
         await selected(page, selector, `${i + 1} of 2`, caption);
-        await checkViewerBounds(page, `${width}px ${percent}% image ${i + 1}`);
+        const label = `${width}px ${percent}% image ${i + 1}`;
+        await checkViewerBounds(page, label);
         if (shots && !i) await page.screenshot({ path: `${shots}/four-worlds-${width}-text-${percent}.png` });
+        const fittedWidth = await imageWidth();
+        await page.tap('[data-action="original"]');
+        assert(await imageWidth() > fittedWidth, `${label}: 1:1 zoom`);
+        await checkViewerBounds(page, `${label} at 1:1`);
+        await page.tap('[data-action="fit"]');
+        assert.equal(await imageWidth(), fittedWidth, `${label}: one tap on Fit restores the opening size`);
       }
       await page.tap('[data-action="close"]');
       await page.waitForSelector('.post-image-viewer:not([open])');
