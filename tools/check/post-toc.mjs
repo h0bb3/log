@@ -11,7 +11,8 @@ const fixture = `<div id="section-räksmörgås"></div>
 <h2>Återblick <a href="#old-anchor">länken</a> <code>foo()</code></h2>
 <p style="min-height:1100px">Room to scroll.</p>
 <h2>最後の節</h2><p>Last section.</p><p style="min-height:900px">Tail.</p>
-<aside><h2>Aside excluded</h2></aside><h2 hidden>Hidden excluded</h2>`;
+<aside><h2>Aside excluded</h2></aside><h2 hidden>Hidden excluded</h2>
+<ul><li>First item.</li><li>Last line.</li></ul><script></script>`;
 const short = '<h2 id="short-anchor">Short article</h2><p>Text.</p><h3>Only two headings</h3>';
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
 const shots = process.env.TOC_SCREENSHOT_DIR;
@@ -65,6 +66,10 @@ function checkLine(state, fraction) {
   const tolerance = fraction === 0 || fraction === 1 ? 0 : 1; // Scrolling can round a midpoint to a whole pixel.
   assert(Math.abs(state.width - state.full * fraction) <= tolerance, `expected ${fraction * 100}%: ${JSON.stringify(state)}`);
 }
+async function checkLastLine(page, selector) {
+  const end = await page.$eval(selector, el => scrollY + el.getBoundingClientRect().bottom - innerHeight);
+  checkLine(await scrollToY(page, Math.ceil(end)), 1);
+}
 try {
   for (const width of [390, 1440]) {
     const { page, errors } = await newPage(width);
@@ -81,7 +86,7 @@ try {
     const after = await reading(page);
     assert.equal(after.y, middle.y);
     assert.equal(after.width, middle.width, 'loading comments must not move the line');
-    checkLine(await scrollToY(page, Math.ceil(end)), 1);
+    await checkLastLine(page, '.prose > ul > li:last-child');
     const footer = await scrollToY(page, await page.evaluate(() => document.documentElement.scrollHeight));
     assert(footer.y > end + 2 * page.viewport().height);
     checkLine(footer, 1);
@@ -104,8 +109,7 @@ try {
     const resized = await reading(page);
     checkLine(resized, (resized.y - resized.start) / (resized.end - resized.start));
     assert(resized.width < linked.width, 'a shorter viewport leaves more to read');
-    const lastLine = await page.$eval('.prose > p:last-of-type', el => scrollY + el.getBoundingClientRect().bottom - innerHeight);
-    checkLine(await scrollToY(page, Math.ceil(lastLine)), 1);
+    await checkLastLine(page, '.prose > p:last-of-type');
     if (shots) await page.screenshot({ path: `${shots}/${width}-last-line.png` });
     assert.deepEqual(errors, []);
     console.log(`PASS ${width}px One Engine, Four Worlds: fragment, reduced motion, resize, last line`);
