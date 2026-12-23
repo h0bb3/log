@@ -10,7 +10,7 @@ title: Tags
 <section class="wrap">
   {% for t in tags %}
   <div class="year" id="{{ t[0] | slugify }}">
-    <h3>{{ t[0] }}</h3>
+    <h2>{{ t[0] }}</h2>
     <ol class="list">
       {% for post in t[1] %}
       <li><a href="{{ post.url | relative_url }}"><span class="t">{{ post.title }}</span><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %Y" }}</time></a></li>

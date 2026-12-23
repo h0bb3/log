@@ -47,7 +47,19 @@
       if (el.scrollHeight > el.clientHeight) el.tabIndex = 0;
       else el.removeAttribute('tabindex');
     }
+    updateCaptionBar();
   }
+  // Phones hide their scroll bars, and whole lines give no other hint that the
+  // caption continues. A classic scroll bar takes up width and needs no copy.
+  function updateCaptionBar() {
+    const { scrollTop, scrollHeight, clientHeight, clientWidth, offsetWidth } = caption;
+    const hidden = scrollHeight - clientHeight;
+    caption.classList.toggle('is-overflowing', hidden > 0 && clientWidth === offsetWidth);
+    if (hidden <= 0) return;
+    caption.style.setProperty('--thumb', `${clientHeight / scrollHeight * 100}%`);
+    caption.style.setProperty('--thumb-at', `${scrollTop / hidden * 100}%`);
+  }
+  caption.addEventListener('scroll', updateCaptionBar, { passive: true });
   const textChanges = new MutationObserver(updateScrollFocus);
   const sizeChanges = window.ResizeObserver && new ResizeObserver(updateScrollFocus);
   for (const el of [caption, status]) {
@@ -55,25 +67,50 @@
     sizeChanges?.observe(el);
   }
 
+  function showScale(value) {
+    const hint = fitted ? 'Zoom in to pan.' : 'Scroll or swipe the image to pan.';
+    status.textContent = `${Math.round(value * 100)}%. ${hint}`;
+  }
   function resize(nextScale) {
-    const ratio = nextScale / scale;
-    const x = (stage.scrollLeft + stage.clientWidth / 2) * ratio - stage.clientWidth / 2;
-    const y = (stage.scrollTop + stage.clientHeight / 2) * ratio - stage.clientHeight / 2;
     scale = nextScale;
     image.style.width = `${Math.max(1, Math.round(image.naturalWidth * scale))}px`;
     image.style.height = `${Math.max(1, Math.round(image.naturalHeight * scale))}px`;
-    stage.scrollTo({ left: x, top: y, behavior: 'instant' });
-    const hint = fitted ? 'Zoom in to pan.' : 'Scroll or swipe the image to pan.';
-    status.textContent = `${Math.round(scale * 100)}%. ${hint}`;
+    showScale(scale);
+  }
+  function zoomTo(nextScale) {
+    // Measure the image itself: the empty space around a fitted image does not
+    // grow with it. The hint can also change the height of the stage.
+    const from = image.getBoundingClientRect();
+    const view = stage.getBoundingClientRect();
+    const x = (view.left + stage.clientWidth / 2 - from.left) / from.width;
+    const y = (view.top + stage.clientHeight / 2 - from.top) / from.height;
+    fitted = false;
+    resize(nextScale);
+    const to = image.getBoundingClientRect();
+    const now = stage.getBoundingClientRect();
+    stage.scrollBy({
+      left: to.left + x * to.width - now.left - stage.clientWidth / 2,
+      top: to.top + y * to.height - now.top - stage.clientHeight / 2,
+      behavior: 'instant',
+    });
   }
   function fit() {
     if (!ready) return;
     fitted = true;
     const fitScale = () => Math.min(1, (stage.clientWidth - 24) / image.naturalWidth, (stage.clientHeight - 24) / image.naturalHeight);
-    resize(fitScale());
-    // Replacing a wrapped pan hint with the shorter Fit hint can free several lines.
-    const adjusted = fitScale();
-    if (adjusted !== scale) resize(adjusted);
+    // The percentage is part of the hint below, so its length can change the
+    // space for the image. Start without scroll bars and with the longest hint
+    // to get the same answer every time. That scale always fits.
+    image.style.width = image.style.height = '1px';
+    showScale(1);
+    const safe = fitScale();
+    resize(safe);
+    const roomier = fitScale();
+    if (roomier > safe) {
+      resize(roomier);
+      // 9% on one line can make room for 10% on two. Keep the smaller one then.
+      if (fitScale() < roomier) resize(safe);
+    }
     stage.scrollTo(0, 0);
   }
   function cleanup() {
@@ -117,8 +154,7 @@
     else if (ready) {
       if (action === 'fit') fit();
       else if (['in', 'out', 'original'].includes(action)) {
-        fitted = false;
-        resize(action === 'original' ? 1 : Math.max(.05, Math.min(4, scale * (action === 'in' ? 1.5 : 1 / 1.5))));
+        zoomTo(action === 'original' ? 1 : Math.max(.05, Math.min(4, scale * (action === 'in' ? 1.5 : 1 / 1.5))));
       }
     }
   });

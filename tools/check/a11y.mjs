@@ -1,6 +1,6 @@
 // Accessibility check with axe-core (locked in package-lock, injected from
 // node_modules: no CDN) at normal and enlarged browser text sizes.
-// A serious or critical violation fails unless a11y-baseline.json lists it with
+// A serious or critical violation, or a skipped heading level, fails unless a11y-baseline.json lists it with
 // a reason (findings that change the look are proposals, not fixed here).
 //
 //   node tools/check/a11y.mjs [base-URL] [--baseline file]
@@ -30,6 +30,7 @@ const pages = [
   ['home', ''],
   ['search', 'search.html?q=noatun'],
   ['not-found', '404.html'],
+  ['tags', 'tags.html'],
   ['long-article', '2025/09/15/plasma.html'],         // TOC and seven code blocks
   ['iron-tide', '2026/07/21/the-deep-end.html'],      // series part
   ['comparison', '2026/12/10/one-engine-four-worlds.html'],  // image comparison
@@ -37,6 +38,8 @@ const pages = [
 const views = [[320, 100], [390, 100], [1440, 100], [320, 150], [390, 150], [320, 200], [390, 200]];
 
 const gate = new Set(['serious', 'critical']);
+// Only moderate to axe, but every page has its headings in order (t831).
+const gatedRules = new Set(['heading-order']);
 if (reports) await mkdir(reports, { recursive: true });
 
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
@@ -66,6 +69,16 @@ try {
           if (name === 'search') await page.waitForFunction(() => /^\d+ posts?/.test(document.querySelector('[role=status]')?.textContent.trim() || ''), { timeout: 20000 });
           if (name === 'long-article') await page.waitForSelector('.post-toc:not([hidden]) a, .post-code-bar', { timeout: 20000 });
           assert.equal(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), 16 * percent / 100, 'browser text size');
+          if (name === 'tags') {
+            // axe leaves one-character text undecided. Give the single-digit counts
+            // the same look as the two-digit ones, which it does measure.
+            const looks = await page.$$eval('.tags small', counts => counts.map(el => {
+              const { color, opacity } = getComputedStyle(el);
+              return { digits: el.textContent.length, look: `${color} at opacity ${opacity}` };
+            }));
+            assert(looks.some(({ digits }) => digits > 1), 'a two-digit tag count for axe to measure');
+            assert.equal(new Set(looks.map(({ look }) => look)).size, 1, 'tag counts share one colour');
+          }
           await page.evaluate(axeSource);
           const result = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations', 'incomplete'] }));
           const violations = result.violations.map(v => ({
@@ -73,7 +86,7 @@ try {
             nodes: v.nodes.map(n => ({ target: n.target.join(' '), html: n.html.slice(0, 300), summary: n.failureSummary })),
           }));
           const gated = [];
-          for (const v of violations.filter(v => gate.has(v.impact))) {
+          for (const v of violations.filter(v => gate.has(v.impact) || gatedRules.has(v.rule))) {
             const entry = baseline.accepted.find(e => e.rule === v.rule && (e.pages.includes('*') || e.pages.includes(name)));
             if (entry) { used.add(baseline.accepted.indexOf(entry)); v.baseline = entry.reason; } else gated.push(v);
           }

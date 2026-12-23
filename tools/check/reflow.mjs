@@ -36,7 +36,9 @@ try {
       // Real browser defaults affect both layout and relative media queries.
       const standard = 16 * percent / 100;
       await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
-      for (const width of isHome ? home : mobile) {
+      // Both sides of the switch to a two-row menu, for this text size.
+      const menu = [19, 19.5].map(rem => rem * standard);
+      for (const width of isHome ? [...home, ...menu] : mobile) {
         await page.setViewport({ width, height: 844 });
         const run = `${page.url()} ${width}px ${percent}%`;
         const errors = await page.evaluate(checkLayout, { isHome, standard });
@@ -63,7 +65,21 @@ function checkLayout({ isHome, standard }) {
     const r = link.getBoundingClientRect();
     if (r.left < 0 || r.right > root.clientWidth || link.scrollWidth > link.clientWidth) issues.push(`clipped link ${link.href}`);
   }
+  // The search icon follows the text, and never ends up alone on a second row (t833).
+  const nav = links.filter(a => !a.matches('.brand'));
+  const icon = header.querySelector('nav svg');
+  const { width: iconWidth, height: iconHeight } = icon.getBoundingClientRect();
+  const text = parseFloat(getComputedStyle(icon.parentElement).fontSize);
+  if (iconWidth < text - .1 || iconHeight < text - .1) issues.push(`search icon ${iconWidth}×${iconHeight}px beside ${text}px text`);
+  if (innerWidth >= 19.5 * standard) {
+    const middles = nav.map(a => { const r = a.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    if (Math.max(...middles) - Math.min(...middles) > 4) issues.push('menu links on more than one row');
+  }
   if (isHome) {
+    // Columns follow the text size as well as the width (t835).
+    const columns = getComputedStyle(document.querySelector('.bento')).gridTemplateColumns.split(' ').length;
+    const expected = innerWidth <= 35 * standard ? 1 : innerWidth <= 62.5 * standard ? 2 : 4;
+    if (columns !== expected) issues.push(`${columns} project columns, expected ${expected}`);
     if (standard === 16 && [320, 390, 1440].includes(innerWidth)) {
       const brand = header.querySelector('.brand').getBoundingClientRect();
       if (links.some(a => a.getBoundingClientRect().top >= brand.bottom)) issues.push('normal menu wrapped');

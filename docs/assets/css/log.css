@@ -92,6 +92,7 @@ p, li { text-wrap: pretty; }
 .site-head nav a b { color: var(--faint); font-weight: 500; margin-right: .35rem; }
 .site-head nav a:hover { color: var(--fg); background: var(--bg2); }
 .site-head nav a:hover b { color: var(--blue); }
+.site-head nav svg { width: 1rem; height: 1rem; }
 .clock { color: var(--fg); padding: .38rem .2rem .38rem .7rem; margin-left: .3rem; border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .brand, .site-head nav a { white-space: nowrap; }
 /* Switch to the compact links before a wrapped desktop bar can cover fragment targets. */
@@ -103,7 +104,7 @@ p, li { text-wrap: pretty; }
 }
 @container page (width <= 28.75rem) { .brand .dim { display: none; } }
 @container page (width <= 22.5rem) { .brand > span:last-child { display: none; } }
-@container page (width < 19rem) {
+@container page (width < 19.5rem) {
   .site-head { padding-inline: 4%; gap: .3rem; }
   .site-head nav { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; flex: 1; justify-content: space-around; text-align: center; }
   .site-head nav a { padding-inline: .25rem; }
@@ -204,11 +205,12 @@ p, li { text-wrap: pretty; }
 .tile .btn:hover { color: #16161e; background: #7dcfff; }
 .tile .link { color: #c0caf5; font: 500 .82rem var(--mono); text-decoration-color: #c0caf580; }
 .tile .link:hover { color: #7dcfff; text-decoration-color: #7dcfff; }
-@media (max-width: 1000px) {
+/* rem, so that enlarged text gets fewer columns too (t835). project-image.html mirrors these widths. */
+@media (max-width: 62.5rem) {
   .bento { grid-template-columns: 1fr 1fr; }
   .tile.feature, .bento .tile:nth-child(5):last-child { grid-column: span 2; grid-row: auto; min-height: 26rem; }
 }
-@media (max-width: 560px) {
+@media (max-width: 35rem) {
   .bento { grid-template-columns: 1fr; }
   .tile, .tile.feature, .bento .tile:nth-child(2), .bento .tile:nth-child(5):last-child { grid-column: auto; min-height: 22rem; }
   /* One column: the feature blurb is unclamped and rises into the image, so it gets the small tiles' stronger scrim. */
@@ -237,8 +239,8 @@ p, li { text-wrap: pretty; }
 /* ---------- archive / tags: a little like ls -l ---------- */
 .archive { max-width: 56rem; }
 .year { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0 1rem; border-top: 1px dashed var(--line); padding-top: 1rem; margin-bottom: 1.5rem; scroll-margin-top: 5rem; }
-.year h3 { margin: .2rem 0 0; font: 700 .95rem/1.6 var(--mono); color: var(--magenta); font-variant-numeric: tabular-nums; }
-.year h3::after { content: "/"; color: var(--deco); }
+.year :is(h2, h3) { margin: .2rem 0 0; font: 700 .95rem/1.6 var(--mono); color: var(--magenta); font-variant-numeric: tabular-nums; }
+.year :is(h2, h3)::after { content: "/"; color: var(--deco); }
 .list { list-style: none; margin: 0; padding: 0; }
 .list a { display: flex; align-items: baseline; gap: 1.1rem; padding: .34rem .6rem; margin-inline: -.6rem; border-radius: 6px; text-decoration: none; transition: background .15s; }
 .list a:hover { background: var(--bg2); color: inherit; }
@@ -269,7 +271,7 @@ p, li { text-wrap: pretty; }
 .tags a { display: inline-block; font: .76rem/1.5 var(--mono); padding: .18rem .6rem; border-radius: 5px; background: var(--bg2); border: 1px solid var(--line); color: var(--muted); text-decoration: none; transition: color .2s, border-color .2s; }
 .tags a::before { content: "#"; color: var(--deco); }
 .tags a:hover { color: var(--cyan); border-color: var(--cyan); }
-.tags small { opacity: .7; margin-left: .3rem; }
+.tags small { margin-left: .3rem; }
 .page-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.5rem; }
 .page-head h1 { font: 800 clamp(2.4rem, 6vw, 4rem)/1 var(--mono); letter-spacing: -.05em; margin: 0; }
 /* 404: the missing address as a failed shell command */

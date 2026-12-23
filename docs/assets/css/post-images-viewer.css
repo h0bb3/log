@@ -32,7 +32,13 @@
 .post-image-description { width: min(100%, 48rem); margin-inline: auto;
   padding: .5rem max(1rem, env(safe-area-inset-left)) max(.8rem, env(safe-area-inset-bottom)); font-size: .85rem; line-height: 1.45; overflow-wrap: anywhere; color: var(--fg); }
 .post-image-description p { margin: 0; }
-.post-image-caption { max-height: 25dvh; overflow: auto; }
+/* Whole lines only, with a scroll bar of our own in the gutter where the system draws none (t837). */
+.post-image-description .post-image-caption { max-height: 25dvh; max-height: round(down, 25dvh, 1lh); overflow: auto;
+  margin-inline: -5px; padding-inline: 5px; }
+.post-image-caption:focus-visible { outline-offset: 0; }
+.post-image-caption.is-overflowing { background:
+  linear-gradient(var(--muted) 0 0) 100% var(--thumb-at) / 3px var(--thumb) no-repeat,
+  linear-gradient(var(--line) 0 0) 100% 0 / 3px 100% no-repeat; }
 .post-image-status { color: var(--muted); margin-top: .3rem !important; font: .72rem/1.4 var(--mono); }
 
 /* Leave room for enlarged text without shrinking the 44px touch targets. */
@@ -57,6 +63,6 @@
   }
   .post-image-description { display: grid; grid-template-rows: minmax(0, 1fr) fit-content(60%);
     padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 8px; }
-  .post-image-caption { max-height: none; max-height: round(down, 100%, 1lh); overscroll-behavior: contain; }
+  .post-image-description .post-image-caption { max-height: none; max-height: round(down, 100%, 1lh); overscroll-behavior: contain; }
   .post-image-status { overflow: auto; }
 }

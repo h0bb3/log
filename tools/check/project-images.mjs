@@ -8,12 +8,13 @@ const shots = process.env.PROJECT_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
 try {
-  for (const [width, dpr, js] of [[390, 1, true], [390, 2, true], [390, 3, true], [560, 1, true], [561, 1, true], [1000, 1, true], [1001, 1, true], [1440, 1, true], [1440, 2, true], [390, 3, false]]) {
+  for (const [width, dpr, js, percent = 100] of [[768, 1, true, 200], [1440, 1, true, 200], [390, 1, true], [390, 2, true], [390, 3, true], [560, 1, true], [561, 1, true], [1000, 1, true], [1001, 1, true], [1440, 1, true], [1440, 2, true], [390, 3, false]]) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setViewport({ width, height: 900, deviceScaleFactor: dpr });
     await page.setJavaScriptEnabled(js);
     await page.setCacheEnabled(false);
+    if (percent !== 100) await (await page.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     const pending = [], requests = [], errors = [];
     let released = false;
@@ -66,7 +67,7 @@ try {
       await (await page.$('.bento')).screenshot({ path: `${shots}/${width}.png` });
     }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ width, dpr, js, selected, reservedGeometry: true, sharedCorecad: true, ok: true }));
+    console.log(JSON.stringify({ width, dpr, js, percent, selected, reservedGeometry: true, sharedCorecad: true, ok: true }));
     await context.close();
   }
 } finally { await browser.close(); }

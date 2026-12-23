@@ -1,6 +1,7 @@
 // Browser check of "Read next" on real articles: 1-3 cards before the comments,
 // never the article itself or a part of its own series, images load, no
-// horizontal scroll at 390 px, light and dark, hidden in print, no-JS identical,
+// horizontal scroll at 390 px, one column with whole titles at 768 px and
+// 200% text, light and dark, hidden in print, no-JS identical,
 // and an article without tags has no section at all.
 //
 //   node tools/check/read-next.mjs [base-URL]     READ_NEXT_SCREENSHOT_DIR saves views
@@ -103,6 +104,20 @@ try {
     assert.deepEqual(await page.$$eval('.read-next a.card', els => els.map(el => el.href)), seen[name].hrefs, `${name}: no-JS differs`);
     await page.close();
     console.log(`PASS ${name}: same cards without JavaScript`);
+  }
+  // The cards stack by the room for text, not by pixels alone (t835).
+  for (const [width, percent, columns] of [[600, 100, 1], [601, 100, 3], [768, 100, 3], [768, 200, 1], [900, 150, 1], [960, 200, 1]]) {
+    const { page } = await open(articles[1][1], { width });
+    const client = await page.createCDPSession();
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
+    await page.$eval('.read-next', el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+    const lefts = await page.$$eval('.read-next a.card', els => els.map(el => el.getBoundingClientRect().left));
+    assert.equal(lefts.length, 3);
+    assert.equal(new Set(lefts).size, columns, `${width}px ${percent}%: ${columns} column(s) of cards`);
+    if (columns === 1) assert(await page.$$eval('.read-next .card h3', els => els.every(el => el.scrollHeight <= el.clientHeight + 1)), `${width}px ${percent}%: title cut off`);
+    if (shots) await (await page.$('.read-next')).screenshot({ path: `${shots}/deep-end-${width}-text-${percent}.png` });
+    await page.close();
+    console.log(`PASS deep-end ${width}px ${percent}% text: ${columns === 1 ? 'one column with whole titles' : 'three columns'}`);
   }
   const { page } = await open(untagged, { width: 390 });
   assert.equal((await page.$$('.read-next')).length, 0, 'untagged article shows an empty Read next');

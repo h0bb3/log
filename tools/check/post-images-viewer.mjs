@@ -86,6 +86,13 @@ async function checkViewerBounds(page, label) {
       if (r.width < min || r.height < min) issues.push(`${name} too small`);
       if (el.matches('.post-image-caption') && (el.scrollHeight > el.clientHeight) !== (el.tabIndex === 0))
         issues.push('caption should be a Tab stop only when scrollable');
+      if (el.matches('.post-image-caption')) {
+        // A cut line used to be the only sign of more text (t837).
+        const lines = el.clientHeight / parseFloat(getComputedStyle(el).lineHeight);
+        if (Math.abs(lines - Math.round(lines)) > .1) issues.push(`caption shows ${lines.toFixed(2)} lines`);
+        const bar = getComputedStyle(el).backgroundImage !== 'none';
+        if (bar !== (el.scrollHeight > el.clientHeight && el.clientWidth === el.offsetWidth)) issues.push('caption scroll bar should show exactly when text is hidden');
+      }
       if (el.matches('.post-image-status') && el.scrollHeight > el.clientHeight) issues.push('zoom hint clipped');
       if (r.left < 0 || r.right > width || r.top < 0 || r.bottom > height || el.scrollWidth > el.clientWidth)
         issues.push(`${name} clipped`);
@@ -96,6 +103,18 @@ async function checkViewerBounds(page, label) {
     return issues;
   }, page.viewport());
   assert.deepEqual(issues, [], `${label}: ${issues.join(', ')}`);
+}
+// Where in the image the middle of the visible area lies: [.5, .5] is its centre.
+const viewCentre = page => page.$eval('.post-image-viewer img', img => {
+  const stage = img.closest('.post-image-stage');
+  const r = img.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return [(s.left + stage.clientWidth / 2 - r.left) / r.width, (s.top + stage.clientHeight / 2 - r.top) / r.height];
+});
+async function checkCentre(page, expected, label) {
+  const [centre, size] = [await viewCentre(page), await page.$eval('.post-image-viewer img', img => [img.width, img.height])];
+  // Scroll positions and fitted images land on whole pixels.
+  centre.forEach((value, i) => assert(Math.abs(value - expected[i]) * size[i] < 3,
+    `${label}: ${((value - expected[i]) * size[i]).toFixed(1)}px from the expected ${'xy'[i]} position`));
 }
 async function selected(page, source, count, caption) {
   await ready(page);
@@ -135,6 +154,7 @@ async function checkCaptionScroll(page) {
   assert(await caption.evaluate(el => el === document.activeElement), 'Tab reaches the long caption');
   await page.keyboard.press('End');
   await page.waitForFunction(el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1, {}, caption);
+  await page.waitForFunction(el => parseFloat(el.style.getPropertyValue('--thumb-at')) > 99, {}, caption);
   const { x, y, width, height } = await caption.boundingBox();
   const finger = await page.touchscreen.touchStart(x + width / 2, y + 8);
   for (let i = 1; i <= 5; i++) await finger.move(x + width / 2, y + 8 + (height - 16) * i / 5);
@@ -150,9 +170,9 @@ async function checkViewerReflow() {
     caption: img.parentElement.querySelector('em').textContent.trim(),
   })));
   assert.equal(images.length, 2);
-  for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [667, 375], [844, 390]]) {
+  for (const [width, height] of [[280, 568], [300, 568], [320, 568], [360, 740], [390, 844], [568, 320], [667, 375], [844, 390]]) {
     await page.setViewport({ width, height, hasTouch: true, isMobile: true });
-    for (const percent of [100, 150, 175, 200]) {
+    for (const percent of width >= 320 ? [100, 150, 175, 200] : width === 280 ? [175, 187.5] : [200]) {
       const standard = 16 * percent / 100;
       await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
       assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), `${standard}px`);
@@ -164,6 +184,12 @@ async function checkViewerReflow() {
         await checkViewerBounds(page, label);
         if (shots && !i) await page.screenshot({ path: `${shots}/four-worlds-${width}-text-${percent}.png` });
         const fittedWidth = await imageWidth();
+        // The hint's own height must not leave the image smaller than its space (t841).
+        const room = await page.$eval('.post-image-viewer img', img => {
+          const stage = img.closest('.post-image-stage');
+          return Math.min(stage.clientWidth - 24, (stage.clientHeight - 24) * img.naturalWidth / img.naturalHeight);
+        });
+        assert(room - fittedWidth < 2, `${label}: Fit is ${fittedWidth}px wide with room for ${Math.round(room)}px`);
         if (width > height) {
           assert(fittedWidth >= width * .6, `${label}: Fit only ${fittedWidth}px wide`);
           // The article image can be taller than the screen. One + must already show more detail.
@@ -173,7 +199,12 @@ async function checkViewerReflow() {
         }
         await page.tap('[data-action="original"]');
         assert(await page.$eval('.post-image-viewer img', img => img.width === img.naturalWidth), `${label}: 1:1 zoom`);
+        if (width < height) await checkCentre(page, [.5, .5], `${label} at 1:1`);
         await checkViewerBounds(page, `${label} at 1:1`);
+        if (!i && percent === 200 && [320, 390].includes(width)) {
+          await checkViewerAxe(page);
+          await checkCaptionScroll(page);
+        }
         if (width > height) {
           const panHeight = await page.$eval('.post-image-stage', el => el.clientHeight);
           assert(panHeight >= height * .75, `${label}: only ${panHeight}px high at 1:1`);
@@ -184,6 +215,8 @@ async function checkViewerReflow() {
         }
         await page.tap('[data-action="fit"]');
         assert.equal(await imageWidth(), fittedWidth, `${label}: one tap on Fit restores the opening size`);
+        assert(await page.$eval('.post-image-stage', el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), `${label}: Fit shows the whole image`);
+        if (!i && percent === 200 && [320, 390].includes(width)) await checkViewerAxe(page);
       }
       await page.tap('[data-action="close"]');
       await page.waitForSelector('.post-image-viewer:not([open])');
@@ -191,7 +224,7 @@ async function checkViewerReflow() {
   }
   assert.deepEqual(errors, []);
   await page.close();
-  console.log('PASS Four Worlds in portrait and landscape, 100–200% text: controls, caption scrolling, Fit, Next and Close');
+  console.log('PASS Four Worlds in portrait and landscape, 100–200% text: controls, whole caption lines and scrolling, axe, Fit, Next and Close');
 }
 async function checkNoatun([path, preview, names], width, js) {
   const context = await browser.createBrowserContext();
@@ -309,6 +342,32 @@ async function checkNavigation() {
   await page.close();
   console.log('PASS one dialog, named buttons, arrow navigation, lazy fetch, zoom pan, Fit, wrap and return to opener');
 }
+async function checkZoomCentre() {
+  for (const [width, height] of [[390, 844], [844, 390], [1440, 900]]) {
+    const { page, errors } = await open({ path: fourWorldsPath, width, height, reduced: true });
+    const press = action => page.click(`[data-action="${action}"]`);
+    await show(page, '.post-image-open');
+    await ready(page);
+    const fittedWidth = await page.$eval('.post-image-viewer img', img => img.width);
+    await press('original');
+    await checkCentre(page, [.5, .5], `${width}px 1:1 from Fit`);
+    if (shots) await page.screenshot({ path: `${shots}/four-worlds-${width}-centre.png` });
+    // Pan, then keep that point through further zooming.
+    await page.$eval('.post-image-stage', el => el.scrollBy({ left: -60, top: -40, behavior: 'instant' }));
+    const panned = await viewCentre(page);
+    assert(panned[0] < .49, 'panned away from the centre');
+    for (const action of ['in', 'in', 'out', 'out']) {
+      await press(action);
+      await checkCentre(page, panned, `${width}px ${action} after panning`);
+    }
+    await press('fit');
+    assert.equal(await page.$eval('.post-image-viewer img', img => img.width), fittedWidth);
+    await checkCentre(page, [.5, .5], `${width}px Fit`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log('PASS zoom keeps the middle of the view on phone, landscape and desktop, also after panning');
+}
 async function checkSingle() {
   const { page, errors } = await open({ content: single });
   const scroll = await show(page);
@@ -326,6 +385,7 @@ async function checkSingle() {
 }
 try {
   await checkViewerReflow();
+  await checkZoomCentre();
   await checkSingle();
   await checkNavigation();
   for (const post of noatun) {
