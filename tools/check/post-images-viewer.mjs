@@ -73,6 +73,26 @@ async function checkViewerAxe(page) {
     (await window.axe.run(dialog)).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
   assert.deepEqual(violations, [], 'axe in the open viewer');
 }
+async function checkViewerBounds(page, label) {
+  // The dialog hides its overflow, so document width alone misses clipped controls.
+  const issues = await page.$eval('dialog.post-image-viewer[open]', (dialog, { width, height }) => {
+    const issues = [], rects = [];
+    if (dialog.scrollWidth > dialog.clientWidth) issues.push(`dialog ${dialog.scrollWidth} > ${dialog.clientWidth}px`);
+    for (const el of dialog.querySelectorAll('button, .post-image-count, .post-image-caption, .post-image-status')) {
+      const name = el.dataset.action || el.className;
+      const r = el.getBoundingClientRect();
+      const min = el.matches('button') ? 44 : 1;
+      if (r.width < min || r.height < min) issues.push(`${name} too small`);
+      if (r.left < 0 || r.right > width || r.top < 0 || r.bottom > height || el.scrollWidth > el.clientWidth)
+        issues.push(`${name} clipped`);
+      if (rects.some(b => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top))
+        issues.push(`${name} overlaps another item`);
+      rects.push(r);
+    }
+    return issues;
+  }, page.viewport());
+  assert.deepEqual(issues, [], `${label}: ${issues.join(', ')}`);
+}
 async function selected(page, source, count, caption) {
   await ready(page);
   const [src, alt] = await page.$eval(source, el => [el.currentSrc || el.src, el.alt]);
@@ -96,13 +116,43 @@ async function close(page, selector, scroll) {
 
 // The media budget stops at the film. Scroll to and decode every original
 // so a broken image cannot pass as a transfer saving.
+const fourWorldsPath = '2026/12/10/one-engine-four-worlds.html';
 const noatun = [
   ['2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html', 'neural-quad-c5',
     ['neural-quad-c5', 'neural-gbuffers', 'neural-ablation-c4', 'neural-cfg-c3']],
   ['2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html', 'g3-c6-neural',
     ['g3-seam-f160-f161', 'g3-c6-butterfly-5buf']],
-  ['2026/12/10/one-engine-four-worlds.html', 'g4-hero-split', ['g4-how-it-works', 'g4-pilot-evolution']],
+  [fourWorldsPath, 'g4-hero-split', ['g4-how-it-works', 'g4-pilot-evolution']],
 ];
+async function checkViewerReflow() {
+  const { page, errors } = await open({ path: fourWorldsPath, reduced: true });
+  const client = await page.createCDPSession();
+  const images = await page.$$eval('.post-image-open', imgs => imgs.map(img => ({
+    selector: `img.post-image-open[src="${img.getAttribute('src')}"]`,
+    caption: img.parentElement.querySelector('em').textContent.trim(),
+  })));
+  assert.equal(images.length, 2);
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844]]) {
+    await page.setViewport({ width, height, hasTouch: true, isMobile: true });
+    for (const percent of [150, 175, 200]) {
+      const standard = 16 * percent / 100;
+      await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), `${standard}px`);
+      await show(page, images[0].selector);
+      for (const [i, { selector, caption }] of images.entries()) {
+        if (i) await page.tap('[data-action="next"]');
+        await selected(page, selector, `${i + 1} of 2`, caption);
+        await checkViewerBounds(page, `${width}px ${percent}% image ${i + 1}`);
+        if (shots && !i) await page.screenshot({ path: `${shots}/four-worlds-${width}-text-${percent}.png` });
+      }
+      await page.tap('[data-action="close"]');
+      await page.waitForSelector('.post-image-viewer:not([open])');
+    }
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS Four Worlds at 320–390px, 150–200% text: controls, captions, Fit, Next and Close');
+}
 async function checkNoatun([path, preview, names], width, js) {
   const context = await browser.createBrowserContext();
   const { page, errors, imageRequests } = await open({ context, path, width, height: width === 390 ? 844 : 900, js, reduced: true });
@@ -235,6 +285,7 @@ async function checkSingle() {
   console.log('PASS single article image without navigation or count');
 }
 try {
+  await checkViewerReflow();
   await checkSingle();
   await checkNavigation();
   for (const post of noatun) {
@@ -260,7 +311,7 @@ try {
       assert.equal(await page.$eval('.post-image-viewer img', el => el.getBoundingClientRect().width / el.naturalWidth), 1.5);
       await page.click('[data-action="out"]');
       await page.click('[data-action="fit"]');
-      assert(await page.$$eval('.post-image-controls button', buttons => buttons.every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'controls reachable, including 200% equivalent viewport');
+      await checkViewerBounds(page, `${width}×${height} ${selector}`);
       assert(await page.$eval('.post-image-nav', el => {
         const nav = el.getBoundingClientRect();
         const zoom = document.querySelector('[data-action="original"]').getBoundingClientRect();

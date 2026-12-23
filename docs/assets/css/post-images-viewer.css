@@ -8,7 +8,7 @@
 .post-image-viewer::backdrop { background: rgb(0 0 0 / .85); }
 .post-image-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
   padding: max(.4rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) .4rem max(.5rem, env(safe-area-inset-left)); }
-.post-image-zoom { display: flex; gap: .25rem; }
+.post-image-zoom { display: flex; flex-wrap: wrap; gap: .25rem; }
 .post-image-nav { display: flex; align-items: center; justify-self: center; gap: .5rem; }
 .post-image-count { min-width: 9ch; text-align: center; font: 500 .85rem/1 var(--mono); white-space: nowrap; }
 @media (max-width: 40rem) {
@@ -34,3 +34,10 @@
 .post-image-description p { margin: 0; }
 .post-image-caption { max-height: 25dvh; overflow: auto; }
 .post-image-status { color: var(--muted); margin-top: .3rem !important; font: .72rem/1.4 var(--mono); }
+
+/* Leave room for enlarged text without shrinking the 44px touch targets. */
+@container page (width < 14rem) {
+  .post-image-controls { column-gap: .25rem; }
+  .post-image-controls button { padding-inline: .125rem; }
+  .post-image-description { padding-inline: max(.5rem, env(safe-area-inset-left)) max(.5rem, env(safe-area-inset-right)); }
+}
