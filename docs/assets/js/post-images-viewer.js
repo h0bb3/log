@@ -95,7 +95,7 @@
   function fit() {
     if (!ready) return;
     fitted = true;
-    const fitScale = () => Math.min(1, (stage.clientWidth - 24) / image.naturalWidth, (stage.clientHeight - 24) / image.naturalHeight);
+    const fitScale = () => Math.max(0, Math.min(1, (stage.clientWidth - 24) / image.naturalWidth, (stage.clientHeight - 24) / image.naturalHeight));
     // The hint's length affects the space. Start from the longest, without scroll bars.
     image.style.width = image.style.height = '1px';
     showScale(1);

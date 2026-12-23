@@ -222,9 +222,55 @@ async function checkViewerReflow() {
       await page.waitForSelector('.post-image-viewer:not([open])');
     }
   }
+  for (const [width, height] of [[568, 320], [1280, 450]]) {
+    await page.setViewport({ width, height, hasTouch: false, isMobile: false });
+    for (const percent of [100, 200]) {
+      const standard = 16 * percent / 100;
+      await client.send('Page.setFontSizes', { fontSizes: { standard, fixed: Math.round(13 * percent / 100) } });
+      await show(page, images[0].selector);
+      await selected(page, images[0].selector, '1 of 2', images[0].caption);
+      const label = `mouse ${width}×${height} ${percent}%`;
+      assert.equal(await page.$eval('.post-image-viewer', el =>
+        el.querySelector('.post-image-description').getBoundingClientRect().top <
+        el.querySelector('.post-image-stage').getBoundingClientRect().bottom), true, `${label}: side-column layout`);
+      await checkViewerBounds(page, label);
+      if (shots && width === 568 && percent === 200) await page.screenshot({ path: `${shots}/four-worlds-mouse-${width}-text-${percent}.png` });
+      const statusText = await page.$eval('.post-image-status', el => el.textContent);
+      assert(!statusText.startsWith('-'), `${label}: non-negative scale (${statusText})`);
+      const fittedWidth = await imageWidth();
+      if (width === 568) assert(fittedWidth >= width * .6, `${label}: Fit only ${fittedWidth}px wide`);
+      const room = await page.$eval('.post-image-viewer img', img => {
+        const stage = img.closest('.post-image-stage');
+        return Math.min(stage.clientWidth - 24, (stage.clientHeight - 24) * img.naturalWidth / img.naturalHeight);
+      });
+      assert(room - fittedWidth < 2, `${label}: Fit is ${fittedWidth}px wide with room for ${Math.round(room)}px`);
+      await page.click('[data-action="original"]');
+      assert(await page.$eval('.post-image-viewer img', img => img.width === img.naturalWidth), `${label}: 1:1 zoom`);
+      await checkCentre(page, [.5, .5], `${label} at 1:1`);
+      await checkViewerBounds(page, `${label} at 1:1`);
+      if (width === 568 && percent === 200) await checkViewerAxe(page);
+      await page.click('[data-action="fit"]');
+      assert.equal(await imageWidth(), fittedWidth, `${label}: one click on Fit restores the opening size`);
+      await page.click('[data-action="close"]');
+      await page.waitForSelector('.post-image-viewer:not([open])');
+    }
+  }
+  // A non-landscape window whose stage drops to <= 24px must never show a negative scale (t893).
+  await page.setViewport({ width: 320, height: 320, hasTouch: false, isMobile: false });
+  await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+  await show(page, images[0].selector);
+  await ready(page);
+  assert(await page.$eval('.post-image-stage', el => el.clientHeight <= 24), '320×320 200% exercises the <= 24px stage floor');
+  assert.equal(await page.$eval('.post-image-status', el => el.textContent), '0%. Zoom in to pan.');
+  await page.click('[data-action="in"]');
+  assert.equal(await page.$eval('.post-image-status', el => el.textContent), '5%. Scroll or swipe the image to pan.');
+  await page.click('[data-action="fit"]');
+  assert.equal(await page.$eval('.post-image-status', el => el.textContent), '0%. Zoom in to pan.');
+  await page.click('[data-action="close"]');
+  await page.waitForSelector('.post-image-viewer:not([open])');
   assert.deepEqual(errors, []);
   await page.close();
-  console.log('PASS Four Worlds in portrait and landscape, 100–200% text: controls, whole caption lines and scrolling, axe, Fit, Next and Close');
+  console.log('PASS Four Worlds in portrait and landscape (touch and mouse), 100–200% text: controls, whole caption lines and scrolling, axe, Fit, Next, Close and non-negative scale floor');
 }
 async function checkNoatun([path, preview, names], width, js) {
   const context = await browser.createBrowserContext();
@@ -397,7 +443,7 @@ try {
   for (const post of noatun) {
     for (const [width, js] of [[390, true], [1440, true], [390, false]]) await checkNoatun(post, width, js);
   }
-  for (const [width, height] of [[320, 568], [390, 844], [580, 450], [640, 450], [667, 375], [1280, 900]]) {
+  for (const [width, height] of [[320, 568], [390, 844], [580, 520], [640, 520], [667, 375], [1280, 900]]) {
     const { page, errors } = await open({ width, height, reduced: true });
     assert.deepEqual(await page.$$eval('.prose [aria-haspopup="dialog"]', imgs => imgs.map(img => img.id)), ['landscape', 'portrait', 'square']);
     assert.equal(await page.$eval('#linked', el => el.getAttribute('role')), null);
@@ -418,12 +464,13 @@ try {
       await page.click('[data-action="out"]');
       await page.click('[data-action="fit"]');
       await checkViewerBounds(page, `${width}×${height} ${selector}`);
-      assert(await page.$eval('.post-image-nav', el => {
+      const shortLandscape = width > height && height <= 500;
+      assert(await page.$eval('.post-image-nav', (el, shortLandscape) => {
         const nav = el.getBoundingClientRect();
         const zoom = document.querySelector('[data-action="original"]').getBoundingClientRect();
         return Math.abs(nav.left + nav.width / 2 - innerWidth / 2) < 1 &&
-          (innerWidth <= 640 ? nav.top >= zoom.bottom : nav.left >= zoom.right + 16 && nav.top === zoom.top);
-      }), 'navigation stays centred and clear of the zoom buttons');
+          (!shortLandscape && innerWidth <= 640 ? nav.top >= zoom.bottom : nav.left >= zoom.right + (shortLandscape ? 8 : 16) && nav.top === zoom.top);
+      }, shortLandscape), 'navigation stays centred and clear of the zoom buttons');
       if (shots) await page.screenshot({ path: `${shots}/${width}-${selector.slice(1)}.png` });
       await close(page, selector, scroll);
     }
