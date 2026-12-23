@@ -13,7 +13,7 @@ thumbnail: assets/img/sir-avatar-thumb.webp
 
 Sir Avatar is a 3D head that looks a bit like me, wears round brass glasses and speaks with a clone of my voice. You type something, and he says it. He runs in a browser tab, with no server doing the thinking or the talking.
 
-**[▶ Meet Sir Avatar](https://avatar.vibedit.app/)**, the public version with a different voice. The voice is a 116 MB download, and it starts only when you press the button.
+**[▶ Meet Sir Avatar](https://avatar.vibedit.app/)**, the public version with a different voice. The voice is a 114 MB download, and it starts only when you press the button.
 
 Three days ago I wrote about [a local avatar that narrates my videos]({{ '/2026/12/20/local-open-source-ai-avatar.html' | relative_url }}). That one needed six to seven minutes of rendering per minute of film. This time I wanted one that answers while you wait.
 
@@ -173,7 +173,7 @@ The agent suggested a page with three fixed recordings instead. That is the safe
 It ended up as two versions:
 
 - **For colleagues:** the live one, with my voice, behind a secret link. A secret link is not a lock. Anyone who gets it can use it and pass it on. I know that, it is my own voice, and I decided to take the risk.
-- **For everyone else:** [a public version](https://avatar.vibedit.app/) with the same head and a neutral voice that isn't mine. It is called Marius, comes with Pocket TTS, and was recorded by someone who donated their voice for anyone to use.
+- **For everyone else:** [a public version](https://avatar.vibedit.app/) with the same head and a neutral voice that isn't mine. It is a British stock voice that comes with Pocket TTS, made from a public-domain LibriVox recording by Peter Yearsley. He has no part in what the avatar says.
 
 That is also why the film at the top is silent.
 
