@@ -8,7 +8,7 @@ const shots = process.env.PROJECT_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
 try {
-  for (const [width, dpr, js, percent = 100] of [[768, 1, true, 200], [1440, 1, true, 200], [390, 1, true], [390, 2, true], [390, 3, true], [560, 1, true], [561, 1, true], [1000, 1, true], [1001, 1, true], [1440, 1, true], [1440, 2, true], [390, 3, false]]) {
+  for (const [width, dpr, js, percent = 100] of [[320, 2, true, 200], [390, 3, true, 200], [768, 1, true, 200], [1440, 1, true, 200], [2400, 1, true, 200], [390, 1, true], [390, 2, true], [390, 3, true], [560, 1, true], [561, 1, true], [1000, 1, true], [1001, 1, true], [1440, 1, true], [1440, 2, true], [390, 3, false]]) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setViewport({ width, height: 900, deviceScaleFactor: dpr });
@@ -43,7 +43,35 @@ try {
       await page.waitForFunction(i => { const img = document.querySelectorAll('.bento img')[i]; return img.complete && img.naturalWidth > 0; }, {}, i);
       const data = await page.$$eval('.bento img', (imgs, i) => {
         const img = imgs[i], rect = img.getBoundingClientRect();
-        return { src: img.currentSrc, srcset: img.srcset, sizes: img.sizes, width: img.getAttribute('width'), height: img.getAttribute('height'), slot: rect.width, alt: img.alt, loading: img.loading, priority: img.fetchPriority, fit: getComputedStyle(img).objectFit };
+        let sizesWidth = null;
+        if (img.sizes) {
+          let depth = 0, start = 0;
+          const parts = [];
+          for (let j = 0; j < img.sizes.length; j++) {
+            const ch = img.sizes[j];
+            if (ch === '(') depth++;
+            else if (ch === ')') depth--;
+            else if (ch === ',' && depth === 0) { parts.push(img.sizes.slice(start, j).trim()); start = j + 1; }
+          }
+          parts.push(img.sizes.slice(start).trim());
+          let length = parts.at(-1);
+          for (const part of parts) {
+            if (part.startsWith('(')) {
+              let d = 0, end = -1;
+              for (let j = 0; j < part.length; j++) {
+                if (part[j] === '(') d++;
+                else if (part[j] === ')') { d--; if (d === 0) { end = j; break; } }
+              }
+              if (end > 0 && matchMedia(part.slice(0, end + 1)).matches) { length = part.slice(end + 1).trim(); break; }
+            } else { length = part; break; }
+          }
+          const probe = document.createElement('div');
+          probe.style.cssText = `position:fixed;visibility:hidden;width:${length}`;
+          document.documentElement.append(probe);
+          sizesWidth = probe.getBoundingClientRect().width;
+          probe.remove();
+        }
+        return { src: img.currentSrc, srcset: img.srcset, sizes: img.sizes, sizesWidth, width: img.getAttribute('width'), height: img.getAttribute('height'), slot: rect.width, alt: img.alt, loading: img.loading, priority: img.fetchPriority, fit: getComputedStyle(img).objectFit };
       }, i);
       assert.equal(data.alt, '');
       assert.equal(data.loading, i === 0 ? 'eager' : 'lazy');
@@ -51,9 +79,10 @@ try {
       if (!baseline) {
         assert(Number(data.width) > 0 && Number(data.height) > 0);
         assert(data.sizes);
+        assert(Math.abs(data.sizesWidth - data.slot) < 1, `${width}px DPR${dpr} ${percent}%, tile ${i + 1}: sizes (${data.sizesWidth}px) must match its actual grid width (${data.slot}px)`);
         const candidates = data.srcset.split(',').map(part => { const [path, width] = part.trim().split(/\s+/); return { path: new URL(path, base).href, width: parseInt(width) }; });
         const wanted = candidates.find(candidate => candidate.width >= data.slot * dpr - .01) || candidates.at(-1);
-        assert.equal(data.src, wanted.path, `${width}px DPR${dpr}, tile ${i + 1}: sizes must match its actual grid width`);
+        assert.equal(data.src, wanted.path, `${width}px DPR${dpr} ${percent}%, tile ${i + 1}: sizes must match its actual grid width`);
         if (!i) assert.equal(data.priority, 'high');
       }
       selected.push(new URL(data.src).pathname.split('/').pop());
