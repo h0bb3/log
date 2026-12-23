@@ -33,7 +33,7 @@ Project facts and non-obvious design decisions for agents working in this reposi
 
 - **Archive years (t794)** use the heading as the fragment target. The shared `.year` wrapper has another 5rem of scroll margin on top of the document's 5rem of scroll padding. Focusing the heading keeps the focus ring on the year and lets Tab reach the first post. Chromium measures a distant target while its parent's `rise` animation still translates it by 24px, leaving the heading too high when the animation ends. Suppress that animation only for the targeted group. Use `--card` behind the magenta links. On `--bg2` their light-mode contrast was only 4.18:1. The tags page shares `.year` and `.list` but has its own anchor layout.
 
-- **Archive jumps with enlarged text (t794)** need extra space when the full menu wraps. With 200% browser text it took five rows at 721px (331px tall), four at 768px and three at 912px. The document reserves only 160px. The extra scroll margin tapers to zero at 32rem, where two rows fit under the existing padding. Recheck that allowance when the shared header changes (t816).
+- **Archive jumps under a wrapped menu (t818, t819)** need room for the whole focus outline. At 721–754px with normal text, two menu rows leave just 3px of the document's 80px scroll padding. The outline extends 5px, so even two rows need a small allowance below 48rem. At 200% browser text the full menu took five rows at 721px (331px tall), four at 768px and three at 912px. The larger allowance below 32rem covers those rows. Recheck both when the shared header changes (t816).
 
 ## GitHub comments
 

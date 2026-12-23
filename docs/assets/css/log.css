@@ -240,9 +240,11 @@ p, li { text-wrap: pretty; }
 #archive .year:has(:target) { animation: none; }
 #archive .year h3 { place-self: start; }
 #archive .list .t { overflow-wrap: anywhere; }
-/* The full site menu can wrap to five rows with enlarged text. */
+/* Allow for the focus outline under a two-row menu, then extra rows at larger text sizes. */
 @media (width > 720px) {
-  #archive, #archive .year h3 { scroll-margin-top: clamp(0px, 32rem - 100vw, 6rem); }
+  #archive, #archive .year h3 {
+    scroll-margin-top: max(clamp(0px, 48rem - 100vw, .5rem), clamp(0px, 32rem - 100vw, 6rem));
+  }
 }
 @container (width < 32rem) {
   #archive .year { grid-template-columns: 1fr; }
