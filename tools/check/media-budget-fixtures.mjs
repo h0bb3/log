@@ -1,8 +1,9 @@
 // Small local fixtures for media-network.mjs --budget: a passing page, a too
 // large resource, a missing image, an aborted transfer, an early YouTube
-// iframe and a missing measurement phase. Each must give its own verdict:
-// pass (0), over budget (1) or broken run (2). No external network is used:
-// budget runs resolve YouTube hosts to nothing.
+// iframe, a missing measurement phase and dynamic recent-card media rules
+// (rotated card, eager leak at top, over max, stray image and unfetched card).
+// Each must give its own verdict: pass (0), over budget (1) or broken run (2).
+// No external network is used: budget runs resolve YouTube hosts to nothing.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -28,9 +29,10 @@ const image = size => {
     chunk('tEXt', text), pixels, chunk('IEND', Buffer.alloc(0))]);
 };
 const head = '<!doctype html><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,">';
-const page = body => `${head}${body}`
-  + '<div class="latest" style="margin-top:2400px">cards</div>';
+const page = (body, latest = 'cards') => `${head}${body}`
+  + `<div class="latest" style="margin-top:4000px">${latest}</div>`;
 const images = '<img src="small.png" width="10" height="10" alt=""><img src="card.png" width="10" height="10" alt="">';
+const fixedImg = '<img src="small.png" width="10" height="10" alt="">';
 const routes = {
   '/log/ok.html': page(images),
   '/log/large.html': page('<img src="large.png" width="10" height="10" alt="">'),
@@ -38,8 +40,15 @@ const routes = {
   '/log/aborted.html': page('<img src="cut.png" width="10" height="10" alt="">'),
   '/log/iframe.html': page(`${images}<iframe src="https://www.youtube-nocookie.com/embed/fixture" title="early"></iframe>`),
   '/log/no-phase.html': head + images,
+  '/log/dyn-rotated.html': page(fixedImg, '<img src="card-v2.png" loading="lazy" width="10" height="10" alt="">'),
+  '/log/dyn-eager.html': page(fixedImg, '<img src="card-v2.png" width="10" height="10" alt="">'),
+  '/log/dyn-over-max.html': page(fixedImg, '<img src="card.png" loading="lazy" width="10" height="10" alt=""><img src="card-v2.png" loading="lazy" width="10" height="10" alt="">'),
+  '/log/dyn-stray.html': page(fixedImg, '<img src="card-v2.png" loading="lazy" width="10" height="10" alt="">')
+    + '<img src="stray.png" loading="lazy" width="10" height="10" alt="">',
+  '/log/dyn-unfetched.html': page(fixedImg, '<img src="card-v2.png" loading="lazy" style="display:none" width="10" height="10" alt="">'),
 };
-const files = { '/log/small.png': image(2000), '/log/card.png': image(3000), '/log/large.png': image(100000) };
+const files = { '/log/small.png': image(2000), '/log/card.png': image(3000), '/log/card-v2.png': image(2500),
+  '/log/stray.png': image(1500), '/log/large.png': image(100000) };
 
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -56,25 +65,34 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}/log/`;
 const directory = await mkdtemp(join(tmpdir(), 'log-media-budget-'));
 
-const phases = media => ({ top: { baselineBytes: 0, budgetBytes: 20000, media, youtubeRequests: 0 },
-  'cards-visible': { baselineBytes: 0, budgetBytes: 20000, media, youtubeRequests: 0 } });
+const phases = (media, dynamicMedia) => ({
+  top: { baselineBytes: 0, budgetBytes: 20000, media, youtubeRequests: 0 },
+  'cards-visible': { baselineBytes: 0, budgetBytes: 20000, media, ...(dynamicMedia ? { dynamicMedia } : {}), youtubeRequests: 0 },
+});
 const both = ['/log/card.png', '/log/small.png'];
+const fixedOnly = ['/log/small.png'];
+const latestDyn = { selector: '.latest img', max: 3 };
 const cases = [
-  ['within budget', 'ok.html', both, 0, /PASS .*ok\.html top: own \d+\/20000 bytes, 2 media/],
-  ['too large resource', 'large.html', ['/log/large.png'], 1, /OVER .*large\.html top: own \d+\/20000 bytes[\s\S]*own bytes \d+ > budget 20000/],
-  ['missing image', 'missing.html', ['/log/gone.png'], 2, /BROKEN .*missing\.html top[\s\S]*\/log\/gone\.png: HTTP 404/],
-  ['aborted transfer', 'aborted.html', ['/log/cut.png'], 2, /BROKEN .*aborted\.html top[\s\S]*\/log\/cut\.png: net::ERR_/],
-  ['early iframe', 'iframe.html', both, 1, /OVER .*iframe\.html top[\s\S]*YouTube requests before activation: https:\/\/www\.youtube-nocookie\.com\/embed\/fixture/],
-  ['missing phase', 'no-phase.html', both, 2, /BROKEN .*no-phase\.html: cards-visible phase/],
+  ['within budget', 'ok.html', phases(both), 0, /PASS .*ok\.html top: own \d+\/20000 bytes, 2 media/],
+  ['too large resource', 'large.html', phases(['/log/large.png']), 1, /OVER .*large\.html top: own \d+\/20000 bytes[\s\S]*own bytes \d+ > budget 20000/],
+  ['missing image', 'missing.html', phases(['/log/gone.png']), 2, /BROKEN .*missing\.html top[\s\S]*\/log\/gone\.png: HTTP 404/],
+  ['aborted transfer', 'aborted.html', phases(['/log/cut.png']), 2, /BROKEN .*aborted\.html top[\s\S]*\/log\/cut\.png: net::ERR_/],
+  ['early iframe', 'iframe.html', phases(both), 1, /OVER .*iframe\.html top[\s\S]*YouTube requests before activation: https:\/\/www\.youtube-nocookie\.com\/embed\/fixture/],
+  ['missing phase', 'no-phase.html', phases(both), 2, /BROKEN .*no-phase\.html: cards-visible phase/],
+  ['dynamic card rotated', 'dyn-rotated.html', phases(fixedOnly, latestDyn), 0, /PASS .*dyn-rotated\.html top: own \d+\/20000 bytes, 1 media[\s\S]*PASS .*dyn-rotated\.html cards-visible: own \d+\/20000 bytes, 2 media/],
+  ['dynamic card eager at top', 'dyn-eager.html', phases(fixedOnly, latestDyn), 1, /OVER .*dyn-eager\.html top[\s\S]*unexpected media \/log\/card-v2\.png/],
+  ['dynamic card over max', 'dyn-over-max.html', phases(fixedOnly, { selector: '.latest img', max: 1 }), 1, /OVER .*dyn-over-max\.html cards-visible[\s\S]*dynamic media \.latest img count 2 > max 1/],
+  ['dynamic stray media', 'dyn-stray.html', phases(fixedOnly, latestDyn), 1, /OVER .*dyn-stray\.html cards-visible[\s\S]*unexpected media \/log\/stray\.png/],
+  ['dynamic card unfetched', 'dyn-unfetched.html', phases(fixedOnly, latestDyn), 1, /OVER .*dyn-unfetched\.html cards-visible[\s\S]*expected media not fetched \/log\/card-v2\.png/],
 ];
 const run = budget => new Promise(resolve => execFile(process.execPath,
   [new URL('media-network.mjs', import.meta.url).pathname, base, '--budget', budget],
   { timeout: 240000 }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr })));
 
 try {
-  for (const [name, path, media, expected, pattern] of cases) {
+  for (const [name, path, expectedPhases, expected, pattern] of cases) {
     const budget = join(directory, 'budget.json');
-    await writeFile(budget, JSON.stringify({ commit: 'fixture', pages: [{ path, scroll: '.latest', phases: phases(media) }] }));
+    await writeFile(budget, JSON.stringify({ commit: 'fixture', pages: [{ path, scroll: '.latest', phases: expectedPhases }] }));
     const { code, stdout, stderr } = await run(budget);
     assert.equal(code, expected, `${name}: exit ${code}\n${stderr}`);
     assert.match(stderr, pattern, `${name}\n${stderr}`);

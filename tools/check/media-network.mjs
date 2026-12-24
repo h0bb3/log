@@ -7,11 +7,13 @@
 //
 // Budget mode judges only deterministic things per page and phase: same-origin
 // bytes of completed responses, the exact set of same-origin images/media
-// fetched, and zero YouTube requests before activation. Third-party analytics
-// is reported separately and never decides pass/fail; wall-clock load time is
-// not judged. A failed, aborted or unfinished same-origin transfer, an HTTP
-// error or a missing measurement phase makes the run BROKEN (exit 2) instead
-// of counting as less traffic; a budget overrun exits 1.
+// fetched (fixed `media`, plus any phase `dynamicMedia` selector up to `max`
+// such as the rotating recent-post cards in `cards-visible`), and zero YouTube
+// requests before activation. Third-party analytics is reported separately and
+// never decides pass/fail; wall-clock load time is not judged. A failed,
+// aborted or unfinished same-origin transfer, an HTTP error or a missing
+// measurement phase makes the run BROKEN (exit 2) instead of counting as less
+// traffic; a budget overrun exits 1.
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -35,7 +37,7 @@ const youtubeHost = /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com|google
 const blockYoutube = '--host-resolver-rules=MAP *.youtube.com ~NOTFOUND, MAP youtube.com ~NOTFOUND, '
   + 'MAP *.youtube-nocookie.com ~NOTFOUND, MAP *.ytimg.com ~NOTFOUND, MAP *.googlevideo.com ~NOTFOUND';
 
-async function measure(path, scroll, phaseName) {
+async function measure(path, scroll, phaseName, dynamicSelectors = {}) {
   const browser = await puppeteer.launch({
     executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
     args: ['--disable-audio-output', ...(judged ? [blockYoutube] : [])],
@@ -82,9 +84,21 @@ async function measure(path, scroll, phaseName) {
       }
       throw new Error(`Network did not settle: ${JSON.stringify(requests.filter(r => !r.finished && !r.error))}`);
     };
-    const local = r => new URL(r.url).origin === origin;
-    const relative = r => { const u = new URL(r.url); return decodeURI(u.pathname) + u.search; };
-    const snapshot = phase => {
+    const localUrl = raw => { try { return new URL(raw).origin === origin; } catch { return false; } };
+    const relativeUrl = raw => { const u = new URL(raw); return decodeURI(u.pathname) + u.search; };
+    const local = r => localUrl(r.url);
+    const relative = r => relativeUrl(r.url);
+    const collectDynamic = async selector => {
+      if (!selector) return null;
+      const raw = await page.$$eval(selector, elements => elements.map(el =>
+        el.currentSrc || (el.getAttribute('src')?.trim() ? el.src : '')
+      ));
+      return {
+        count: raw.length,
+        media: [...new Set(raw.filter(u => u.startsWith('http') && localUrl(u)).map(relativeUrl))].sort(),
+      };
+    };
+    const snapshot = (phase, dynamic) => {
       const external = requests.filter(r => !local(r));
       const youtube = requests.filter(r => youtubeHost.test(new URL(r.url).hostname));
       const own = requests.filter(local);
@@ -94,6 +108,7 @@ async function measure(path, scroll, phaseName) {
         unfinished: requests.filter(r => !r.finished && !r.error).length,
         ownRequests: own.length, ownBytes: own.reduce((n, r) => n + (r.finished ? r.bytes : 0), 0),
         media: [...new Set(own.filter(r => r.type === 'image' || r.type === 'media').map(relative))].sort(),
+        ...(dynamic ? { dynamicCount: dynamic.count, dynamicMedia: dynamic.media } : {}),
         youtube: youtube.map(r => r.url),
         thirdParty: external.filter(r => !youtubeHost.test(new URL(r.url).hostname))
           .map(r => ({ url: r.url, bytes: r.bytes, status: r.status, error: r.error })),
@@ -104,10 +119,10 @@ async function measure(path, scroll, phaseName) {
     try {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await settle();
-      phases.push(snapshot('top'));
+      phases.push(snapshot('top', await collectDynamic(dynamicSelectors.top)));
       await page.$eval(scroll, element => element.scrollIntoView({ behavior: 'instant', block: 'center' }));
       await settle();
-      phases.push(snapshot(phaseName));
+      phases.push(snapshot(phaseName, await collectDynamic(dynamicSelectors[phaseName])));
     } catch (error) {
       if (!judged) throw error;
       return { url, phases, requests, failure: `${phases.length ? phaseName : 'top'} phase: ${error.message.split('\n')[0]}` };
@@ -117,14 +132,15 @@ async function measure(path, scroll, phaseName) {
 }
 
 const defaults = [
-  { path: '', scroll: '.latest', phase: 'cards-visible' },
+  { path: '', scroll: '.latest', phase: 'cards-visible',
+    dynamicMedia: { 'cards-visible': { selector: '.latest img', max: 3 } } },
   ...posts.map(path => ({ path, scroll: '.youtube-preview, iframe', phase: 'video-visible' })),
 ];
 
 if (!judged) {
   for (const path of args.includes('--home') ? [''] : posts) {
     const { url, phases, requests } = await measure(path, path ? '.youtube-preview, iframe' : '.latest', path ? 'video-visible' : 'cards-visible');
-    const compact = phases.map(({ ownRequests, ownBytes, media, youtube, thirdParty, broken, ...rest }) => rest);
+    const compact = phases.map(({ ownRequests, ownBytes, media, dynamicCount, dynamicMedia, youtube, thirdParty, broken, ...rest }) => rest);
     console.log(JSON.stringify({ url, profile: '390x844 DPR3, cold cache, 200 kB/s down, 150 ms RTT, CPU 4x', phases: compact, requests }));
   }
 } else if (baselineFile) {
@@ -134,13 +150,37 @@ if (!judged) {
   let commit = process.env.MEDIA_BUDGET_COMMIT;
   try { commit ||= execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { commit ||= 'unknown'; }
   const pages = [];
-  for (const { path, scroll, phase } of defaults) {
-    const result = await measure(path, scroll, phase);
+  for (const { path, scroll, phase, dynamicMedia } of defaults) {
+    const dynamicSelectors = Object.fromEntries(
+      Object.entries(dynamicMedia || {}).map(([name, config]) => [name, config.selector])
+    );
+    const result = await measure(path, scroll, phase, dynamicSelectors);
     const broken = result.failure || result.phases.flatMap(p => p.broken).join('; ');
     if (broken) { console.error(`BROKEN ${result.url}: ${broken}`); process.exit(2); }
-    pages.push({ path, scroll, phases: Object.fromEntries(result.phases.map(p => [p.phase, {
-      baselineBytes: p.ownBytes, budgetBytes: Math.ceil(p.ownBytes * (1 + headroom)), media: p.media,
-      youtubeRequests: 0 }])) });
+    const topMedia = new Set(result.phases[0]?.media || []);
+    const phaseEntries = {};
+    for (const p of result.phases) {
+      const dyn = dynamicMedia?.[p.phase];
+      if (dyn && typeof dyn.max === 'number' && p.dynamicCount > dyn.max) {
+        console.error(`BROKEN ${result.url} ${p.phase}: dynamic media ${dyn.selector} count ${p.dynamicCount} > max ${dyn.max}`);
+        process.exit(2);
+      }
+      const missingDyn = (p.dynamicMedia || []).filter(m => !p.media.includes(m));
+      if (missingDyn.length) {
+        console.error(`BROKEN ${result.url} ${p.phase}: dynamic media not fetched ${missingDyn.join(', ')}`);
+        process.exit(2);
+      }
+      const dynSet = new Set(p.dynamicMedia || []);
+      const fixedMedia = dyn ? p.media.filter(m => topMedia.has(m) || !dynSet.has(m)) : p.media;
+      phaseEntries[p.phase] = {
+        baselineBytes: p.ownBytes,
+        budgetBytes: Math.ceil(p.ownBytes * (1 + headroom)),
+        media: fixedMedia,
+        ...(dyn ? { dynamicMedia: dyn } : {}),
+        youtubeRequests: 0,
+      };
+    }
+    pages.push({ path, scroll, phases: phaseEntries });
   }
   await writeFile(baselineFile, JSON.stringify({ commit, base, profile, headroom, pages }, null, 2) + '\n');
   console.log(`Wrote ${baselineFile} for ${commit}`);
@@ -150,7 +190,11 @@ if (!judged) {
   let overruns = 0, broken = 0;
   for (const { path, scroll, phases: expected } of budget.pages) {
     const names = Object.keys(expected);
-    const result = await measure(path, scroll, names[1]);
+    const dynamicSelectors = Object.fromEntries(
+      Object.entries(expected).filter(([, limits]) => limits.dynamicMedia?.selector)
+        .map(([name, limits]) => [name, limits.dynamicMedia.selector])
+    );
+    const result = await measure(path, scroll, names[1], dynamicSelectors);
     const entry = { url: result.url, phases: [] };
     if (result.failure) { entry.broken = [result.failure]; broken++; }
     for (const name of names) {
@@ -159,8 +203,16 @@ if (!judged) {
       if (!actual) { if (!result.failure) { entry.broken = [...(entry.broken || []), `missing ${name} phase`]; broken++; } continue; }
       const problems = [];
       if (actual.ownBytes > limits.budgetBytes) problems.push(`own bytes ${actual.ownBytes} > budget ${limits.budgetBytes} (baseline ${limits.baselineBytes})`);
-      const extra = actual.media.filter(m => !limits.media.includes(m));
-      const missing = limits.media.filter(m => !actual.media.includes(m));
+      const dyn = limits.dynamicMedia;
+      let expectedMedia = limits.media;
+      if (dyn) {
+        if (typeof dyn.max === 'number' && actual.dynamicCount > dyn.max) {
+          problems.push(`dynamic media ${dyn.selector} count ${actual.dynamicCount} > max ${dyn.max}`);
+        }
+        expectedMedia = [...new Set([...limits.media, ...(actual.dynamicMedia || [])])].sort();
+      }
+      const extra = actual.media.filter(m => !expectedMedia.includes(m));
+      const missing = expectedMedia.filter(m => !actual.media.includes(m));
       if (extra.length) problems.push(`unexpected media ${extra.join(', ')}`);
       if (missing.length) problems.push(`expected media not fetched ${missing.join(', ')}`);
       if (actual.youtubeRequests > limits.youtubeRequests) problems.push(`YouTube requests before activation: ${actual.youtube.join(', ')}`);
