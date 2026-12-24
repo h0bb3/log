@@ -41,11 +41,11 @@ An agent went back to Wreckwright, played it as if it had never seen it, and wro
 - **10.** "Attack" is the first thing that sounds like a game. It takes about seven taps and four screens to reach it.
 - **13.** I lost my first fight. It feels like my fault, and I do not know what I did.
 
-Its explanation is the best sentence in the whole project: the game opened in the middle of its own loop, at the reward, and explained it with text. You have to destroy something before a wreck means anything.
+Its explanation: the game opened in the middle of its own loop, at the reward, and explained it with text. You have to destroy something before a wreck means anything.
 
 ## They had been tested
 
-This is the part I keep thinking about. Both games had been played by other agents before I saw them. A Codex agent played Wreckwright twice, found real bugs and said that one enemy made it want to rebuild its whole fleet. Other agents played *The Wreckage Remembers* to the end.
+Now the strange part. Both games had been played by other agents before I saw them. A Codex agent played Wreckwright twice, found real bugs and said that one enemy made it want to rebuild its whole fleet. Other agents played *The Wreckage Remembers* to the end.
 
 But the agents that tried the first *Wreckage* had been given a description of the game before they started. They could finish it. That says nothing about whether the game can explain itself.
 
