@@ -621,7 +621,7 @@ async function checkTagsSearch() {
       const test = await open({ width: 390, url: tagsURL, touch: true, scheme, reducedMotion: true });
       const { page } = test;
       await checkCoarseTargets(page, `390px ${scheme}`, { checkBaseline: true });
-      // Focus ring still hugs the text box, not the expanded touch target.
+      // Focus ring stays tight around the text (no touch-target padding inflating the link box).
       for (const id of [wrappedId, inlineId]) {
         const sel = `#${id} .tag-search`;
         await page.evaluate(id => document.querySelector(`#${id} .tag-head`).scrollIntoView({ block: 'center', behavior: 'instant' }), id);
@@ -634,10 +634,17 @@ async function checkTagsSearch() {
           const el = document.querySelector(sel);
           const r = el.getBoundingClientRect();
           const s = getComputedStyle(el);
-          return { active: document.activeElement === el, outline: s.outlineStyle, width: parseFloat(s.outlineWidth), height: r.height };
+          return {
+            active: document.activeElement === el,
+            outline: s.outlineStyle,
+            width: parseFloat(s.outlineWidth),
+            offset: parseFloat(s.outlineOffset),
+            padY: parseFloat(s.paddingTop) + parseFloat(s.paddingBottom),
+            height: r.height,
+          };
         }, sel);
-        assert(focusBox.active && focusBox.outline !== 'none' && focusBox.width >= 2 && focusBox.height < 22,
-          `focus ring follows text on ${id} (${scheme}): ${JSON.stringify(focusBox)}`);
+        assert(focusBox.active && focusBox.outline !== 'none' && focusBox.width >= 2 && focusBox.offset <= 3.1 && focusBox.padY === 0 && focusBox.height < 22,
+          `focus outline stays snug around text box on ${id} (${scheme}): ${JSON.stringify(focusBox)}`);
         if (shots) await page.screenshot({ path: `${shots}/tags-touch-${id}-390-${scheme}.png` });
       }
       // 320px at 200% browser text in light and dark schemes.
@@ -727,7 +734,7 @@ async function checkTagsSearch() {
       await test.context.close();
     }
 
-    // 200% browser text across 320, 390 and 721-940 px (wrapped menu widths).
+    // 200% browser text across wrapped two-row mobile widths (320, 390 px) and compact single-row widths (721-940 px).
     for (const [widths, touch] of [[[320, 390], true], [[721, 754, 768, 912, 940], false]]) {
       const test = await open({ width: widths[0], url: tagsURL, touch, reducedMotion: true });
       const { page } = test;
