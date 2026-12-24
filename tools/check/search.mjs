@@ -22,12 +22,16 @@ const fixture = process.env.SEARCH_FIXTURE_INDEX ? JSON.parse(await readFile(pro
 const shots = process.env.SEARCH_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
-async function open({ width = 390, js = true, data = null, fault = null, url = searchURL } = {}) {
+async function open({ width = 390, js = true, data = null, fault = null, url = searchURL, touch = false, scheme = null, reducedMotion = false } = {}) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   const requests = [], errors = [];
   let indexRequests = 0;
-  await page.setViewport({ width, height: 844 });
+  await page.setViewport({ width, height: 844, isMobile: touch, hasTouch: touch });
+  const features = [];
+  if (scheme) features.push({ name: 'prefers-color-scheme', value: scheme });
+  if (reducedMotion) features.push({ name: 'prefers-reduced-motion', value: 'reduce' });
+  if (features.length) await page.emulateMediaFeatures(features);
   await page.setJavaScriptEnabled(js);
   await page.setRequestInterception(true);
   page.on('pageerror', error => errors.push(error.message));
@@ -496,7 +500,248 @@ async function checkTagsSearch() {
     test.checkRequests();
     await test.context.close();
   }
-  console.log(`PASS tags search: ${multiTag} (${multiPosts.length}), ${hyphenTag} (${hyphenPosts.length}, q=${hyphenWord}), single ${singleTag} omitted, 320px/200%, focus, Back, no-JS and one index fetch`);
+
+  // 4. Coarse-pointer touch target on .tag-search (t976): larger hit area via ::after without
+  //    increasing row height, moving text, covering h2/first post or expanding the focus ring.
+  {
+    const wrappedId = 'neural-rendering', inlineId = 'code-quality';
+    const measureGroup = (page, id) => page.evaluate(id => {
+      const group = document.getElementById(id);
+      const head = group.querySelector('.tag-head');
+      const h2 = head.querySelector('h2');
+      const link = head.querySelector('.tag-search');
+      const post = group.querySelector('.list a');
+      const hr = h2.getBoundingClientRect(), lr = link.getBoundingClientRect(), pr = post.getBoundingClientRect();
+      const headRect = head.getBoundingClientRect();
+      const after = getComputedStyle(link, '::after');
+      return {
+        coarse: matchMedia('(pointer: coarse)').matches,
+        wrapped: lr.top >= hr.bottom - 1,
+        headHeight: headRect.height,
+        linkTop: lr.top, linkLeft: lr.left, linkWidth: lr.width, linkHeight: lr.height,
+        postTop: pr.top,
+        afterContent: after.content,
+      };
+    }, id);
+    const fineTest = await open({ width: 390, url: tagsURL, touch: false });
+    const fineBaseline = {
+      [wrappedId]: await measureGroup(fineTest.page, wrappedId),
+      [inlineId]: await measureGroup(fineTest.page, inlineId),
+    };
+    assert.equal(fineBaseline[wrappedId].coarse, false, 'fine pointer does not match pointer: coarse');
+    assert.equal(fineBaseline[wrappedId].wrapped, true, `${wrappedId} wraps at 390px`);
+    assert.equal(fineBaseline[inlineId].wrapped, false, `${inlineId} sits on one row at 390px`);
+    assert.equal(fineBaseline[wrappedId].afterContent, 'none', 'no touch-target ::after on fine pointer');
+    assert.equal(fineBaseline[inlineId].afterContent, 'none', 'no touch-target ::after on fine pointer');
+    fineTest.checkRequests();
+    await fineTest.context.close();
+
+    const checkCoarseTargets = async (page, label, { checkBaseline = false } = {}) => {
+      const report = await page.evaluate((wrappedId, inlineId) => {
+        const errors = [];
+        if (!matchMedia('(pointer: coarse)').matches) errors.push('expected pointer: coarse');
+        if (document.documentElement.scrollWidth > innerWidth) {
+          errors.push(`overflow ${document.documentElement.scrollWidth} > ${innerWidth}`);
+        }
+        const details = {};
+        for (const group of document.querySelectorAll('.tag-group')) {
+          const h2 = group.querySelector('.tag-head h2');
+          const link = group.querySelector('.tag-search');
+          const post = group.querySelector('.list a');
+          if (!link) continue;
+          const hr = h2.getBoundingClientRect();
+          const lr = link.getBoundingClientRect();
+          const pr = post.getBoundingClientRect();
+          const after = getComputedStyle(link, '::after');
+          if (after.position !== 'absolute') {
+            errors.push(`${group.id} ::after position ${after.position}`);
+            continue;
+          }
+          const topOff = parseFloat(after.top), leftOff = parseFloat(after.left);
+          const ar = {
+            top: lr.top + topOff,
+            left: lr.left + leftOff,
+            right: lr.left + leftOff + parseFloat(after.width),
+            bottom: lr.top + topOff + parseFloat(after.height),
+            width: parseFloat(after.width),
+            height: parseFloat(after.height),
+          };
+          if (ar.height < Math.max(28, lr.height + 8)) errors.push(`${group.id} ::after height ${ar.height.toFixed(1)}px too small (link ${lr.height.toFixed(1)}px)`);
+          if (ar.left < -0.5 || ar.right > innerWidth + 0.5) errors.push(`${group.id} ::after outside viewport (${ar.left.toFixed(1)}..${ar.right.toFixed(1)} / ${innerWidth})`);
+          const overlaps = (a, b) => a.left < b.right - 0.1 && a.right > b.left + 0.1 && a.top < b.bottom - 0.1 && a.bottom > b.top + 0.1;
+          if (overlaps(ar, hr)) errors.push(`${group.id} ::after overlaps heading`);
+          if (overlaps(ar, pr)) errors.push(`${group.id} ::after overlaps first post`);
+          if (group.id === wrappedId || group.id === inlineId) {
+            details[group.id] = {
+              wrapped: lr.top >= hr.bottom - 1,
+              headHeight: group.querySelector('.tag-head').getBoundingClientRect().height,
+              linkTop: lr.top, linkLeft: lr.left, linkWidth: lr.width, linkHeight: lr.height,
+              postTop: pr.top, afterHeight: ar.height, afterWidth: ar.width,
+            };
+          }
+        }
+        return { errors, details };
+      }, wrappedId, inlineId);
+      assert.deepEqual(report.errors, [], `coarse touch targets ${label}`);
+      if (checkBaseline) {
+        for (const id of [wrappedId, inlineId]) {
+          const baseRow = fineBaseline[id], coarseRow = report.details[id];
+          assert(Math.abs(coarseRow.headHeight - baseRow.headHeight) <= 0.5, `${label} ${id} head height unchanged`);
+          assert(Math.abs(coarseRow.linkTop - baseRow.linkTop) <= 0.5, `${label} ${id} text top unchanged`);
+          assert(Math.abs(coarseRow.linkLeft - baseRow.linkLeft) <= 0.5, `${label} ${id} text left unchanged`);
+          assert(Math.abs(coarseRow.linkHeight - baseRow.linkHeight) <= 0.5, `${label} ${id} link box height unchanged (${coarseRow.linkHeight} vs ${baseRow.linkHeight})`);
+          assert(Math.abs(coarseRow.postTop - baseRow.postTop) <= 0.5, `${label} ${id} first post position unchanged`);
+        }
+      }
+      // Verify real elementFromPoint hit testing on both wrapped (neural-rendering) and inline (code-quality) tags.
+      for (const id of [wrappedId, inlineId]) {
+        await page.evaluate(id => document.querySelector(`#${id} .tag-head`).scrollIntoView({ block: 'center', behavior: 'instant' }), id);
+        const hitIssues = await page.evaluate(id => {
+          const group = document.getElementById(id);
+          const h2 = group.querySelector('.tag-head h2');
+          const link = group.querySelector('.tag-search');
+          const post = group.querySelector('.list a');
+          const hr = h2.getBoundingClientRect(), lr = link.getBoundingClientRect(), pr = post.getBoundingClientRect();
+          const issues = [];
+          const hit = (x, y) => document.elementFromPoint(x, y);
+          const midX = lr.left + lr.width / 2, midY = lr.top + lr.height / 2;
+          if (!link.contains(hit(midX, lr.top - 4))) issues.push('4px above text missed link');
+          if (!link.contains(hit(midX, lr.bottom + 4))) issues.push('4px below text missed link');
+          if (!link.contains(hit(lr.left - 5, midY))) issues.push('5px left of text missed link');
+          if (!link.contains(hit(lr.right + 5, midY))) issues.push('5px right of text missed link');
+          if (hit(hr.left + Math.min(20, hr.width / 2), hr.bottom - 1) !== h2) issues.push('heading bottom covered by link');
+          if (!post.contains(hit(pr.left + Math.min(20, pr.width / 2), pr.top + 1))) issues.push('first post top covered by link');
+          return issues;
+        }, id);
+        assert.deepEqual(hitIssues, [], `elementFromPoint ${label} #${id}`);
+      }
+    };
+
+    for (const scheme of ['light', 'dark']) {
+      const test = await open({ width: 390, url: tagsURL, touch: true, scheme, reducedMotion: true });
+      const { page } = test;
+      await checkCoarseTargets(page, `390px ${scheme}`, { checkBaseline: true });
+      // Focus ring still hugs the text box, not the expanded touch target.
+      for (const id of [wrappedId, inlineId]) {
+        const sel = `#${id} .tag-search`;
+        await page.evaluate(id => document.querySelector(`#${id} .tag-head`).scrollIntoView({ block: 'center', behavior: 'instant' }), id);
+        await page.focus(sel);
+        await page.keyboard.down('Shift');
+        await page.keyboard.press('Tab');
+        await page.keyboard.up('Shift');
+        await page.keyboard.press('Tab');
+        const focusBox = await page.evaluate(sel => {
+          const el = document.querySelector(sel);
+          const r = el.getBoundingClientRect();
+          const s = getComputedStyle(el);
+          return { active: document.activeElement === el, outline: s.outlineStyle, width: parseFloat(s.outlineWidth), height: r.height };
+        }, sel);
+        assert(focusBox.active && focusBox.outline !== 'none' && focusBox.width >= 2 && focusBox.height < 22,
+          `focus ring follows text on ${id} (${scheme}): ${JSON.stringify(focusBox)}`);
+        if (shots) await page.screenshot({ path: `${shots}/tags-touch-${id}-390-${scheme}.png` });
+      }
+      // 320px at 200% browser text in light and dark schemes.
+      const client = await page.createCDPSession();
+      await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      await page.setViewport({ width: 320, height: 844, isMobile: true, hasTouch: true });
+      await checkCoarseTargets(page, `320px 200% ${scheme}`);
+      await page.evaluate(id => document.querySelector(`#${id} .tag-head`).scrollIntoView({ block: 'center', behavior: 'instant' }), wrappedId);
+      if (shots) await page.screenshot({ path: `${shots}/tags-touch-320-200-${scheme}.png` });
+      // Reset to 390px 100% and verify a real tap 4px below the link text opens tag search.
+      if (scheme === 'light') {
+        await client.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+        await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+        await page.evaluate(id => document.querySelector(`#${id} .tag-head`).scrollIntoView({ block: 'center', behavior: 'instant' }), wrappedId);
+        const tapPoint = await page.$eval(`#${wrappedId} .tag-search`, el => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.bottom + 4 };
+        });
+        await Promise.all([
+          page.waitForNavigation({ waitUntil: 'networkidle2' }),
+          page.touchscreen.tap(tapPoint.x, tapPoint.y),
+        ]);
+        await ready(page);
+        assert.equal(new URL(page.url()).searchParams.get('tag'), wrappedId);
+      }
+      test.checkRequests();
+      await test.context.close();
+    }
+  }
+
+  // 5. Tag cloud anchor landing position (t977): lands just below the sticky header without
+  //    .year's extra 5rem scroll-margin, and stays clear of the wrapped menu at 200% text.
+  {
+    const verifyJump = async (page, label, standard, { checkTight = false, screenshot = null } = {}) => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.click('.tags.cloud a[href="#neural-rendering"]');
+      assert.equal(await page.evaluate(() => location.hash), '#neural-rendering', `${label}: hash updated`);
+      const pos = await page.evaluate(() => {
+        const head = document.querySelector('.site-head').getBoundingClientRect();
+        const group = document.getElementById('neural-rendering');
+        const gr = group.getBoundingClientRect();
+        const hr = group.querySelector('h2').getBoundingClientRect();
+        const prevH2 = group.previousElementSibling.querySelector('h2').getBoundingClientRect();
+        return {
+          headBottom: head.bottom,
+          groupTop: gr.top,
+          h2Top: hr.top,
+          prevH2Bottom: prevH2.bottom,
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          innerHeight,
+        };
+      });
+      assert(!pos.overflow, `${label}: no horizontal overflow`);
+      assert(pos.groupTop >= pos.headBottom + 5, `${label}: group top ${pos.groupTop.toFixed(1)}px clear of header ${pos.headBottom.toFixed(1)}px`);
+      assert(pos.h2Top >= pos.headBottom + 5 && pos.h2Top < pos.innerHeight, `${label}: h2 top ${pos.h2Top.toFixed(1)}px visible below header ${pos.headBottom.toFixed(1)}px`);
+      assert(Math.abs(pos.groupTop - 5 * standard) <= 2, `${label}: group lands at html 5rem (${5 * standard}px), got ${pos.groupTop.toFixed(1)}px`);
+      if (checkTight) {
+        assert(pos.groupTop <= pos.headBottom + 50, `${label}: group lands close below header (got ${(pos.groupTop - pos.headBottom).toFixed(1)}px gap)`);
+        assert(pos.prevH2Bottom <= pos.headBottom + 1, `${label}: previous tag heading stays above header (bottom ${pos.prevH2Bottom.toFixed(1)}px vs ${pos.headBottom.toFixed(1)}px)`);
+      }
+      if (shots && screenshot) await page.screenshot({ path: `${shots}/${screenshot}` });
+    };
+
+    for (const [width, touch, scheme, screenshot] of [
+      [390, true, 'light', 'tags-jump-390-light.png'],
+      [390, true, 'dark', 'tags-jump-390-dark.png'],
+      [1440, false, 'dark', 'tags-jump-1440-dark.png'],
+    ]) {
+      const test = await open({ width, url: tagsURL, touch, scheme, reducedMotion: true });
+      await verifyJump(test.page, `${width}px ${scheme}`, 16, { checkTight: true, screenshot });
+      test.checkRequests();
+      await test.context.close();
+    }
+
+    // Direct URL navigation with hash lands at the same position.
+    {
+      const test = await open({ width: 390, url: tagsURL + '#neural-rendering', touch: true, reducedMotion: true });
+      const pos = await test.page.evaluate(() => {
+        const head = document.querySelector('.site-head').getBoundingClientRect();
+        const group = document.getElementById('neural-rendering');
+        return { headBottom: head.bottom, groupTop: group.getBoundingClientRect().top, h2Top: group.querySelector('h2').getBoundingClientRect().top };
+      });
+      assert(pos.groupTop >= pos.headBottom + 5 && pos.groupTop <= pos.headBottom + 50,
+        `direct #neural-rendering lands just below header: ${JSON.stringify(pos)}`);
+      assert(pos.h2Top >= pos.headBottom + 5, `direct #neural-rendering h2 clear of header: ${JSON.stringify(pos)}`);
+      test.checkRequests();
+      await test.context.close();
+    }
+
+    // 200% browser text across 320, 390 and 721-940 px (wrapped menu widths).
+    for (const [widths, touch] of [[[320, 390], true], [[721, 754, 768, 912, 940], false]]) {
+      const test = await open({ width: widths[0], url: tagsURL, touch, reducedMotion: true });
+      const { page } = test;
+      const client = await page.createCDPSession();
+      await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      for (const width of widths) {
+        await page.setViewport({ width, height: 844, isMobile: touch, hasTouch: touch });
+        await verifyJump(page, `${width}px 200%`, 32);
+      }
+      test.checkRequests();
+      await test.context.close();
+    }
+  }
+  console.log(`PASS tags search: ${multiTag} (${multiPosts.length}), ${hyphenTag} (${hyphenPosts.length}, q=${hyphenWord}), single ${singleTag} omitted, 320px/200%, focus, Back, no-JS, coarse touch target, anchor jump and one index fetch`);
 }
 try {
   const corecad = actual.posts.find(post => post.url.endsWith('/corecad.html'));
