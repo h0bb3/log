@@ -3,7 +3,7 @@
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
-# Suites: search post-code (with post-anchors) post-images-viewer post-toc post-series (with
+# Suites: search post-code (with post-anchors) post-images-viewer (with project-images) post-toc post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
@@ -84,7 +84,10 @@ run() {
       CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" &&
       ANCHOR_SCREENSHOT_DIR="$out/anchors" node_suite post-anchors.mjs "$base" ;;
     post-anchors) ANCHOR_SCREENSHOT_DIR="$out" node_suite post-anchors.mjs "$base" ;;
-    post-images-viewer) VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" ;;
+    post-images-viewer)  # also the homepage's project tiles (t958): both check lazy image delivery and geometry
+      VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" &&
+      PROJECT_SCREENSHOT_DIR="$out/projects" node_suite project-images.mjs "$base" ;;
+    project-images) PROJECT_SCREENSHOT_DIR="$out" node_suite project-images.mjs "$base" ;;
     post-toc) TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" ;;
     post-series)  # also Read next: both are the article footer's navigation
       python3 "$check_dir/post-series.py" &&
