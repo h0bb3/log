@@ -7,8 +7,9 @@
 //
 // Budget mode judges only deterministic things per page and phase: same-origin
 // bytes of completed responses, the exact set of same-origin images/media
-// fetched (fixed `media`, plus any phase `dynamicMedia` selector up to `max`
-// such as the rotating recent-post cards in `cards-visible`), and zero YouTube
+// fetched (fixed `media`, plus `min` to `max` images from any phase
+// `dynamicMedia` selector such as the rotating recent-post cards in
+// `cards-visible`, never from another host), and zero YouTube
 // requests before activation. Third-party analytics is reported separately and
 // never decides pass/fail; wall-clock load time is not judged. A failed,
 // aborted or unfinished same-origin transfer, an HTTP error or a missing
@@ -96,6 +97,7 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}) {
       return {
         count: raw.length,
         media: [...new Set(raw.filter(u => u.startsWith('http') && localUrl(u)).map(relativeUrl))].sort(),
+        external: raw.filter(u => u.startsWith('http') && !localUrl(u)),
       };
     };
     const snapshot = (phase, dynamic) => {
@@ -108,7 +110,7 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}) {
         unfinished: requests.filter(r => !r.finished && !r.error).length,
         ownRequests: own.length, ownBytes: own.reduce((n, r) => n + (r.finished ? r.bytes : 0), 0),
         media: [...new Set(own.filter(r => r.type === 'image' || r.type === 'media').map(relative))].sort(),
-        ...(dynamic ? { dynamicCount: dynamic.count, dynamicMedia: dynamic.media } : {}),
+        ...(dynamic ? { dynamicCount: dynamic.count, dynamicMedia: dynamic.media, dynamicExternal: dynamic.external } : {}),
         youtube: youtube.map(r => r.url),
         thirdParty: external.filter(r => !youtubeHost.test(new URL(r.url).hostname))
           .map(r => ({ url: r.url, bytes: r.bytes, status: r.status, error: r.error })),
@@ -131,16 +133,28 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}) {
   } finally { await browser.close(); }
 }
 
+// Own bytes exclude other hosts, so an external card would escape the budget;
+// without `min`, losing every card would only look like a smaller transfer.
+function dynamicProblems(dyn, phase) {
+  if (!dyn) return [];
+  const { dynamicCount: count, dynamicExternal: external } = phase;
+  const problems = [];
+  if (count > dyn.max) problems.push(`dynamic media ${dyn.selector} count ${count} > max ${dyn.max}`);
+  if (count < dyn.min) problems.push(`dynamic media ${dyn.selector} count ${count} < min ${dyn.min}`);
+  if (external.length) problems.push(`dynamic media from another host ${external.join(', ')}`);
+  return problems;
+}
+
 const defaults = [
   { path: '', scroll: '.latest', phase: 'cards-visible',
-    dynamicMedia: { 'cards-visible': { selector: '.latest img', max: 3 } } },
+    dynamicMedia: { 'cards-visible': { selector: '.latest img', min: 1, max: 3 } } },
   ...posts.map(path => ({ path, scroll: '.youtube-preview, iframe', phase: 'video-visible' })),
 ];
 
 if (!judged) {
   for (const path of args.includes('--home') ? [''] : posts) {
     const { url, phases, requests } = await measure(path, path ? '.youtube-preview, iframe' : '.latest', path ? 'video-visible' : 'cards-visible');
-    const compact = phases.map(({ ownRequests, ownBytes, media, dynamicCount, dynamicMedia, youtube, thirdParty, broken, ...rest }) => rest);
+    const compact = phases.map(({ ownRequests, ownBytes, media, dynamicCount, dynamicMedia, dynamicExternal, youtube, thirdParty, broken, ...rest }) => rest);
     console.log(JSON.stringify({ url, profile: '390x844 DPR3, cold cache, 200 kB/s down, 150 ms RTT, CPU 4x', phases: compact, requests }));
   }
 } else if (baselineFile) {
@@ -161,8 +175,9 @@ if (!judged) {
     const phaseEntries = {};
     for (const p of result.phases) {
       const dyn = dynamicMedia?.[p.phase];
-      if (dyn && typeof dyn.max === 'number' && p.dynamicCount > dyn.max) {
-        console.error(`BROKEN ${result.url} ${p.phase}: dynamic media ${dyn.selector} count ${p.dynamicCount} > max ${dyn.max}`);
+      const problems = dynamicProblems(dyn, p);
+      if (problems.length) {
+        console.error(`BROKEN ${result.url} ${p.phase}: ${problems.join('; ')}`);
         process.exit(2);
       }
       const missingDyn = (p.dynamicMedia || []).filter(m => !p.media.includes(m));
@@ -206,9 +221,7 @@ if (!judged) {
       const dyn = limits.dynamicMedia;
       let expectedMedia = limits.media;
       if (dyn) {
-        if (typeof dyn.max === 'number' && actual.dynamicCount > dyn.max) {
-          problems.push(`dynamic media ${dyn.selector} count ${actual.dynamicCount} > max ${dyn.max}`);
-        }
+        problems.push(...dynamicProblems(dyn, actual));
         expectedMedia = [...new Set([...limits.media, ...(actual.dynamicMedia || [])])].sort();
       }
       const extra = actual.media.filter(m => !expectedMedia.includes(m));
