@@ -2,6 +2,12 @@
   const prose = document.querySelector('article.post > .prose');
   if (!prose) return;
 
+  const updates = [];
+  const updateByPre = new WeakMap();
+  const observer = 'ResizeObserver' in window
+    ? new ResizeObserver(entries => entries.forEach(entry => updateByPre.get(entry.target)?.()))
+    : null;
+
   prose.querySelectorAll('pre').forEach(pre => {
     if (pre.closest('.post-code, .cmp, .youtube-preview, .comments, nav, aside')) return;
     const code = pre.querySelector('code') || pre;
@@ -18,16 +24,45 @@
     const label = document.createElement('span');
     label.className = 'post-code-lang';
     if (language && !['plaintext', 'text', 'plain'].includes(language)) label.textContent = language;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = 'copy';
-    button.setAttribute('aria-label', 'Copy code');
     const status = document.createElement('span');
     status.className = 'post-code-status';
     status.setAttribute('role', 'status');
-    bar.append(label, status, button);
+    const actions = document.createElement('div');
+    actions.className = 'post-code-actions';
+    const wrap = document.createElement('button');
+    wrap.type = 'button';
+    wrap.className = 'post-code-wrap';
+    wrap.textContent = 'Wrap lines';
+    wrap.setAttribute('aria-pressed', 'false');
+    wrap.hidden = true;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'post-code-copy';
+    button.textContent = 'copy';
+    button.setAttribute('aria-label', 'Copy code');
+    actions.append(wrap, button);
+    bar.append(label, status, actions);
     pre.before(host);
     host.append(bar, pre);
+
+    const updateWrap = () => {
+      const wrapped = host.classList.contains('is-wrapped');
+      // Keep the button visible while wrapped so the reader can switch back.
+      wrap.hidden = !wrapped && pre.scrollWidth <= pre.clientWidth + 1;
+    };
+    updateByPre.set(pre, updateWrap);
+    updates.push(updateWrap);
+    updateWrap();
+    if (observer) observer.observe(pre);
+
+    wrap.addEventListener('click', () => {
+      const wasFocused = document.activeElement === wrap;
+      const wrapped = host.classList.toggle('is-wrapped');
+      wrap.setAttribute('aria-pressed', String(wrapped));
+      updateWrap();
+      if (wrap.hidden && wasFocused) button.focus({ preventScroll: true });
+    });
+
     let busy = false;
     let clearStatus;
 
@@ -62,4 +97,10 @@
       }
     });
   });
+
+  if (updates.length) {
+    const refresh = () => updates.forEach(fn => fn());
+    if (!observer) addEventListener('resize', refresh);
+    document.fonts?.ready?.then(refresh);
+  }
 })();
