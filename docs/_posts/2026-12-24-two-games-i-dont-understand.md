@@ -7,8 +7,8 @@ tags: [ai, agents, gamedev, aigamedev, webgl]
 image: assets/img/two-games-hero.jpg
 ---
 
-{% include youtube.html id="SKBf-Ay5IBM" title="I don't understand these two games my AI created. Do you?" poster="/assets/img/two-games-hero.jpg" width=1280 height=720 %}
-*The whole story in thirteen minutes.*
+{% include youtube.html id="TlSWkzgDaTw" title="I don't understand these two games my AI created. Do you?" poster="/assets/img/two-games-hero.jpg" width=1280 height=720 %}
+*The whole story in eleven minutes.*
 
 "While you were away", said the first screen of the game. Three clean cuts, one black hole, zero driven off.
 
@@ -70,4 +70,4 @@ The last small fixes in Wreckwright came after those tests. And every one of the
 
 So I'm asking. [Wreckwright](https://h0bb3.github.io/wreckwright/) and [The Wreckage Remembers](https://h0bb3.github.io/armada/wreckage/) work on a phone or a computer, no account needed. Can you figure them out? Tell me in the comments, here or under the video.
 
-*The games, the film and the first draft of this post were made by AI agents. The film's voice is a clone of mine, and the narrator is [Sir Avatar]({% post_url 2026-12-23-sir-avatar %}). His head builds on "Infinite, 3D Head Scan" by Lee Perry-Smith / I-R Entertainment ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), and the voice on Pocket TTS by Kyutai ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).*
+*The games, the film and the first draft of this post were made by AI agents. The film is narrated by [Sir Avatar]({% post_url 2026-12-23-sir-avatar %}), with a synthetic stock voice called Peter. His head builds on "Infinite, 3D Head Scan" by Lee Perry-Smith / I-R Entertainment ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), and the voice on Pocket TTS by Kyutai ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), from a LibriVox recording by Peter Yearsley (CC0), who is not involved.*
