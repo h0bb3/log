@@ -272,6 +272,11 @@ p, li { text-wrap: pretty; }
 .tags a::before { content: "#"; color: var(--deco); }
 .tags a:hover { color: var(--cyan); border-color: var(--cyan); }
 .tags small { margin-left: .3rem; }
+.tag-group { grid-template-columns: 1fr; gap: .35rem 0; }
+.tag-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; }
+.tag-head h2 { margin: 0; }
+.tag-search { font: .8rem/1.5 var(--mono); color: var(--muted); text-decoration: none; }
+.tag-search:hover { color: var(--accent); text-decoration: underline; }
 .page-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.5rem; }
 .page-head h1 { font: 800 clamp(2.4rem, 6vw, 4rem)/1 var(--mono); letter-spacing: -.05em; margin: 0; }
 /* 404: the missing address as a failed shell command */

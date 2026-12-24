@@ -9,8 +9,13 @@ title: Tags
 </section>
 <section class="wrap">
   {% for t in tags %}
-  <div class="year" id="{{ t[0] | slugify }}">
-    <h2>{{ t[0] }}</h2>
+  <div class="year tag-group" id="{{ t[0] | slugify }}">
+    <div class="tag-head">
+      <h2>{{ t[0] }}</h2>
+      {% if t[1].size >= 2 %}
+      <a class="tag-search" href="{{ '/search.html' | relative_url }}?tag={{ t[0] | url_encode }}">Search in {{ t[0] }}&nbsp;<span aria-hidden="true">→</span></a>
+      {% endif %}
+    </div>
     <ol class="list">
       {% for post in t[1] %}
       <li><a href="{{ post.url | relative_url }}"><span class="t">{{ post.title }}</span><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %Y" }}</time></a></li>

@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 const base = new URL(process.argv[2] || 'http://127.0.0.1:18769/log/');
 const indexURL = new URL('search-index.json', base).href;
 const searchURL = new URL('search.html', base).href;
+const tagsURL = new URL('tags.html', base).href;
 const actual = await (await fetch(indexURL)).json();
 assert.equal(actual.version, 1);
 assert(actual.posts.length > 10);
@@ -289,6 +290,214 @@ async function checkExcerpts(width) {
   await test.context.close();
   console.log(`PASS ${width}px: first match, long words, Unicode, ellipses, fallbacks and one index request`);
 }
+async function checkTagsSearch() {
+  const tagPosts = new Map();
+  for (const post of actual.posts) {
+    for (const tag of post.tags) {
+      if (!tagPosts.has(tag)) tagPosts.set(tag, []);
+      tagPosts.get(tag).push(post);
+    }
+  }
+  const bySize = [...tagPosts.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const [multiTag, multiPosts] = bySize.find(([, posts]) => posts.length >= 2) || [];
+  assert(multiTag, 'expected a tag with multiple posts');
+  const [singleTag] = bySize.find(([, posts]) => posts.length === 1) || [];
+  assert(singleTag, 'expected a tag with a single post');
+
+  // Pick a hyphenated multi-post tag and a word from one of its titles that narrows the tag's posts.
+  let hyphenTag, hyphenPosts, hyphenWord, hyphenTarget;
+  for (const [tag, posts] of bySize) {
+    if (!tag.includes('-') || posts.length < 2) continue;
+    for (const post of posts) {
+      const words = [...new Set((post.title.toLowerCase().match(/[a-z]{4,}/g) || []))];
+      const match = words.find(word => {
+        const hits = posts.filter(candidate =>
+          [candidate.title, candidate.description, candidate.text, ...candidate.tags].some(value => value.toLowerCase().includes(word)));
+        return hits.length >= 1 && hits.length < posts.length;
+      });
+      if (match) {
+        hyphenTag = tag;
+        hyphenPosts = posts;
+        hyphenWord = match;
+        hyphenTarget = post;
+        break;
+      }
+    }
+    if (hyphenTag) break;
+  }
+  assert(hyphenTag, 'expected a hyphenated tag with multiple posts and a narrowing query word');
+
+  const checkTagsLayout = async (page, label) => {
+    const issues = await page.evaluate(() => {
+      const errors = [];
+      if (document.documentElement.scrollWidth > innerWidth) {
+        errors.push(`overflow ${document.documentElement.scrollWidth} > ${innerWidth}`);
+      }
+      for (const group of document.querySelectorAll('.tag-group')) {
+        const h2 = group.querySelector('.tag-head h2');
+        const link = group.querySelector('.tag-search');
+        const firstPost = group.querySelector('.list a');
+        for (const node of [h2, link]) {
+          if (!node) continue;
+          const r = node.getBoundingClientRect();
+          if (r.left < -0.5 || r.right > innerWidth + 0.5) errors.push(`${group.id} ${node.tagName} outside viewport (${r.left}..${r.right} / ${innerWidth})`);
+        }
+        if (h2 && link) {
+          const hr = h2.getBoundingClientRect();
+          const lr = link.getBoundingClientRect();
+          const separated = lr.left >= hr.right - 1 || hr.left >= lr.right - 1 || lr.top >= hr.bottom - 1 || hr.top >= lr.bottom - 1;
+          if (!separated) errors.push(`${group.id} heading and search link overlap`);
+          if (firstPost) {
+            const pr = firstPost.getBoundingClientRect();
+            if (pr.top < lr.bottom - 1) errors.push(`${group.id} search link overlaps first post`);
+          }
+        }
+      }
+      return errors;
+    });
+    assert.deepEqual(issues, [], `tags layout ${label}`);
+  };
+
+  let multiId, hyphenId;
+  // 1. Desktop tags page: verify links, single-post omission, cloud/anchors, focus, multi-post tag search and Back.
+  {
+    const test = await open({ width: 1440, url: tagsURL });
+    const { page } = test;
+    assert.equal(test.count(), 0, 'tags page does not fetch search-index.json');
+    const summary = await page.evaluate(() => {
+      const cloud = [...document.querySelectorAll('.tags.cloud a')].map(a => a.getAttribute('href'));
+      const groups = [...document.querySelectorAll('.tag-group')].map(group => {
+        const h2 = group.querySelector('.tag-head h2');
+        const links = [...group.querySelectorAll('.tag-search')];
+        return {
+          id: group.id,
+          tag: h2?.textContent.trim() || '',
+          postCount: group.querySelectorAll('.list > li > a').length,
+          searchLinks: links.map(a => ({ href: a.href, text: a.textContent.trim() })),
+        };
+      });
+      return { cloud, groups };
+    });
+    assert(summary.groups.length === tagPosts.size, `tags page has ${summary.groups.length} groups, expected ${tagPosts.size}`);
+    for (const group of summary.groups) {
+      assert(summary.cloud.includes('#' + group.id), `cloud links to #${group.id}`);
+      const expectedPosts = tagPosts.get(group.tag);
+      assert(expectedPosts, `unknown tag ${group.tag} on tags page`);
+      assert.equal(group.postCount, expectedPosts.length, `post count for ${group.tag}`);
+      if (group.postCount >= 2) {
+        assert.equal(group.searchLinks.length, 1, `expected one search link for ${group.tag}`);
+        const target = new URL(group.searchLinks[0].href);
+        assert.equal(target.origin + target.pathname, searchURL);
+        assert.equal(target.searchParams.get('tag'), group.tag);
+        assert(group.searchLinks[0].text.startsWith(`Search in ${group.tag}`), group.searchLinks[0].text);
+      } else {
+        assert.equal(group.searchLinks.length, 0, `single-post tag ${group.tag} has no search link`);
+      }
+    }
+    const singleGroup = summary.groups.find(g => g.tag === singleTag);
+    assert.equal(singleGroup.postCount, 1);
+    assert.equal(singleGroup.searchLinks.length, 0, `single-post tag ${singleTag} has no extra search link`);
+    multiId = summary.groups.find(g => g.tag === multiTag).id;
+    hyphenId = summary.groups.find(g => g.tag === hyphenTag).id;
+    await checkTagsLayout(page, '1440px');
+    // Tag cloud anchor jump still targets the tag section.
+    await page.click(`.tags.cloud a[href="#${multiId}"]`);
+    assert.equal(await page.evaluate(() => location.hash), '#' + multiId);
+    // Keyboard focus and navigation from multi-post tag heading to prefiltered search.
+    const multiSelector = `#${multiId} .tag-search`;
+    await page.focus(multiSelector);
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('Tab');
+    await page.keyboard.up('Shift');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(sel => document.activeElement === document.querySelector(sel), multiSelector), true);
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
+    await page.evaluate(id => document.getElementById(id).scrollIntoView({ behavior: 'instant' }), multiId);
+    if (shots) await page.screenshot({ path: `${shots}/tags-1440.png` });
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.keyboard.press('Enter')]);
+    await ready(page);
+    assert.equal(new URL(page.url()).searchParams.get('tag'), multiTag);
+    assert.equal(await page.$eval('#search-tag', el => el.value), multiTag);
+    assert.equal((await titles(page)).length, multiPosts.length);
+    assert.equal(await page.$eval('#search-status', el => el.textContent), `${multiPosts.length} posts tagged “${multiTag}”.`);
+    assert.equal(test.count(), 1, 'exactly one index request after following a tag search link');
+    await page.goBack({ waitUntil: 'networkidle2' });
+    assert.equal(new URL(page.url()).pathname, new URL(tagsURL).pathname);
+    assert.equal(test.count(), 1, 'returning to tags page does not fetch search-index.json');
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 2. Mobile 390px + 320px/200% text + focus + hyphenated tag + free-text search + Back to Tags.
+  {
+    const test = await open({ width: 390, url: tagsURL });
+    const { page } = test;
+    assert.equal(test.count(), 0);
+    await checkTagsLayout(page, '390px');
+    const hyphenSelector = `#${hyphenId} .tag-search`;
+    await page.evaluate(id => document.getElementById(id).scrollIntoView({ behavior: 'instant' }), hyphenId);
+    if (shots) await page.screenshot({ path: `${shots}/tags-390.png` });
+    // 320 px with 200% browser text and visible focus on the hyphenated tag's search link.
+    const client = await page.createCDPSession();
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    await page.setViewport({ width: 320, height: 844 });
+    await checkTagsLayout(page, '320px 200%');
+    await page.focus(hyphenSelector);
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('Tab');
+    await page.keyboard.up('Shift');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(sel => document.activeElement === document.querySelector(sel), hyphenSelector), true);
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
+    await page.evaluate(id => document.getElementById(id).scrollIntoView({ behavior: 'instant' }), hyphenId);
+    if (shots) await page.screenshot({ path: `${shots}/tags-320-200.png` });
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+    await page.setViewport({ width: 390, height: 844 });
+    // Follow the hyphenated tag search link, then narrow with free text and navigate Back to Tags.
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click(hyphenSelector)]);
+    await ready(page);
+    assert.equal(new URL(page.url()).searchParams.get('tag'), hyphenTag);
+    assert.equal(await page.$eval('#search-tag', el => el.value), hyphenTag);
+    assert.equal((await titles(page)).length, hyphenPosts.length);
+    assert.equal(await page.$eval('#search-status', el => el.textContent), `${hyphenPosts.length} posts tagged “${hyphenTag}”.`);
+    assert.equal(test.count(), 1);
+    await submitQuery(page, hyphenWord);
+    assert.equal(new URL(page.url()).searchParams.get('tag'), hyphenTag);
+    assert.equal(new URL(page.url()).searchParams.get('q'), hyphenWord);
+    assert.equal(await page.$eval('#search-tag', el => el.value), hyphenTag);
+    const narrowedHrefs = await page.$$eval('#search-results h2 a', nodes => nodes.map(a => a.href));
+    const allowedHrefs = new Set(hyphenPosts.map(post => new URL(post.url, base).href));
+    assert(narrowedHrefs.length >= 1 && narrowedHrefs.length < hyphenPosts.length, `expected narrowed results for ${hyphenWord} in ${hyphenTag}`);
+    assert(narrowedHrefs.every(href => allowedHrefs.has(href)), 'all narrowed results stay inside the selected tag');
+    assert(narrowedHrefs.includes(new URL(hyphenTarget.url, base).href), 'narrowed results include expected post');
+    assert.equal(test.count(), 1, 'free-text search within tag reuses the single index fetch');
+    await page.goBack();
+    assert.equal(await page.$eval('#search-query', el => el.value), '');
+    assert.equal(await page.$eval('#search-tag', el => el.value), hyphenTag);
+    assert.equal((await titles(page)).length, hyphenPosts.length);
+    await page.goBack({ waitUntil: 'networkidle2' });
+    assert.equal(new URL(page.url()).pathname, new URL(tagsURL).pathname);
+    assert.equal(test.count(), 1);
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 3. Tags page works without JavaScript and never requests search-index.json.
+  {
+    const test = await open({ js: false, url: tagsURL });
+    const { page } = test;
+    assert.equal(test.count(), 0);
+    await page.focus(`#${hyphenId} .tag-search`);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.keyboard.press('Enter')]);
+    assert.equal(new URL(page.url()).pathname, new URL(searchURL).pathname);
+    assert.equal(new URL(page.url()).searchParams.get('tag'), hyphenTag);
+    assert.equal(await page.$eval('form', el => getComputedStyle(el).display), 'none');
+    assert.equal(test.count(), 0);
+    test.checkRequests();
+    await test.context.close();
+  }
+  console.log(`PASS tags search: ${multiTag} (${multiPosts.length}), ${hyphenTag} (${hyphenPosts.length}, q=${hyphenWord}), single ${singleTag} omitted, 320px/200%, focus, Back, no-JS and one index fetch`);
+}
 try {
   const corecad = actual.posts.find(post => post.url.endsWith('/corecad.html'));
   const chosenTag = corecad.tags[0];
@@ -376,6 +585,7 @@ try {
   }
   for (const width of [390, 1440]) await checkExcerpts(width);
   await checkSorting();
+  await checkTagsSearch();
   for (const fault of ['http', 'json', 'schema', 'abort']) {
     const test = await open({ fault, url: searchURL + '?q=corecad' });
     const { page } = test;
