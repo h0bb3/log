@@ -286,6 +286,37 @@ try {
     assert.equal(rougeStillWrapped.wrapped, true, `${label}: #rouge stays wrapped when #long unwraps`);
     assert.equal(rougeStillWrapped.ariaPressed, 'true');
 
+    // Touch tap ON -> OFF must not leave sticky hover colour or border from log.css's `.prose button:hover:not(:disabled)`.
+    if (input === 'touch') {
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
+        await waitForResizeSettled(page);
+        const readLook = sel => page.$eval(sel, el => {
+          const s = getComputedStyle(el);
+          return { color: s.color, border: s.borderTopColor, bg: s.backgroundColor };
+        });
+        const wrapSel = '.post-code:has(#long) .post-code-wrap';
+        const copySel = '.post-code:has(#long) .post-code-copy';
+        await page.mouse.move(0, 0);
+        const beforeWrap = await readLook(wrapSel);
+        const beforeCopy = await readLook(copySel);
+        await toggleWrap(page, '#long', 'touch');
+        await waitForResizeSettled(page);
+        const onWrap = await readLook(wrapSel);
+        assert.notDeepEqual(onWrap, beforeWrap, `touch ${scheme}: pressed Wrap lines looks distinct`);
+        await toggleWrap(page, '#long', 'touch');
+        await waitForResizeSettled(page);
+        const offWrap = await readLook(wrapSel);
+        assert.deepEqual(offWrap, beforeWrap, `touch ${scheme}: Wrap lines returns to unpressed look after tap off`);
+        const copyBtn = await findBarButton(page, '#long', '.post-code-copy');
+        const cbox = await copyBtn.boundingBox();
+        await page.touchscreen.tap(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2);
+        await waitForResizeSettled(page);
+        assert.deepEqual(await readLook(copySel), beforeCopy, `touch ${scheme}: copy keeps unpressed look after tap`);
+      }
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+    }
+
     await verifyVerbatimCopy(page, '#long', longBefore.text);
     assert.deepEqual(errors, []);
     console.log(`PASS wrap (${label}): #long + Rouge independent, syntax colors, post-scroll tabindex, verbatim copy & manual Ctrl+C`);
@@ -431,6 +462,20 @@ try {
     assert.match(await page.$eval('.post-code-status', el => el.textContent), /Code selected.*Copy command/);
     await page.keyboard.press('Tab');
     assert(await page.evaluate(() => document.activeElement.matches('.post-code-bar button')));
+    // Wrapping, falling back to selectCode() (temporary tabindex=-1), then unwrapping must let post-scroll.js restore tabindex=0.
+    await toggleWrap(page, '#long', 'click');
+    await waitForResizeSettled(page);
+    assert.equal((await blockState(page, '#long')).tabindex, null, `${mode}: wrapped #long drops scroll tabindex`);
+    await clickCopy(page, '#long');
+    await page.waitForFunction(() => document.activeElement.id === 'long');
+    assert.equal(await page.$eval('#long', el => el.getAttribute('tabindex')), '-1');
+    await toggleWrap(page, '#long', 'click');
+    await waitForResizeSettled(page);
+    const restoredLong = await blockState(page, '#long');
+    assert.equal(restoredLong.wrapped, false);
+    assert.equal(restoredLong.overflows, true);
+    assert.equal(restoredLong.tabindex, '0', `${mode}: post-scroll restores tabindex=0 after denied copy + unwrap`);
+    assert.equal(restoredLong.scrollFocus, true);
     assert.deepEqual(errors, []);
     console.log(`PASS ${mode}: selection contains only code, manual instructions, focus and onward Tab`);
     await page.close();

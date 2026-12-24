@@ -55,7 +55,16 @@
     updateWrap();
     if (observer) observer.observe(pre);
 
+    let addedFocus = false;
+    function clearCopyFocus() {
+      if (!addedFocus) return;
+      addedFocus = false;
+      if (pre.getAttribute('tabindex') === '-1') pre.removeAttribute('tabindex');
+    }
+    pre.addEventListener('blur', clearCopyFocus);
+
     wrap.addEventListener('click', () => {
+      clearCopyFocus();
       const wasFocused = document.activeElement === wrap;
       const wrapped = host.classList.toggle('is-wrapped');
       wrap.setAttribute('aria-pressed', String(wrapped));
@@ -68,7 +77,7 @@
 
     function selectCode() {
       // Focusing the pre gives keyboard users a stable place to copy from.
-      if (!pre.hasAttribute('tabindex')) pre.tabIndex = -1;
+      if (!pre.hasAttribute('tabindex')) { pre.tabIndex = -1; addedFocus = true; }
       pre.focus({ preventScroll: true });
       const range = document.createRange();
       range.selectNodeContents(code);
