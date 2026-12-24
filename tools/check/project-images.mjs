@@ -43,7 +43,19 @@ try {
     }));
     const before = await geometry();
     assert.equal(before.length, 5);
-    if (!baseline) assert.equal(await page.$$eval('.bento a', links => links.filter(link => /cliffwing|wingsuit/i.test(link.href + link.textContent)).length), 0, 'unpublished Cliffwing has no project link');
+    if (!baseline) {
+      assert.equal(await page.$$eval('.bento a', links => links.filter(link => /cliffwing|wingsuit/i.test(link.href + link.textContent)).length), 0, 'unpublished Cliffwing has no project link');
+      const liveStat = await page.$$eval('.hero .stats li', items => {
+        const item = items.find(li => {
+          const label = [...li.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+          return /^live$/i.test(label);
+        });
+        return item ? item.querySelector('b')?.textContent.trim() : null;
+      });
+      assert.equal(liveStat, String(before.length), `hero live count (${liveStat}) must match visible project tiles (${before.length})`);
+      const liveCards = await page.$$eval('.bento .tile .live', els => els.length);
+      assert.equal(liveCards, before.length, `visible Live project badges (${liveCards}) must match project tiles (${before.length})`);
+    }
     released = true;
     await Promise.all(pending.map(request => request.continue()));
     const selected = [];

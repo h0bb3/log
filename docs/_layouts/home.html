@@ -8,9 +8,10 @@ layout: default
     <h1>h0bb3's <span class="grad">log</span><span class="cursor" aria-hidden="true"></span></h1>
     <p class="lede">{{ page.description | default: site.description }}</p>
     {% assign first = site.posts | last %}
+    {% assign published_projects = site.data.projects | where_exp: "project", "project.published != false" %}
     <ul class="stats">
       <li><b>{{ site.posts | size }}</b>posts</li>
-      <li><b>{{ site.data.projects | size }}</b>live</li>
+      <li><b>{{ published_projects | size }}</b>live</li>
       <li>since <b>{{ first.date | date: "%Y" }}</b></li>
     </ul>
   </div>
