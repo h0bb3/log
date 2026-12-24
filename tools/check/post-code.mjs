@@ -54,6 +54,7 @@ async function findBarButton(page, selector, cls) {
 async function clickCopy(page, selector, keyboard = false) {
   const button = await findBarButton(page, selector, '.post-code-copy');
   assert(button, `missing copy button for ${selector}`);
+  await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await button.focus();
   if (keyboard) await page.keyboard.press('Enter');
   else await button.click();
@@ -116,10 +117,65 @@ async function blockState(page, selector) {
   });
 }
 
+async function blockMetrics(page, selector) {
+  return page.$eval(selector, pre => {
+    const host = pre.closest('.post-code');
+    const bar = host.querySelector('.post-code-bar');
+    const status = host.querySelector('.post-code-status');
+    const wrap = host.querySelector('.post-code-wrap');
+    const copyBtn = host.querySelector('.post-code-copy');
+    const label = copyBtn.querySelector('.post-code-copy-label');
+    const done = copyBtn.querySelector('.post-code-copy-done');
+    const sy = window.scrollY;
+    const rect = el => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top + sy, right: r.right, bottom: r.bottom + sy, width: r.width, height: r.height }; };
+    return {
+      preTop: pre.getBoundingClientRect().top + sy,
+      barHeight: bar.offsetHeight,
+      copyRect: rect(copyBtn),
+      wrapRect: wrap.hidden ? null : rect(wrap),
+      statusText: status.textContent,
+      statusCopied: status.classList.contains('is-copied'),
+      statusQuiet: status.classList.contains('is-quiet'),
+      statusRect: rect(status),
+      buttonCopied: copyBtn.classList.contains('is-copied'),
+      labelVis: getComputedStyle(label).visibility,
+      doneVis: getComputedStyle(done).visibility,
+    };
+  });
+}
+
+function assertNoCopyShift(before, after, context) {
+  assert(Math.abs(after.preTop - before.preTop) <= 0.5, `${context}: pre jumped vertically (${before.preTop} -> ${after.preTop})`);
+  assert(Math.abs(after.barHeight - before.barHeight) <= 0.5, `${context}: bar height changed (${before.barHeight} -> ${after.barHeight})`);
+  for (const key of ['left', 'top', 'width', 'height']) {
+    assert(Math.abs(after.copyRect[key] - before.copyRect[key]) <= 0.5, `${context}: copy button ${key} shifted (${before.copyRect[key]} -> ${after.copyRect[key]})`);
+    if (before.wrapRect && after.wrapRect) {
+      assert(Math.abs(after.wrapRect[key] - before.wrapRect[key]) <= 0.5, `${context}: wrap button ${key} shifted (${before.wrapRect[key]} -> ${after.wrapRect[key]})`);
+    }
+  }
+  assert.equal(after.statusText, 'copied ✓', `${context}: live status text`);
+  assert.equal(after.statusCopied, true, `${context}: status marked is-copied`);
+  if (after.buttonCopied) {
+    assert.equal(after.statusQuiet, true, `${context}: in-button receipt quiets inline status`);
+    assert.equal(after.labelVis, 'hidden', `${context}: copy label hidden while ✓ shown`);
+    assert.equal(after.doneVis, 'visible', `${context}: ✓ visible inside copy button`);
+  } else {
+    assert.equal(after.statusQuiet, false, `${context}: inline receipt visible`);
+    assert.equal(after.labelVis, 'visible', `${context}: copy label stays visible with inline receipt`);
+    assert.equal(after.doneVis, 'hidden', `${context}: ✓ hidden with inline receipt`);
+    const statusMid = (after.statusRect.top + after.statusRect.bottom) / 2;
+    const copyMid = (after.copyRect.top + after.copyRect.bottom) / 2;
+    assert(Math.abs(statusMid - copyMid) <= 4, `${context}: inline status shares row with copy button`);
+  }
+}
+
 async function verifyVerbatimCopy(page, selector, expectedText) {
-  // 1. Copy button writes verbatim UTF-8 bytes (including indentation and trailing newline).
+  // 1. Copy button writes verbatim UTF-8 bytes without shifting code or buttons.
+  const before = await blockMetrics(page, selector);
   await clickCopy(page, selector);
   await page.waitForFunction(sel => document.querySelector(sel).closest('.post-code').querySelector('[role=status]').textContent === 'copied ✓', {}, selector);
+  const after = await blockMetrics(page, selector);
+  assertNoCopyShift(before, after, `verifyVerbatimCopy ${selector}`);
   assert.deepEqual(Buffer.from(await page.evaluate(() => navigator.clipboard.readText())), Buffer.from(expectedText), `copy button bytes for ${selector}`);
 
   // 2. Manual selection + real Ctrl+C preserves indentation, internal line endings and unbroken lines (no soft-wrap newlines).
@@ -163,17 +219,33 @@ try {
     assert.equal(shortState.wrapVisible, false, `${width}px #short Wrap lines not rendered`);
     assert.equal(shortState.tabindex, null, `${width}px #short has no scroll tabindex`);
 
+    const beforePlain = await blockMetrics(page, copy);
     await clickCopy(page, copy, true);
     await page.waitForFunction(() => document.querySelector('.post-code-status').textContent === 'copied ✓', { timeout: 5000 }).catch(async error => {
       console.log(await page.evaluate(async () => ({ status: document.querySelector('.post-code-status').textContent, focused: document.activeElement.outerHTML, write: (await navigator.permissions.query({ name: 'clipboard-write' })).state })));
       throw error;
     });
+    assertNoCopyShift(beforePlain, await blockMetrics(page, copy), `${width}px ${copy}`);
     assert.deepEqual(Buffer.from(await page.evaluate(() => navigator.clipboard.readText())), Buffer.from(expected));
     assert(await page.evaluate(() => document.activeElement.matches('.post-code-copy')));
     for (const selector of ['#short', '#rouge', '#long']) {
+      const before = await blockMetrics(page, selector);
       await clickCopy(page, selector);
       await page.waitForFunction(sel => document.querySelector(sel).closest('.post-code').querySelector('[role=status]').textContent === 'copied ✓', {}, selector);
+      const after = await blockMetrics(page, selector);
+      assertNoCopyShift(before, after, `${width}px ${selector}`);
+      if (selector === '#short') assert.equal(after.buttonCopied, false, `${width}px #short keeps inline copied ✓ receipt`);
+      if (width === 320 && selector === '#rouge') assert.equal(after.buttonCopied, true, '320px #rouge uses in-button ✓ receipt without reflow');
+      if (width === 1280) assert.equal(after.buttonCopied, false, `1280px ${selector} uses inline copied ✓ receipt`);
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.$eval(selector, el => el.textContent));
+    }
+    if (shots && width === 320) {
+      await page.$eval('#rouge', el => el.closest('.post-code').scrollIntoView({ block: 'start', behavior: 'instant' }));
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.screenshot({ path: `${shots}/320-rouge-copied-light.png` });
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
+      await page.screenshot({ path: `${shots}/320-rouge-copied-dark.png` });
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
     }
     assert(await page.$$eval('.post-code', hosts => hosts.every(host => {
       const pre = host.querySelector('pre');
@@ -186,9 +258,9 @@ try {
       }) && p.right <= innerWidth && (pre.scrollLeft > 0) === (pre.scrollWidth > pre.clientWidth);
     })));
     if (shots) { await page.$eval('#long', el => el.closest('.post-code').scrollIntoView()); await page.screenshot({ path: `${shots}/${width}-long.png` }); }
-    await page.waitForFunction(() => [...document.querySelectorAll('.post-code-status')].every(el => el.textContent === ''), { timeout: 5000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('.post-code-status')].every(el => el.textContent === '') && [...document.querySelectorAll('.post-code-copy')].every(el => !el.classList.contains('is-copied')), { timeout: 5000 });
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}px: exact UTF-8 bytes, entities, indentation, short block without wrap button, long scroll, keyboard, focus, local status`);
+    console.log(`PASS ${width}px: exact UTF-8 bytes, zero copy jump, short inline receipt, tight in-button ✓, long scroll, keyboard, focus, local status`);
     await page.close();
   }
 
@@ -204,7 +276,7 @@ try {
     assert.equal(shortBefore.wrapVisible, false, `${label}: #short hides wrap button`);
     assert.equal(longBefore.wrapped, false);
     assert.equal(longBefore.wrapVisible, true, `${label}: #long shows wrap button`);
-    assert.equal(longBefore.wrapText, 'Wrap lines');
+    assert.equal(longBefore.wrapText, 'wrap lines');
     assert.equal(longBefore.ariaPressed, 'false');
     assert.equal(longBefore.overflows, true);
     assert.equal(longBefore.tabindex, '0', `${label}: post-scroll gives overflowing #long tabindex=0`);
@@ -337,6 +409,8 @@ try {
 
     for (const sel of ['#rouge', '#long']) {
       const before = await blockState(page, sel);
+      const beforeBar = await blockMetrics(page, sel);
+      assert(beforeBar.barHeight <= 150, `320px 200% ${sel}: bar stays compact (${beforeBar.barHeight}px <= 150px)`);
       assert.equal(before.docOverflow, false, `320px 200% ${sel}: no page overflow before wrap`);
       assert.equal(before.wrapVisible, true, `320px 200% ${sel}: wrap button visible`);
       assert.equal(before.barAbovePre, true);
@@ -431,6 +505,10 @@ try {
       await page.mouse.move(0, 0);
       await page.evaluate(() => document.activeElement?.blur());
       await page.screenshot({ path: `${shots}/390-real-wrapped-light.png` });
+      await clickCopy(page, fourth);
+      await page.waitForFunction(sel => document.querySelector(sel).closest('.post-code').querySelector('[role=status]').textContent === 'copied ✓', {}, fourth);
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.screenshot({ path: `${shots}/390-real-copied-light.png` });
       await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
       await waitForResizeSettled(page);
       await page.screenshot({ path: `${shots}/390-real-wrapped-dark.png` });

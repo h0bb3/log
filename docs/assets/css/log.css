@@ -347,7 +347,7 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .highlight .m, .highlight .mi, .highlight .mf, .highlight .mh, .highlight .il { color: var(--orange); }
 .highlight .nf, .highlight .fm, .highlight .nc, .highlight .nn { color: var(--blue); }
 .highlight .nb, .highlight .bp, .highlight .nt, .highlight .na { color: var(--cyan); }
-.highlight .o, .highlight .ow, .highlight .p { color: light-dark(#006a83, #89ddff); }
+.highlight .o, .highlight .ow, .highlight .p { color: light-dark(#00677f, #89ddff); }
 .highlight .err { color: inherit; background: none; }
 
 /* buttons inside posts (the WASM demos) */

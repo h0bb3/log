@@ -32,6 +32,7 @@ const pages = [
   ['not-found', '404.html'],
   ['tags', 'tags.html'],
   ['long-article', '2025/09/15/plasma.html'],         // TOC and seven code blocks
+  ['python-code', '2024/07/31/python-and-solana.html'], // Python Rouge blocks (.ow, inline code)
   ['iron-tide', '2026/07/21/the-deep-end.html'],      // series part
   ['comparison', '2026/12/10/one-engine-four-worlds.html'],  // image comparison
 ];
@@ -68,7 +69,84 @@ try {
           if (name !== 'not-found') assert(response.status() < 400, `${run}: HTTP ${response.status()}`);
           if (name === 'search') await page.waitForFunction(() => /^\d+ posts?/.test(document.querySelector('[role=status]')?.textContent.trim() || ''), { timeout: 20000 });
           if (name === 'long-article') await page.waitForSelector('.post-toc:not([hidden]) a, .post-code-bar', { timeout: 20000 });
+          if (name === 'python-code') await page.waitForSelector('.post-code-bar', { timeout: 20000 });
           assert.equal(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), 16 * percent / 100, 'browser text size');
+          if (name === 'python-code' && width === 1440 && percent === 100) {
+            // Check every .highlight syntax token class defined in stylesheets (including punctuation/operators
+            // that axe skips when single-character) plus plain/inline code and copied receipt in light and dark (t1028).
+            const syntax = await page.evaluate(() => {
+              const canvas = document.createElement('canvas');
+              canvas.width = canvas.height = 1;
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              const parseRgb = value => {
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.fillStyle = value;
+                ctx.fillRect(0, 0, 1, 1);
+                const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+                if (a !== 255) throw new Error(`unexpected alpha (${a}) for color: ${value}`);
+                return [r, g, b];
+              };
+              const lum = ([r, g, b]) => {
+                const lin = c => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+                return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+              };
+              const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+              const classes = new Set();
+              for (const sheet of document.styleSheets) {
+                let rules;
+                try { rules = sheet.cssRules; } catch { continue; }
+                for (const rule of rules) {
+                  if (!rule.selectorText || !rule.selectorText.includes('.highlight')) continue;
+                  for (const m of rule.selectorText.matchAll(/\.highlight\s+\.([a-z0-9_-]+)/gi)) classes.add(m[1]);
+                }
+              }
+              const prose = document.querySelector('article.post > .prose');
+              const probe = document.createElement('div');
+              probe.className = 'language-python highlighter-rouge';
+              const hl = document.createElement('div');
+              hl.className = 'highlight';
+              const pre = document.createElement('pre');
+              const code = document.createElement('code');
+              pre.append(code);
+              hl.append(pre);
+              const inlineP = document.createElement('p');
+              const inlineCode = document.createElement('code');
+              inlineCode.textContent = 'inline';
+              inlineP.append(inlineCode);
+              probe.append(hl, inlineP);
+              prose.append(probe);
+              const codeBg = parseRgb(getComputedStyle(pre).backgroundColor);
+              const results = [];
+              results.push({ token: 'pre code', cr: ratio(parseRgb(getComputedStyle(code).color), codeBg) });
+              results.push({ token: 'inline code', cr: ratio(parseRgb(getComputedStyle(inlineCode).color), parseRgb(getComputedStyle(inlineCode).backgroundColor)) });
+              for (const cls of [...classes].sort()) {
+                const span = document.createElement('span');
+                span.className = cls;
+                span.textContent = 'token';
+                code.append(span);
+                results.push({ token: `.highlight .${cls}`, cr: ratio(parseRgb(getComputedStyle(span).color), codeBg) });
+              }
+              probe.remove();
+              // Also check the in-button copied ✓ and inline copied ✓ against their backgrounds.
+              const bar = document.querySelector('.post-code-bar');
+              const copyBtn = bar.querySelector('.post-code-copy');
+              const done = copyBtn.querySelector('.post-code-copy-done');
+              const status = bar.querySelector('.post-code-status');
+              const barBg = parseRgb(getComputedStyle(bar).backgroundColor);
+              status.classList.add('is-copied');
+              results.push({ token: '.post-code-status.is-copied', cr: ratio(parseRgb(getComputedStyle(status).color), barBg) });
+              status.classList.remove('is-copied');
+              copyBtn.classList.add('is-copied');
+              results.push({ token: '.post-code-copy.is-copied', cr: ratio(parseRgb(getComputedStyle(done).color), parseRgb(getComputedStyle(copyBtn).backgroundColor)) });
+              copyBtn.classList.remove('is-copied');
+              return results;
+            });
+            assert(syntax.length >= 20, `${run}: expected >=20 syntax token rules, got ${syntax.length}`);
+            const low = syntax.filter(t => t.cr < 4.5);
+            assert.deepEqual(low, [], `${run}: syntax/code contrast below 4.5:1: ${low.map(t => `${t.token}=${t.cr.toFixed(2)}`).join(', ')}`);
+            const min = syntax.reduce((a, b) => (a.cr < b.cr ? a : b));
+            console.log(`PASS ${run} syntax-contrast: ${syntax.length} tokens >= 4.5:1 (min ${min.token} ${min.cr.toFixed(2)}:1)`);
+          }
           if (name === 'tags') {
             // axe leaves one-character text undecided. Give the single-digit counts
             // the same look as the two-digit ones, which it does measure.
