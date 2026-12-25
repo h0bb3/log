@@ -843,14 +843,51 @@ async function checkSections() {
     // Empty search has no fragments or section labels.
     assert.equal(await page.$$eval('#search-results .search-section', nodes => nodes.length), 0);
     assert(await page.$$eval('#search-results h2 a', nodes => nodes.every(a => !new URL(a.href).hash)), 'empty search has no #fragments');
-    // Match inside the heading text itself (vesper -> #thursday--captain-vesper-is-becalmed).
+    // Match inside the heading text itself (vesper -> #thursday--captain-vesper-is-becalmed),
+    // with the excerpt clamped to the section start (no bleed from Wednesday).
     await submitQuery(page, 'vesper');
     const vesper = await page.$eval('#search-results li', li => ({
       href: li.querySelector('h2 a').href,
       sec: li.querySelector('.search-section')?.textContent || null,
+      snippet: li.querySelector('p').textContent,
     }));
     assert.equal(vesper.href, new URL(fullSail.url, base).href + '#thursday--captain-vesper-is-becalmed');
     assert.equal(vesper.sec, 'Section: Thursday — Captain Vesper is becalmed');
+    assert(vesper.snippet.startsWith('…Thursday — Captain Vesper'), vesper.snippet);
+    // Multi-word queries choose the section containing the most distinct query terms.
+    for (const [q, expectedHash, expectedSection, expectedWord] of [
+      ['captain vesper', '#thursday--captain-vesper-is-becalmed', 'Section: Thursday — Captain Vesper is becalmed', 'vesper'],
+      ['shader misattribution', '#what-fought-back', 'Section: What fought back', 'misattribution'],
+      ['atan2 argument', '#what-fought-back', 'Section: What fought back', 'atan2'],
+      ['process hygiene', '#what-fought-back', 'Section: What fought back', 'hygiene'],
+      ['full sail misattribution', '#what-fought-back', 'Section: What fought back', 'misattribution'],
+    ]) {
+      await submitQuery(page, q);
+      const hit = await page.$eval('#search-results li', li => ({
+        href: li.querySelector('h2 a').href,
+        sec: li.querySelector('.search-section')?.textContent || null,
+        snippet: li.querySelector('p').textContent,
+      }));
+      assert.equal(hit.href, new URL(fullSail.url, base).href + expectedHash, `multi-word ${q}`);
+      assert.equal(hit.sec, expectedSection, `multi-word section ${q}`);
+      assert(hit.snippet.toLowerCase().includes(expectedWord), `multi-word snippet ${q}: ${hit.snippet}`);
+    }
+    // Queries whose words all match the post's title open the article from the top (no section jump).
+    for (const [q, slug] of [
+      ['full sail', '/one-week-at-full-sail.html'],
+      ['fireworks', '/fireworks.html'],
+      ['Self-Hosted', '/self-hosted.html'],
+    ]) {
+      await submitQuery(page, q);
+      const cards = await page.$$eval('#search-results li', nodes => nodes.map(li => ({
+        href: li.querySelector('h2 a').href,
+        sec: li.querySelector('.search-section')?.textContent || null,
+      })));
+      const targetCard = cards.find(card => new URL(card.href).pathname.endsWith(slug));
+      assert(targetCard, `expected ${slug} for ${q}`);
+      assert.equal(new URL(targetCard.href).hash, '', `title query ${q} opens ${slug} at top`);
+      assert.equal(targetCard.sec, null, `title query ${q} omits section label on ${slug}`);
+    }
     // Intro match (corecad) keeps plain URL and no section label.
     await submitQuery(page, 'corecad');
     const corecadCard = await page.$eval('#search-results li', li => ({

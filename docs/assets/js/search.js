@@ -89,17 +89,49 @@
     }
     return { text: textParts.join(' '), bodyFold: foldParts.join(' '), sections };
   }
-  function excerpt(post, terms) {
-    const hit = terms.map(term => ({ term, at: post.bodyFold.indexOf(term) }))
-      .filter(({ at }) => at >= 0)
-      .sort((a, b) => a.at - b.at || b.term.length - a.term.length)[0];
-    let section = null;
-    if (hit && post.sections.length) {
-      for (const candidate of post.sections) {
-        if (candidate.at <= hit.at) section = candidate;
-        else break;
+  function pickHit(post, terms, titleHits) {
+    if (!terms.length) return { hit: null, section: null };
+    const allInTitle = titleHits === terms.length;
+    if (!post.sections.length || allInTitle) {
+      const hit = terms.map(term => ({ term, at: post.bodyFold.indexOf(term) }))
+        .filter(({ at }) => at >= 0)
+        .sort((a, b) => a.at - b.at || b.term.length - a.term.length)[0] || null;
+      return { hit, section: null };
+    }
+    const ranges = [];
+    if (post.sections[0].at > 0) ranges.push({ start: 0, end: post.sections[0].at, section: null });
+    for (let i = 0; i < post.sections.length; i++) {
+      const end = i + 1 < post.sections.length ? post.sections[i + 1].at : post.bodyFold.length;
+      ranges.push({ start: post.sections[i].at, end, section: post.sections[i] });
+    }
+    let best = null;
+    for (const range of ranges) {
+      const slice = post.bodyFold.slice(range.start, range.end);
+      let total = 0, nonTitle = 0, firstAny = null, firstNonTitle = null;
+      for (const term of terms) {
+        const rel = slice.indexOf(term);
+        if (rel < 0) continue;
+        total++;
+        const candidate = { term, at: range.start + rel };
+        if (!firstAny || candidate.at < firstAny.at || (candidate.at === firstAny.at && candidate.term.length > firstAny.term.length)) {
+          firstAny = candidate;
+        }
+        if (!post.titleFold.includes(term)) {
+          nonTitle++;
+          if (!firstNonTitle || candidate.at < firstNonTitle.at || (candidate.at === firstNonTitle.at && candidate.term.length > firstNonTitle.term.length)) {
+            firstNonTitle = candidate;
+          }
+        }
+      }
+      if (!total) continue;
+      if (!best || nonTitle > best.nonTitle || (nonTitle === best.nonTitle && total > best.total)) {
+        best = { nonTitle, total, hit: firstNonTitle || firstAny, section: range.section };
       }
     }
+    return best ? { hit: best.hit, section: best.section } : { hit: null, section: null };
+  }
+  function excerpt(post, terms, titleHits = 0) {
+    const { hit, section } = pickHit(post, terms, titleHits);
     const text = hit ? post.text : post.description || post.text;
     if (text.length <= excerptLimit) return { text, section };
 
@@ -107,11 +139,13 @@
     // can compose with its letter and a single ligature can match several letters.
     const from = hit ? decomposedLength(post.bodyFold.slice(0, hit.at)) : 0;
     const to = hit ? from + decomposedLength(hit.term) : 0;
+    const secFrom = section ? decomposedLength(post.bodyFold.slice(0, section.at)) : 0;
     const chars = [];
-    let offset = 0, hitStart = 0, hitEnd = 0;
+    let offset = 0, hitStart = 0, hitEnd = 0, secStart = 0;
     for (const part of graphemes?.segment(text) ?? text) {
       const segment = part.segment ?? part;
       if (offset < to) {
+        if (section && offset <= secFrom) secStart = chars.length;
         if (offset <= from) hitStart = chars.length;
         hitEnd = chars.length + 1;
         offset += decomposedLength(segment);
@@ -123,8 +157,8 @@
 
     // Reserve room for the hit before seeking a word boundary in the context.
     const context = Math.min(60, Math.max(0, excerptLimit - (hitEnd - hitStart)));
-    let start = Math.max(0, hitStart - context);
-    if (start && chars[start - 1] !== ' ') {
+    let start = Math.max(secStart, hitStart - context);
+    if (start > secStart && chars[start - 1] !== ' ') {
       const space = chars.indexOf(' ', start);
       if (space !== -1 && space < hitStart) start = space + 1;
     }
@@ -161,8 +195,8 @@
     const fragment = document.createDocumentFragment();
     const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
     for (let i = 0; i < matches.length; i++) {
-      const { post } = matches[i];
-      const { text, section } = excerpt(post, terms);
+      const { post, titleHits } = matches[i];
+      const { text, section } = excerpt(post, terms, titleHits);
       const item = document.createElement('li');
       const heading = document.createElement('h2');
       const link = document.createElement('a');
