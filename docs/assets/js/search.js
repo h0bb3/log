@@ -6,6 +6,7 @@
   const tag = root.querySelector('[name=tag]');
   const sort = root.querySelector('[name=sort]');
   const submit = form.querySelector('[type=submit]');
+  const clear = root.querySelector('#search-clear');
   const status = root.querySelector('[role=status]');
   const projectsBox = root.querySelector('#search-projects');
   const projectsHeading = root.querySelector('#search-projects-heading');
@@ -143,6 +144,9 @@
     projectsList.replaceChildren(fragment);
     projectsBox.hidden = false;
   }
+  function syncClear() {
+    if (clear) clear.hidden = !(state.q || state.tag || state.sort || query.value);
+  }
   function setInputs() {
     query.value = state.q;
     tag.querySelector('[data-unknown]')?.remove();
@@ -153,6 +157,7 @@
     }
     tag.value = state.tag;
     sort.value = state.sort;
+    syncClear();
   }
   function parseBody(rawText, rawSections) {
     if (rawSections === undefined) {
@@ -242,10 +247,74 @@
     }
     return best ? { hit: best.hit, section: best.section } : { hit: null, section: null };
   }
+  function appendHighlighted(container, text, terms) {
+    if (!text) return;
+    if (!terms.length) {
+      container.append(text);
+      return;
+    }
+    const folded = fold(text);
+    const raw = [];
+    for (const term of terms) {
+      let at = folded.indexOf(term);
+      while (at >= 0) {
+        raw.push([at, at + term.length]);
+        at = folded.indexOf(term, at + 1);
+      }
+    }
+    if (!raw.length) {
+      container.append(text);
+      return;
+    }
+    raw.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const ranges = [];
+    for (const [start, end] of raw) {
+      const prev = ranges[ranges.length - 1];
+      if (prev && start <= prev[1]) {
+        if (end > prev[1]) prev[1] = end;
+      } else {
+        ranges.push([start, end]);
+      }
+    }
+    const decomposed = ranges.map(([start, end]) => [
+      decomposedLength(folded.slice(0, start)),
+      decomposedLength(folded.slice(0, end)),
+    ]);
+    let offset = 0, rangeIndex = 0, marked = false, buffer = '';
+    const flush = () => {
+      if (!buffer) return;
+      if (marked) {
+        const mark = document.createElement('mark');
+        mark.textContent = buffer;
+        container.append(mark);
+      } else {
+        container.append(buffer);
+      }
+      buffer = '';
+    };
+    for (const part of graphemes?.segment(text) ?? text) {
+      const segment = part.segment ?? part;
+      const len = decomposedLength(fold(segment));
+      const segEnd = offset + len;
+      while (rangeIndex < decomposed.length && decomposed[rangeIndex][1] <= offset) {
+        rangeIndex++;
+      }
+      const hit = rangeIndex < decomposed.length && (len > 0
+        ? decomposed[rangeIndex][0] < segEnd && decomposed[rangeIndex][1] > offset
+        : decomposed[rangeIndex][0] < offset && decomposed[rangeIndex][1] > offset);
+      if (hit !== marked) {
+        flush();
+        marked = hit;
+      }
+      buffer += segment;
+      offset = segEnd;
+    }
+    flush();
+  }
   function excerpt(post, terms, titleHits = 0) {
     const { hit, section } = pickHit(post, terms, titleHits);
     const text = hit ? post.text : post.description || post.text;
-    if (text.length <= excerptLimit) return { text, section };
+    if (text.length <= excerptLimit) return { text, leadEllipsis: false, trailEllipsis: false, section };
 
     // Compare lengths in the same decomposed form on both sides. A ring
     // can compose with its letter and a single ligature can match several letters.
@@ -265,7 +334,7 @@
       chars.push(segment);
       if (offset >= to && chars.length > hitStart + excerptLimit) break;
     }
-    if (chars.length <= excerptLimit) return { text, section };
+    if (chars.length <= excerptLimit) return { text, leadEllipsis: false, trailEllipsis: false, section };
 
     // Reserve room for the hit before seeking a word boundary in the context.
     const context = Math.min(60, Math.max(0, excerptLimit - (hitEnd - hitStart)));
@@ -277,7 +346,9 @@
     let end = start + excerptLimit;
     if (chars[end - 1] === ' ') end--;
     return {
-      text: (start ? '…' : '') + chars.slice(start, end).join('') + (end < chars.length ? '…' : ''),
+      text: chars.slice(start, end).join(''),
+      leadEllipsis: start > 0,
+      trailEllipsis: end < chars.length,
       section,
     };
   }
@@ -308,12 +379,12 @@
     const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
     for (let i = 0; i < matches.length; i++) {
       const { post, titleHits } = matches[i];
-      const { text, section } = excerpt(post, terms, titleHits);
+      const { text, leadEllipsis, trailEllipsis, section } = excerpt(post, terms, titleHits);
       const item = document.createElement('li');
       const heading = document.createElement('h2');
       const link = document.createElement('a');
       link.href = section ? `${post.url}#${encodeURIComponent(section.id)}` : post.url;
-      link.textContent = post.title;
+      appendHighlighted(link, post.title, terms);
       heading.append(link);
       const meta = document.createElement('div');
       meta.className = 'search-meta';
@@ -322,13 +393,26 @@
       time.textContent = dateFormat.format(post.time);
       meta.append(time, post.tags.length ? ' · ' + post.tags.join(' · ') : '');
       const snippet = document.createElement('p');
-      const lead = text.match(/^…\S+/u)?.[0];
-      if (lead) {
+      const firstWord = leadEllipsis ? text.match(/^\S+/u)?.[0] || '' : '';
+      if (firstWord) {
         const word = document.createElement('span');
         word.className = 'search-lead';
-        word.textContent = lead;
-        snippet.append(word, text.slice(lead.length));
-      } else snippet.textContent = text;
+        word.append('…');
+        appendHighlighted(word, firstWord, terms);
+        const rest = text.slice(firstWord.length);
+        if (rest) {
+          snippet.append(word);
+          appendHighlighted(snippet, rest, terms);
+          if (trailEllipsis) snippet.append('…');
+        } else {
+          if (trailEllipsis) word.append('…');
+          snippet.append(word);
+        }
+      } else {
+        if (leadEllipsis) snippet.append('…');
+        appendHighlighted(snippet, text, terms);
+        if (trailEllipsis) snippet.append('…');
+      }
       if (section) {
         const sec = document.createElement('div');
         sec.className = 'search-section';
@@ -370,11 +454,19 @@
     setInputs();
     if (posts) render(); else load();
   }
+  function reset() {
+    query.value = '';
+    tag.value = '';
+    sort.value = '';
+    apply();
+    query.focus();
+  }
   async function load() {
     if (loading) return;
     const retryHadFocus = document.activeElement === retry;
     loading = true;
     submit.disabled = true;
+    if (clear) clear.disabled = true;
     retry.disabled = true;
     tag.disabled = true;
     sort.disabled = true;
@@ -404,6 +496,7 @@
       const draft = query.value;
       setInputs();
       query.value = draft;
+      syncClear();
       retry.hidden = true;
       render();
     } catch {
@@ -416,6 +509,7 @@
       clearTimeout(timeout);
       loading = false;
       submit.disabled = false;
+      if (clear) clear.disabled = false;
       retry.disabled = false;
       tag.disabled = false;
       sort.disabled = false;
@@ -427,8 +521,10 @@
   form.hidden = false;
   setInputs();
   form.addEventListener('submit', event => { event.preventDefault(); apply(); });
+  query.addEventListener('input', syncClear);
   tag.addEventListener('change', apply);
   sort.addEventListener('change', apply);
+  if (clear) clear.addEventListener('click', reset);
   retry.addEventListener('click', load);
   window.addEventListener('popstate', () => { state = readURL(); setInputs(); render(); });
   load();

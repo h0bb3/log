@@ -14,11 +14,11 @@ description: Search the posts in h0bb3's log by words and tag.
     <input id="search-query" name="q" type="search" maxlength="200" placeholder="Title or words from a post" aria-describedby="search-help">
     <p id="search-help" class="muted">Use several words and choose a tag to narrow the results.</p>
     <div class="search-controls">
-      <div>
+      <div class="search-field">
         <label for="search-tag">Tag</label>
         <select id="search-tag" name="tag"><option value="">All tags</option></select>
       </div>
-      <div>
+      <div class="search-field">
         <label for="search-sort">Order</label>
         <select id="search-sort" name="sort">
           <option value="">Relevance</option>
@@ -26,7 +26,10 @@ description: Search the posts in h0bb3's log by words and tag.
           <option value="newest">Newest first</option>
         </select>
       </div>
-      <button class="btn" type="submit">Search</button>
+      <div class="search-actions">
+        <button class="btn" type="submit">Search</button>
+        <button id="search-clear" class="search-clear" type="button" hidden>Clear</button>
+      </div>
     </div>
   </form>
   <noscript><p>Search needs JavaScript. Every post is also listed in the archive.</p></noscript>

@@ -277,10 +277,13 @@ async function checkExcerpts(width) {
   assert(await fits(), `visible excerpts at ${width}px`);
   await submitQuery(page, 'andra nål');
   assert.match(await page.$eval('#search-results p', el => el.textContent), /^första nål /);
+  assert.deepEqual(await page.$$eval('#search-results p mark', nodes => nodes.map(n => n.textContent)), ['nål']);
   await submitQuery(page, 'fice'); // starts inside the ligature
   assert.match(await page.$eval('#search-results p', el => el.textContent), /oﬃce/);
+  assert.deepEqual(await page.$$eval('#search-results p mark', nodes => nodes.map(n => n.textContent)), ['ﬃce']);
   await submitQuery(page, longTerm);
   assert.equal(await page.$eval('#search-results p', el => el.textContent), '…' + longTerm + '…');
+  assert.equal(await page.$eval('#search-results p .search-lead mark', el => el.textContent), longTerm);
   assert(await fits(), `full-length term fits at ${width}px`);
   if (shots) await page.screenshot({ path: `${shots}/long-term-${width}.png`, fullPage: true });
   assert(await page.$eval('#search-results p', node => {
@@ -795,7 +798,7 @@ async function checkSections() {
     assert(card.secId && card.describedBy === card.secId, `aria-describedby links heading to section label: ${JSON.stringify(card)}`);
     assert.equal(card.secText, 'Section: What fought back');
     assert(card.snippet.toLowerCase().includes('misattribution'), card.snippet);
-    if (shots) await page.screenshot({ path: `${shots}/${shot}.png` });
+    if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
 
     // Clicking the result link opens the article directly at #what-fought-back, clear of the sticky header.
     await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('#search-results h2 a')]);
@@ -1117,7 +1120,7 @@ async function checkProjects() {
     }]);
     assert(noatun.posts >= 5, `expected >= 5 Noatun posts, got ${noatun.posts}`);
     assert.equal(noatun.status, `${noatun.posts} posts and 1 live project matching “noatun”.`);
-    if (shots) await page.screenshot({ path: `${shots}/${shot}.png` });
+    if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
     if (width === 390) {
       // Sorting keeps matching live projects visible.
       await page.select('#search-sort', 'oldest');
@@ -1154,6 +1157,274 @@ async function checkProjects() {
     await test.context.close();
   }
   console.log('PASS live projects: Dust Protocol, Noatun, plural/project-only matches, unpublished exclusion, tag/sort/history, 320px/200%, focus and homepage parity');
+}
+async function checkHighlightsAndClear() {
+  // 1. Real query ?q=caustics on 390 and 1440 px in both light and dark modes:
+  //    verify <mark> elements, contrast >= 4.5:1, Clear button layout/contrast, and screenshots.
+  for (const [width, scheme, shot] of [
+    [390, 'light', 'caustics-390-light'],
+    [390, 'dark', 'caustics-390-dark'],
+    [1440, 'light', 'caustics-1440-light'],
+    [1440, 'dark', 'caustics-1440-dark'],
+  ]) {
+    const test = await open({ width, scheme, reducedMotion: true, url: searchURL + '?q=caustics' });
+    const { page } = test;
+    await ready(page);
+    await bounds(page);
+    const view = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const parseRgb = value => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = value;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data];
+      };
+      const lum = ([r, g, b]) => {
+        const lin = c => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      };
+      const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+      const marks = [...document.querySelectorAll('#search-results mark')];
+      const clear = document.querySelector('#search-clear');
+      const submit = document.querySelector('#search-form button[type=submit]');
+      const tag = document.querySelector('#search-tag');
+      const sort = document.querySelector('#search-sort');
+      const markStyle = marks[0] ? getComputedStyle(marks[0]) : null;
+      const clearStyle = getComputedStyle(clear);
+      const markBg = markStyle ? parseRgb(markStyle.backgroundColor) : null;
+      const markFg = markStyle ? parseRgb(markStyle.color) : null;
+      const clearBg = parseRgb(clearStyle.backgroundColor);
+      const clearFg = parseRgb(clearStyle.color);
+      const cr = clear.getBoundingClientRect(), sr = submit.getBoundingClientRect();
+      const tr = tag.getBoundingClientRect(), or = sort.getBoundingClientRect();
+      return {
+        results: document.querySelectorAll('#search-results li').length,
+        markTexts: marks.map(m => m.textContent),
+        excerptMarks: document.querySelectorAll('#search-results p mark').length,
+        markContrast: markBg && markFg ? ratio(markFg, markBg) : 0,
+        markAlpha: markBg ? markBg[3] : 0,
+        clearHidden: clear.hidden,
+        clearText: clear.textContent.trim(),
+        clearContrast: ratio(clearFg, clearBg),
+        clearHeight: cr.height,
+        clearTop: cr.top,
+        submitTop: sr.top,
+        submitRight: sr.right,
+        clearLeft: cr.left,
+        tagBottom: tr.bottom,
+        sortBottom: or.bottom,
+        clearBottom: cr.bottom,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    assert(view.results >= 1, `${shot}: expected results for caustics`);
+    assert(view.markTexts.length >= 1 && view.excerptMarks >= 1, `${shot}: expected <mark> in caustics results`);
+    assert(view.markTexts.every(t => t.toLowerCase() === 'caustics'), `${shot}: unexpected <mark> text: ${JSON.stringify(view.markTexts)}`);
+    assert.equal(view.markAlpha, 255, `${shot}: <mark> background is opaque for deterministic contrast`);
+    assert(view.markContrast >= 7, `${shot}: <mark> contrast ${view.markContrast.toFixed(2)}:1 >= 7:1`);
+    assert.equal(view.clearHidden, false, `${shot}: Clear button visible when q is set`);
+    assert.equal(view.clearText, 'Clear');
+    assert(view.clearContrast >= 4.5, `${shot}: Clear button contrast ${view.clearContrast.toFixed(2)}:1 >= 4.5:1`);
+    assert(view.clearHeight >= 44, `${shot}: Clear button height ${view.clearHeight} >= 44`);
+    assert(!view.overflow, `${shot}: no horizontal overflow`);
+    assert(Math.abs(view.clearTop - view.submitTop) < 2 && view.submitRight < view.clearLeft,
+      `${shot}: Clear sits beside Search`);
+    if (width === 1440) {
+      assert(Math.abs(view.clearBottom - view.tagBottom) < 2 && Math.abs(view.clearBottom - view.sortBottom) < 2,
+        `${shot}: Tag, Order, Search and Clear align on one row at 1440px`);
+    }
+    if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
+    assert.equal(test.count(), 1);
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 2. Real multi-word title + excerpt highlights, Clear button lifecycle (empty, draft, q/tag/sort,
+  //    unknown tag, Back/Forward, keyboard activation, focus to #search-query, one fetch) and 320px/200% layout.
+  {
+    const test = await open({ width: 390, reducedMotion: true });
+    const { page } = test;
+    await ready(page);
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), true, 'Clear hidden on empty search');
+    assert.equal(await page.$$eval('#search-results mark', nodes => nodes.length), 0, 'no <mark> on empty search');
+
+    // Typing a draft reveals Clear before submitting; clearing draft hides Clear without pushing history.
+    await page.focus('#search-query');
+    await page.type('#search-query', 'draft');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), false, 'Clear shown while drafting');
+    await page.click('#search-clear');
+    assert.equal(await page.$eval('#search-query', el => el.value), '');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), true, 'Clear hidden after clearing draft');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'search-query', 'focus returns to query input');
+
+    // Multi-word query highlights both terms in title and/or excerpt without merging across spaces.
+    await submitQuery(page, 'full sail');
+    const fullSailMarks = await page.$eval('#search-results li', li => ({
+      title: li.querySelector('h2 a').textContent,
+      titleMarks: [...li.querySelectorAll('h2 mark')].map(m => m.textContent),
+      snippetMarks: [...li.querySelectorAll('p mark')].map(m => m.textContent),
+    }));
+    assert.equal(fullSailMarks.title, 'One Week at Full Sail');
+    assert.deepEqual(fullSailMarks.titleMarks, ['Full', 'Sail']);
+    assert(fullSailMarks.snippetMarks.every(t => ['full', 'sail'].includes(t.toLowerCase())));
+
+    // Combine q + tag + sort, verify long tag still fits with Clear visible at 544/390/360px, then Clear via keyboard.
+    const firstTag = await page.$eval('#search-tag option:nth-child(2)', el => el.value);
+    await page.select('#search-tag', firstTag);
+    await page.select('#search-sort', 'oldest');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), false);
+
+    for (const [width, font] of [[624, ''], [544, ''], [390, ''], [360, ''], [390, 'monospace'], [360, 'monospace']]) {
+      await page.setViewport({ width, height: 844 });
+      const fit = await page.evaluate(font => {
+        const tag = document.querySelector('#search-tag'), sort = document.querySelector('#search-sort');
+        const option = new Option('neural-rendering');
+        tag.add(option);
+        tag.style.fontFamily = sort.style.fontFamily = font;
+        const sizes = [tag, sort].map(select => {
+          const probe = select.cloneNode(true);
+          probe.removeAttribute('id');
+          probe.style.cssText += ';position:absolute;width:max-content';
+          document.querySelector('.search-page').append(probe);
+          const needed = probe.getBoundingClientRect().width;
+          probe.remove();
+          return { needed, width: select.getBoundingClientRect().width };
+        });
+        const overflow = document.documentElement.scrollWidth > innerWidth;
+        option.remove();
+        tag.style.fontFamily = sort.style.fontFamily = '';
+        return { sizes, overflow };
+      }, font);
+      assert(!fit.overflow && fit.sizes.every(size => size.width >= size.needed - .1),
+        `long tag fits with Clear visible at ${width}px ${font}: ${JSON.stringify(fit)}`);
+    }
+
+    // 320px at 200% browser text with Clear visible: all 5 controls stack cleanly with >= 44px height.
+    const client = await page.createCDPSession();
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    await page.setViewport({ width: 320, height: 844 });
+    await bounds(page);
+    const stacked = await page.evaluate(() => {
+      const nodes = [
+        document.getElementById('search-query'),
+        document.getElementById('search-tag'),
+        document.getElementById('search-sort'),
+        document.querySelector('#search-form button[type=submit]'),
+        document.getElementById('search-clear'),
+      ];
+      const rects = nodes.map(node => ({ id: node.id || 'submit', rect: node.getBoundingClientRect() }));
+      const errors = [];
+      for (const { id, rect } of rects) {
+        if (rect.height < 44) errors.push(`${id} height ${rect.height}`);
+        if (rect.left < 0 || rect.right > innerWidth) errors.push(`${id} outside viewport`);
+      }
+      if (Math.abs(rects[4].rect.width - rects[3].rect.width) > 1) {
+        errors.push(`search-clear width ${rects[4].rect.width} != submit width ${rects[3].rect.width}`);
+      }
+      for (let i = 1; i < rects.length; i++) {
+        if (rects[i].rect.top < rects[i - 1].rect.bottom - 1) errors.push(`${rects[i].id} overlaps ${rects[i - 1].id}`);
+      }
+      return errors;
+    });
+    assert.deepEqual(stacked, [], 'all 5 controls including Clear fit cleanly at 320px/200% text');
+    if (shots) await page.screenshot({ path: `${shots}/clear-320-200.png`, fullPage: true });
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+    await page.setViewport({ width: 390, height: 844 });
+
+    // Activate Clear via keyboard (Enter) and verify full reset + focus + Back/Forward.
+    await page.focus('#search-clear');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('Tab');
+    await page.keyboard.up('Shift');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'search-clear');
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
+    await page.keyboard.press('Enter');
+    await ready(page);
+    assert.equal(await page.$eval('#search-query', el => el.value), '');
+    assert.equal(await page.$eval('#search-tag', el => el.value), '');
+    assert.equal(await page.$eval('#search-sort', el => el.value), '');
+    assert.equal(new URL(page.url()).search, '');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), true);
+    assert.equal(await page.$eval('#search-projects', el => el.hidden), true);
+    assert.equal((await titles(page)).length, actual.posts.length);
+    assert.equal(await page.$$eval('#search-results mark', nodes => nodes.length), 0);
+    assert.equal(await page.$eval('#search-status', el => el.textContent), `${actual.posts.length} posts.`);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'search-query');
+
+    // Browser Back restores the combined filters, marks, and Clear button.
+    await page.goBack();
+    assert.equal(await page.$eval('#search-query', el => el.value), 'full sail');
+    assert.equal(await page.$eval('#search-tag', el => el.value), firstTag);
+    assert.equal(await page.$eval('#search-sort', el => el.value), 'oldest');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), false);
+
+    // Sort-only and tag-only also show Clear, and tag-only has 0 <mark>.
+    await page.click('#search-clear');
+    await page.select('#search-sort', 'newest');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), false, 'Clear shown for sort-only');
+    await page.click('#search-clear');
+    assert.equal(await page.$eval('#search-sort', el => el.value), '');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), true);
+    await page.select('#search-tag', firstTag);
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), false, 'Clear shown for tag-only');
+    assert.equal(await page.$$eval('#search-results mark', nodes => nodes.length), 0, 'tag-only has no <mark>');
+    await page.click('#search-clear');
+    assert.equal(await page.$eval('#search-tag', el => el.value), '');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), true);
+    assert.equal(test.count(), 1, 'Clear and filters reuse one index fetch');
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 3. Synthetic Unicode & security edge cases: combining marks, ligatures, emoji, overlapping/adjacent terms,
+  //    synthetic ellipses not highlighted by "...", and HTML-like strings stay text nodes.
+  {
+    const ring = 'a\u030a';
+    const emoji = '👩🏽‍💻';
+    const data = {
+      version: 1,
+      posts: [
+        {
+          title: `Oﬃce ${ring} <script>alert(1)</script>`,
+          date: '2020-01-01T12:00:00Z',
+          tags: ['unicode'],
+          description: 'Fallback.',
+          text: `${emoji} oﬃce ${ring} foobar caustics <img src=x onerror=alert(1)> ` + 'word '.repeat(50) + 'tail...',
+          url: new URL('mark-unicode.html', base).pathname,
+        },
+      ],
+    };
+    const test = await open({ width: 390, data });
+    const { page } = test;
+    await ready(page);
+    await submitQuery(page, 'fice å foo bar caustic caustics <script>');
+    const result = await page.$eval('#search-results li', li => ({
+      titleText: li.querySelector('h2 a').textContent,
+      titleMarks: [...li.querySelectorAll('h2 mark')].map(m => m.textContent),
+      snippetText: li.querySelector('p').textContent,
+      snippetMarks: [...li.querySelectorAll('p mark')].map(m => m.textContent),
+      injected: li.querySelectorAll('script, img').length,
+    }));
+    assert.equal(result.titleText, `Oﬃce ${ring} <script>alert(1)</script>`);
+    assert.deepEqual(result.titleMarks, ['ﬃce', ring, '<script>']);
+    assert.deepEqual(result.snippetMarks, ['ﬃce', ring, 'foobar', 'caustics']);
+    assert.equal(result.injected, 0, 'HTML-like query terms never create script/img nodes');
+
+    // Searching "..." matches real trailing "..." without highlighting synthetic excerpt ellipses.
+    await submitQuery(page, '...');
+    const ellipsisCheck = await page.$eval('#search-results li', li => ({
+      snippetText: li.querySelector('p').textContent,
+      snippetMarks: [...li.querySelectorAll('p mark')].map(m => m.textContent),
+    }));
+    assert(ellipsisCheck.snippetText.startsWith('…'), ellipsisCheck.snippetText);
+    assert.deepEqual(ellipsisCheck.snippetMarks, ['...'], 'synthetic leading ellipsis is not wrapped in <mark>');
+    test.checkRequests();
+    await test.context.close();
+  }
+  console.log('PASS highlights & Clear: <mark> in titles/excerpts (light/dark contrast >= 7:1), multi-word, Unicode/NFKC/NFKD, safe text, Clear lifecycle/keyboard/focus/history/320px-200%');
 }
 try {
   const corecad = actual.posts.find(post => post.url.endsWith('/corecad.html'));
@@ -1247,6 +1518,7 @@ try {
   await checkTagsSearch();
   await checkSections();
   await checkProjects();
+  await checkHighlightsAndClear();
   for (const fault of ['http', 'json', 'schema', 'abort']) {
     const test = await open({ fault, url: searchURL + '?q=corecad' });
     const { page } = test;
@@ -1269,6 +1541,7 @@ try {
     const test = await open({ js: false });
     const { page } = test;
     assert.equal(await page.$eval('form', el => getComputedStyle(el).display), 'none');
+    assert.equal(await page.$eval('#search-clear', el => getComputedStyle(el).display), 'none');
     assert.equal(await page.$eval('#search-projects', el => getComputedStyle(el).display), 'none');
     assert.equal(test.count(), 0);
     if (shots) await page.screenshot({ path: `${shots}/no-js.png` });
