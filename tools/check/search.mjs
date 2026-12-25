@@ -500,6 +500,7 @@ async function checkTagsSearch() {
     assert.equal(new URL(page.url()).pathname, new URL(searchURL).pathname);
     assert.equal(new URL(page.url()).searchParams.get('tag'), hyphenTag);
     assert.equal(await page.$eval('form', el => getComputedStyle(el).display), 'none');
+    assert.equal(await page.$eval('#search-projects', el => getComputedStyle(el).display), 'none');
     assert.equal(test.count(), 0);
     test.checkRequests();
     await test.context.close();
@@ -975,6 +976,185 @@ async function checkSections() {
   }
   console.log('PASS section anchors: real #what-fought-back jump (390/1440/320-200%), heading hit, intro/empty/tag fallbacks, emoji/entities/non-ASCII IDs and fail-closed schema');
 }
+async function checkProjects() {
+  // 1. Embedded published projects in search.html match the homepage tiles (same published filter, no Cliffwing).
+  let homeProjects;
+  {
+    const test = await open({ width: 1440, url: base.href });
+    homeProjects = await test.page.$$eval('#projects .tile', tiles => tiles.map(tile => ({
+      name: tile.querySelector('h3 a').textContent.trim(),
+      url: tile.querySelector('h3 a').href,
+    })));
+    assert(homeProjects.length >= 4, `expected published projects on home, got ${homeProjects.length}`);
+    assert(!homeProjects.some(p => /cliffwing/i.test(p.name) || p.url.includes('wingsuit')), 'unpublished project excluded on home');
+    test.checkRequests();
+    await test.context.close();
+  }
+  {
+    const test = await open({ width: 390, url: searchURL });
+    const embedded = await test.page.$eval('#search-projects-data', el => JSON.parse(el.textContent));
+    assert.deepEqual(
+      embedded.map(p => ({ name: p.name, url: new URL(p.url, base).href })),
+      homeProjects,
+      'search.html embeds the exact published project list shown on the home page'
+    );
+    assert(!JSON.stringify(embedded).toLowerCase().includes('cliffwing'), 'unpublished project absent from search.html data');
+    assert(!JSON.stringify(embedded).toLowerCase().includes('wingsuit'), 'unpublished project URL absent from search.html data');
+    await ready(test.page);
+    assert.equal(await test.page.$eval('#search-projects', el => el.hidden), true, 'empty search hides live projects');
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 2. Dust Protocol: 390px light/dark, 1440px dark, 320px at 200% text.
+  for (const [width, scheme, percent, shot] of [
+    [390, 'light', 100, 'project-dust-390-light'],
+    [390, 'dark', 100, 'project-dust-390-dark'],
+    [1440, 'dark', 100, 'project-dust-1440-dark'],
+    [320, 'dark', 200, 'project-dust-320-200-dark'],
+  ]) {
+    const test = await open({ width, scheme, reducedMotion: true, url: searchURL + '?q=Dust+Protocol' });
+    const { page } = test;
+    if (percent !== 100) {
+      const client = await page.createCDPSession();
+      await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
+    }
+    await ready(page);
+    await bounds(page);
+    const view = await page.evaluate(() => {
+      const box = document.querySelector('#search-projects');
+      const heading = document.querySelector('#search-projects-heading');
+      const cards = [...document.querySelectorAll('#search-project-list .search-project')].map(li => {
+        const title = li.querySelector('h3');
+        const titleLink = title.querySelector('a');
+        const btn = li.querySelector('.btn');
+        const br = btn.getBoundingClientRect();
+        const cr = li.getBoundingClientRect();
+        return {
+          live: li.querySelector('.search-live')?.textContent,
+          kind: li.querySelector('.search-project-kind')?.textContent,
+          name: titleLink.textContent,
+          titleHref: titleLink.href,
+          ctaText: btn.textContent.trim(),
+          ctaHref: btn.href,
+          describedBy: btn.getAttribute('aria-describedby'),
+          titleId: title.id,
+          host: li.querySelector('.search-project-host')?.textContent,
+          btnHeight: br.height,
+          cardLeft: cr.left,
+          cardRight: cr.right,
+          btnRight: br.right,
+        };
+      });
+      const postLinks = [...document.querySelectorAll('#search-results h2 a')].map(a => ({ text: a.textContent, href: a.href }));
+      return {
+        hidden: box.hidden,
+        heading: heading.textContent,
+        status: document.querySelector('#search-status').textContent,
+        cards,
+        postLinks,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        innerWidth,
+      };
+    });
+    assert.equal(view.hidden, false, `${shot}: live project section visible`);
+    assert.equal(view.heading, 'Live project');
+    assert.equal(view.cards.length, 1);
+    const [dust] = view.cards;
+    assert.equal(dust.live, 'Live');
+    assert.equal(dust.name, 'Dust Protocol');
+    assert.equal(dust.titleHref, 'https://dust.vibedit.app/');
+    assert.equal(dust.ctaHref, 'https://dust.vibedit.app/');
+    assert.equal(dust.ctaText, 'Drive it →');
+    assert.equal(dust.describedBy, dust.titleId);
+    assert.equal(dust.host, 'dust.vibedit.app');
+    assert(dust.btnHeight >= 44, `${shot}: CTA button height ${dust.btnHeight} >= 44`);
+    assert(!view.overflow && dust.cardLeft >= 0 && dust.cardRight <= view.innerWidth + 0.5 && dust.btnRight <= view.innerWidth + 0.5,
+      `${shot}: project card fits viewport`);
+    assert(view.postLinks.length >= 2, `${shot}: Dust Protocol articles shown alongside live project`);
+    assert(view.postLinks.some(link => link.href.includes('dust-protocol-afterlight.html')), `${shot}: Dust Protocol story linked`);
+    assert.equal(view.status, `${view.postLinks.length} posts and 1 live project matching “Dust Protocol”.`);
+    if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: true });
+    if (width === 390 && scheme === 'dark') {
+      await page.focus('#search-project-list .btn');
+      await page.keyboard.down('Shift');
+      await page.keyboard.press('Tab');
+      await page.keyboard.up('Shift');
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('#search-project-list .btn')), true);
+      assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
+    }
+    assert.equal(test.count(), 1);
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 3. Noatun (390/1440), multiple matches, project-only match, unpublished exclusion, tag filter and sort.
+  for (const [width, shot] of [[390, 'project-noatun-390-dark'], [1440, 'project-noatun-1440-dark']]) {
+    const test = await open({ width, scheme: 'dark', reducedMotion: true, url: searchURL + '?q=noatun' });
+    const { page } = test;
+    await ready(page);
+    await bounds(page);
+    const noatun = await page.evaluate(() => ({
+      hidden: document.querySelector('#search-projects').hidden,
+      heading: document.querySelector('#search-projects-heading').textContent,
+      status: document.querySelector('#search-status').textContent,
+      projects: [...document.querySelectorAll('#search-project-list .search-project')].map(li => ({
+        name: li.querySelector('h3 a').textContent,
+        href: li.querySelector('.btn').href,
+        cta: li.querySelector('.btn').textContent.trim(),
+        host: li.querySelector('.search-project-host').textContent,
+      })),
+      posts: document.querySelectorAll('#search-results li').length,
+    }));
+    assert.equal(noatun.hidden, false);
+    assert.equal(noatun.heading, 'Live project');
+    assert.deepEqual(noatun.projects, [{
+      name: 'Noatun: Sunken Gardens',
+      href: 'https://h0bb3.github.io/noatun/',
+      cta: 'Dive in →',
+      host: 'h0bb3.github.io/noatun',
+    }]);
+    assert(noatun.posts >= 5, `expected >= 5 Noatun posts, got ${noatun.posts}`);
+    assert.equal(noatun.status, `${noatun.posts} posts and 1 live project matching “noatun”.`);
+    if (shots) await page.screenshot({ path: `${shots}/${shot}.png` });
+    if (width === 390) {
+      // Sorting keeps matching live projects visible.
+      await page.select('#search-sort', 'oldest');
+      assert.equal(await page.$eval('#search-projects', el => el.hidden), false, 'sort keeps matching project visible');
+      await page.select('#search-sort', '');
+      // Multiple matching projects use plural heading and preserve projects.yml order.
+      await submitQuery(page, 'procedural');
+      assert.equal(await page.$eval('#search-projects-heading', el => el.textContent), 'Live projects');
+      assert.deepEqual(await page.$$eval('#search-project-list h3 a', nodes => nodes.map(a => a.textContent)), ['Dust Protocol', 'Butterfly Meadow']);
+      // Project-only match (0 posts, 1 live project) shows project without zero-result error hint.
+      await submitQuery(page, 'sleeping machines');
+      assert.equal((await titles(page)).length, 0);
+      assert.equal(await page.$eval('#search-projects', el => el.hidden), false);
+      assert.deepEqual(await page.$$eval('#search-project-list h3 a', nodes => nodes.map(a => a.textContent)), ['Dust Protocol']);
+      assert.equal(await page.$eval('#search-status', el => el.textContent), '0 posts and 1 live project matching “sleeping machines”.');
+      // Unpublished project never appears.
+      for (const hiddenQuery of ['cliffwing', 'wingsuit']) {
+        await submitQuery(page, hiddenQuery);
+        assert.equal(await page.$eval('#search-projects', el => el.hidden), true, `${hiddenQuery} never shows unpublished project`);
+      }
+      // Tag filter hides untagged projects; Back restores them.
+      await submitQuery(page, 'Dust Protocol');
+      assert.equal(await page.$eval('#search-projects', el => el.hidden), false);
+      const firstTag = await page.$eval('#search-tag option:nth-child(2)', el => el.value);
+      await page.select('#search-tag', firstTag);
+      assert.equal(await page.$eval('#search-projects', el => el.hidden), true, 'tag filter hides untagged live projects');
+      await page.goBack();
+      assert.equal(await page.$eval('#search-projects', el => el.hidden), false, 'Back restores live project match');
+      await submitQuery(page, '');
+      assert.equal(await page.$eval('#search-projects', el => el.hidden), true, 'clearing query hides live projects');
+    }
+    assert.equal(test.count(), 1, 'project matching reuses the single index fetch');
+    test.checkRequests();
+    await test.context.close();
+  }
+  console.log('PASS live projects: Dust Protocol, Noatun, plural/project-only matches, unpublished exclusion, tag/sort/history, 320px/200%, focus and homepage parity');
+}
 try {
   const corecad = actual.posts.find(post => post.url.endsWith('/corecad.html'));
   const chosenTag = corecad.tags[0];
@@ -1066,6 +1246,7 @@ try {
   await checkSorting();
   await checkTagsSearch();
   await checkSections();
+  await checkProjects();
   for (const fault of ['http', 'json', 'schema', 'abort']) {
     const test = await open({ fault, url: searchURL + '?q=corecad' });
     const { page } = test;
@@ -1088,6 +1269,7 @@ try {
     const test = await open({ js: false });
     const { page } = test;
     assert.equal(await page.$eval('form', el => getComputedStyle(el).display), 'none');
+    assert.equal(await page.$eval('#search-projects', el => getComputedStyle(el).display), 'none');
     assert.equal(test.count(), 0);
     if (shots) await page.screenshot({ path: `${shots}/no-js.png` });
     await page.focus('.search-fallback a');

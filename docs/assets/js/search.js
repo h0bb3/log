@@ -7,6 +7,10 @@
   const sort = root.querySelector('[name=sort]');
   const submit = form.querySelector('[type=submit]');
   const status = root.querySelector('[role=status]');
+  const projectsBox = root.querySelector('#search-projects');
+  const projectsHeading = root.querySelector('#search-projects-heading');
+  const projectsList = root.querySelector('#search-project-list');
+  const projectsData = document.querySelector('#search-projects-data');
   const results = root.querySelector('#search-results');
   const retry = root.querySelector('#search-retry');
   const indexURL = new URL(root.dataset.index, location.href);
@@ -31,6 +35,105 @@
     };
   };
   let state = readURL(), posts = null, loading = false;
+  function parseProjects() {
+    if (!projectsData) return [];
+    try {
+      const raw = JSON.parse(projectsData.textContent || '[]');
+      if (!Array.isArray(raw)) return [];
+      const list = [];
+      for (let i = 0; i < raw.length; i++) {
+        const entry = raw[i];
+        if (!entry || !['name', 'kind', 'blurb', 'url', 'cta'].every(key => typeof entry[key] === 'string')) continue;
+        let url;
+        try { url = new URL(entry.url, indexURL); } catch { continue; }
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+        const name = plain(entry.name), kind = plain(entry.kind), blurb = plain(entry.blurb), cta = plain(entry.cta);
+        if (!name || !cta) continue;
+        const host = url.host + url.pathname.replace(/\/+$/u, '');
+        list.push({
+          order: i, name, kind, blurb, cta, url: url.href, host,
+          nameFold: fold(name), kindFold: fold(kind), blurbFold: fold(blurb),
+        });
+      }
+      return list;
+    } catch {
+      return [];
+    }
+  }
+  const projects = parseProjects();
+  function matchProjects(terms) {
+    if (!terms.length || state.tag || !projects.length) return [];
+    const matched = [];
+    for (const project of projects) {
+      let nameHits = 0, score = 0;
+      for (const term of terms) {
+        if (project.nameFold.includes(term)) nameHits++;
+        else if (project.kindFold.includes(term)) score += 5;
+        else if (project.blurbFold.includes(term)) score += 1;
+        else { score = -1; break; }
+      }
+      if (score >= 0) matched.push({ project, nameHits, score });
+    }
+    matched.sort((a, b) => b.nameHits - a.nameHits || b.score - a.score || a.project.order - b.project.order);
+    return matched.map(({ project }) => project);
+  }
+  function renderProjects(matched) {
+    if (!projectsBox || !projectsList) return;
+    if (!matched.length) {
+      projectsBox.hidden = true;
+      projectsList.replaceChildren();
+      return;
+    }
+    if (projectsHeading) {
+      projectsHeading.textContent = matched.length === 1 ? 'Live project' : 'Live projects';
+    }
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < matched.length; i++) {
+      const project = matched[i];
+      const item = document.createElement('li');
+      item.className = 'search-project';
+      const meta = document.createElement('div');
+      meta.className = 'search-project-meta';
+      const live = document.createElement('span');
+      live.className = 'search-live';
+      live.textContent = 'Live';
+      meta.append(live);
+      if (project.kind) {
+        const kind = document.createElement('span');
+        kind.className = 'search-project-kind';
+        kind.textContent = project.kind;
+        meta.append(kind);
+      }
+      const heading = document.createElement('h3');
+      heading.id = `search-project-${i}`;
+      const titleLink = document.createElement('a');
+      titleLink.href = project.url;
+      titleLink.textContent = project.name;
+      heading.append(titleLink);
+      const blurb = document.createElement('p');
+      blurb.className = 'search-project-blurb';
+      blurb.textContent = project.blurb;
+      const actions = document.createElement('div');
+      actions.className = 'search-project-actions';
+      const cta = document.createElement('a');
+      cta.className = 'btn';
+      cta.href = project.url;
+      cta.setAttribute('aria-describedby', heading.id);
+      const arrow = document.createElement('span');
+      arrow.className = 'arr';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = '→';
+      cta.append(project.cta + ' ', arrow);
+      const host = document.createElement('span');
+      host.className = 'search-project-host';
+      host.textContent = project.host;
+      actions.append(cta, host);
+      item.append(meta, heading, blurb, actions);
+      fragment.append(item);
+    }
+    projectsList.replaceChildren(fragment);
+    projectsBox.hidden = false;
+  }
   function setInputs() {
     query.value = state.q;
     tag.querySelector('[data-unknown]')?.remove();
@@ -233,8 +336,13 @@
       fragment.append(item);
     }
     results.replaceChildren(fragment);
-    status.textContent = matches.length
-      ? `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}${state.q ? ` matching “${state.q}”` : ''}${state.tag ? ` tagged “${state.tag}”` : ''}.`
+    const projectMatches = matchProjects(terms);
+    renderProjects(projectMatches);
+    const projectSummary = projectMatches.length
+      ? ` and ${projectMatches.length} ${projectMatches.length === 1 ? 'live project' : 'live projects'}`
+      : '';
+    status.textContent = matches.length || projectMatches.length
+      ? `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}${projectSummary}${state.q ? ` matching “${state.q}”` : ''}${state.tag ? ` tagged “${state.tag}”` : ''}.`
       : `0 posts${state.q ? ` match “${state.q}”` : ''}${state.tag ? ` tagged “${state.tag}”` : ''}. ${
         state.q && state.tag ? 'Try fewer words or another tag.' : state.q ? 'Try fewer or different words.' : 'Choose another tag.'}`;
   }
@@ -292,6 +400,7 @@
     } catch {
       posts = null;
       results.replaceChildren();
+      renderProjects([]);
       status.textContent = 'Search is unavailable. Try again, or browse the archive above.';
       retry.hidden = false;
     } finally {

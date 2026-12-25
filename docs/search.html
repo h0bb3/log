@@ -30,9 +30,20 @@ description: Search the posts in h0bb3's log by words and tag.
     </div>
   </form>
   <noscript><p>Search needs JavaScript. Every post is also listed in the archive.</p></noscript>
-  <p class="search-fallback">Browse the <a href="{{ '/' | relative_url }}#archive">archive by year</a> or <a href="{{ '/tags.html' | relative_url }}">all tags</a>.</p>
+  <p class="search-fallback">Browse the <a href="{{ '/' | relative_url }}#archive">archive by year</a>, <a href="{{ '/' | relative_url }}#projects">live projects</a> or <a href="{{ '/tags.html' | relative_url }}">all tags</a>.</p>
   <p id="search-status" role="status" aria-live="polite"></p>
   <button id="search-retry" class="btn" type="button" hidden>Try again</button>
+  <section id="search-projects" class="search-projects" aria-labelledby="search-projects-heading" hidden>
+    <h2 id="search-projects-heading" class="search-projects-heading">Live projects</h2>
+    <ul id="search-project-list" class="search-project-list"></ul>
+  </section>
   <ol id="search-results" class="search-results" aria-label="Search results"></ol>
 </section>
+{% assign published_projects = site.data.projects | where_exp: "project", "project.published != false" %}
+{% capture projects_json %}[
+{%- for p in published_projects -%}
+  {"name":{{ p.name | jsonify }},"kind":{{ p.kind | jsonify }},"blurb":{{ p.blurb | jsonify }},"url":{{ p.url | jsonify }},"cta":{{ p.cta | jsonify }}}{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+]{% endcapture %}
+<script id="search-projects-data" type="application/json">{{ projects_json | replace: '</', '<\/' }}</script>
 <script src="{{ '/assets/js/search.js' | relative_url }}" defer></script>
