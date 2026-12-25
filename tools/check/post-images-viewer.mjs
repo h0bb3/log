@@ -566,6 +566,16 @@ async function checkKeyboardWheelAndDrag() {
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   assert.equal((await stageState()).dragging, false, 'window blur ends drag');
   await page.mouse.up();
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    await page.mouse.move(stageBox.x, stageBox.y);
+    await page.mouse.down();
+    assert.equal((await stageState()).dragging, true, `active drag before ${type}`);
+    await page.$eval('.post-image-stage', (el, type) => {
+      el.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', bubbles: true }));
+    }, type);
+    assert.equal((await stageState()).dragging, false, `${type} ends drag`);
+    await page.mouse.up();
+  }
 
   // Plain wheel pans normally without zooming.
   const beforeWheel = await stageState();
@@ -624,6 +634,13 @@ async function checkKeyboardWheelAndDrag() {
   assert.equal(await imageWidth(), Math.round(naturalWidth * 4), 'Ctrl+wheel clamps at 400%');
   for (let i = 0; i < 12; i++) await page.keyboard.press('-');
   assert.equal((await stageState()).pannable, false, 'zooming smaller than viewport removes grab cursor');
+  assert.equal(await page.$eval('.post-image-status', el => el.textContent), '5%. Zoom in to pan.', 'non-overflowing zoomed view updates pan hint');
+  const atMinPrevented = await page.$eval('.post-image-stage', (el, p) => {
+    const ev = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  }, anchor);
+  assert.equal(atMinPrevented, true, 'Ctrl+wheel at min zoom still prevents browser zoom');
 
   // Key 0 restores Fit and arrow browsing; Esc still closes and restores focus/scroll.
   await page.keyboard.press('0');
@@ -701,6 +718,12 @@ try {
     if (fault === 'stale') {
       const pending = n => page.waitForFunction(n => window.decodes.length === n, {}, n);
       await pending(1);
+      const loadingWheelPrevented = await page.$eval('.post-image-stage', el => {
+        const ev = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true });
+        el.dispatchEvent(ev);
+        return ev.defaultPrevented;
+      });
+      assert.equal(loadingWheelPrevented, true, 'Ctrl+wheel during loading still prevents browser zoom');
       await checkViewerAxe(page);
       await close(page, '#landscape', scroll);
       const reopened = await show(page, '#portrait');

@@ -75,6 +75,7 @@
     const pannable = canPan();
     stage.classList.toggle('is-pannable', pannable);
     if (!pannable) stopDrag();
+    if (ready) showScale(scale);
   }
   caption.addEventListener('scroll', updateCaptionBar, { passive: true });
   const textChanges = new MutationObserver(updateScrollFocus);
@@ -92,14 +93,13 @@
     return Math.max(.05, Math.min(4, value));
   }
   function showScale(value) {
-    const hint = fitted ? 'Zoom in to pan.' : 'Drag, scroll or swipe to pan.';
+    const hint = canPan() ? 'Drag, scroll or swipe to pan.' : 'Zoom in to pan.';
     status.textContent = `${Math.round(value * 100)}%. ${hint}`;
   }
   function resize(nextScale) {
     scale = nextScale;
     image.style.width = `${Math.max(1, Math.round(image.naturalWidth * scale))}px`;
     image.style.height = `${Math.max(1, Math.round(image.naturalHeight * scale))}px`;
-    showScale(scale);
     updatePanState();
   }
   function zoomTo(nextScale, anchorX, anchorY) {
@@ -226,10 +226,10 @@
     } else if (event.key === '-' || event.key === '−') {
       event.preventDefault();
       zoomTo(scale / 1.5);
-    } else if (event.key === '0' && !event.shiftKey) {
+    } else if (event.key === '0') {
       event.preventDefault();
       fit();
-    } else if (event.key === '1' && !event.shiftKey) {
+    } else if (event.key === '1') {
       event.preventDefault();
       zoomTo(1);
     }
