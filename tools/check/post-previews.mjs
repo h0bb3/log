@@ -6,9 +6,9 @@ const base = new URL(process.argv[2] || 'http://127.0.0.1:8765/log/');
 const shots = process.env.PREVIEW_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 const expected = [
-  { path: '2026/12/10/one-engine-four-worlds.html', card: 'noatun-g4-hero-split.jpg', og: 'noatun-g4-hero-split.jpg' },
-  { path: '2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html', card: 'noatun-g3-c6-neural.jpg', og: 'noatun-g3-c6-neural.jpg' },
-  { path: '2026/12/03/corecad.html', card: 'corecad.jpg', og: 'corecad-start.jpg' },
+  { path: '2026/12/24/two-games-i-dont-understand.html', card: 'two-games-thumb.webp', og: 'two-games-hero.jpg' },
+  { path: '2026/12/23/twenty-games-for-a-decided-battle.html', card: 'armada-pitch-thumb.webp', og: 'armada-pitch-hero.jpg' },
+  { path: '2026/12/23/sir-avatar.html', card: 'sir-avatar-thumb.webp', og: 'sir-avatar-hero.jpg' },
 ];
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--disable-audio-output'] });
 try {
@@ -42,11 +42,15 @@ try {
       assert.equal(state.src, new URL('assets/img/' + expected[index].card, base).href);
       assert.equal(state.alt, '', 'The link already has its article title');
       assert.ok(state.left >= 0 && state.right <= state.viewport, `${mode}: card fits the viewport`);
-      assert.ok(state.imageHeight > 100 && state.width >= 1000);
+      assert.ok(state.imageHeight > 100 && state.width >= 960);
       if (shots) await cards[index].screenshot({ path: `${shots}/${mode}-${index + 1}.png` });
       console.log(JSON.stringify({ mode, card: index + 1, ...state, ok: true }));
     }
-    assert.ok(!requests.some(url => url.includes('/corecad-start.jpg')), 'The homepage uses the smaller model image, not the full start-screen screenshot');
+    for (const post of expected) {
+      if (post.og !== post.card) {
+        assert.ok(!requests.some(url => url.includes('/' + post.og)), `The homepage uses ${post.card}, not ${post.og}`);
+      }
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }

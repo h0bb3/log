@@ -5,6 +5,7 @@ description: "AI agents pitched twenty games, judged them, built two and tested 
 date: 2026-12-24 15:00:00 +0100
 tags: [ai, agents, gamedev, aigamedev, webgl]
 image: assets/img/two-games-hero.jpg
+thumbnail: assets/img/two-games-thumb.webp
 ---
 
 {% include youtube.html id="TlSWkzgDaTw" title="I don't understand these two games my AI created. Do you?" poster="/assets/img/two-games-hero.jpg" width=1280 height=720 %}

@@ -46,7 +46,7 @@
 - name: CoreCAD
   kind: CAD · browser
   blurb: Constraint-based 3D modelling in the browser. Sketch, constrain, extrude, fillet, then export STEP or 3MF. Every command is open to agents too.
-  url: https://h0bb3.github.io/corecad/
+  url: https://corecad.vibedit.app/
   source: https://github.com/h0bb3/corecad
   image: /assets/img/corecad.jpg
   image_width: 1368

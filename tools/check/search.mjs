@@ -1136,6 +1136,20 @@ async function checkProjects() {
       assert.equal(await page.$eval('#search-projects', el => el.hidden), false);
       assert.deepEqual(await page.$$eval('#search-project-list h3 a', nodes => nodes.map(a => a.textContent)), ['Dust Protocol']);
       assert.equal(await page.$eval('#search-status', el => el.textContent), '0 posts and 1 live project matching “sleeping machines”.');
+      // CoreCAD links directly to its live app at corecad.vibedit.app.
+      await submitQuery(page, 'CoreCAD');
+      assert.equal(await page.$eval('#search-projects', el => el.hidden), false);
+      assert.deepEqual(await page.$$eval('#search-project-list .search-project', nodes => nodes.map(li => ({
+        name: li.querySelector('h3 a').textContent,
+        titleHref: li.querySelector('h3 a').href,
+        ctaHref: li.querySelector('.btn').href,
+        host: li.querySelector('.search-project-host').textContent,
+      }))), [{
+        name: 'CoreCAD',
+        titleHref: 'https://corecad.vibedit.app/',
+        ctaHref: 'https://corecad.vibedit.app/',
+        host: 'corecad.vibedit.app',
+      }]);
       // Unpublished project never appears, and mid-word substrings in kind/blurb do not trigger false project cards.
       for (const hiddenQuery of ['cliffwing', 'wingsuit', 'ai', 'port']) {
         await submitQuery(page, hiddenQuery);
