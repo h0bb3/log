@@ -11,10 +11,10 @@
   dialog.setAttribute('aria-label', 'Image viewer');
   dialog.innerHTML = `<div class="post-image-controls">
     <div class="post-image-zoom" role="group" aria-label="Zoom">
-      <button type="button" data-action="out" disabled aria-label="Zoom out" title="Zoom out">−</button>
-      <button type="button" data-action="in" disabled aria-label="Zoom in" title="Zoom in">+</button>
-      <button type="button" data-action="fit" disabled aria-label="Fit to screen" title="Fit to screen">fit</button>
-      <button type="button" data-action="original" disabled aria-label="1:1 original size" title="Original size">1:1</button>
+      <button type="button" data-action="out" disabled aria-label="Zoom out" title="Zoom out (−)">−</button>
+      <button type="button" data-action="in" disabled aria-label="Zoom in" title="Zoom in (+)">+</button>
+      <button type="button" data-action="fit" disabled aria-label="Fit to screen" title="Fit to screen (0)">fit</button>
+      <button type="button" data-action="original" disabled aria-label="1:1 original size" title="Original size (1)">1:1</button>
     </div>
     ${images.length > 1 ? `<div class="post-image-nav" role="group" aria-label="Article images">
       <button type="button" data-action="previous" aria-label="Previous image" title="Previous image">←</button>
@@ -23,8 +23,8 @@
     </div>` : ''}
     <button type="button" data-action="close" autofocus aria-label="Close" title="Close (Esc)">×</button>
   </div>
-  <div class="post-image-stage" role="group" tabindex="0" aria-label="Image area. Scroll or swipe to pan when zoomed.">
-    <div class="post-image-canvas"><img alt="" hidden></div>
+  <div class="post-image-stage" role="group" tabindex="0" aria-label="Image area. Drag, scroll or swipe to pan when zoomed.">
+    <div class="post-image-canvas"><img alt="" hidden draggable="false"></div>
   </div>
   <div class="post-image-description"><p class="post-image-caption"></p><p class="post-image-status" role="status"></p></div>`;
   document.body.append(dialog);
@@ -34,7 +34,7 @@
   const caption = dialog.querySelector('.post-image-caption');
   const status = dialog.querySelector('[role="status"]');
   const zoom = dialog.querySelectorAll('.post-image-zoom button');
-  let opener, index, savedScroll, savedOverflow, deadline;
+  let opener, index, savedScroll, savedOverflow, deadline, drag;
   let ticket = 0;
   let scale = 1;
   let fitted = true;
@@ -58,16 +58,41 @@
     caption.style.setProperty('--thumb', `${clientHeight / scrollHeight * 100}%`);
     caption.style.setProperty('--thumb-at', `${scrollTop / hidden * 100}%`);
   }
+  function canPan() {
+    return ready && !fitted && (stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1);
+  }
+  function stopDrag() {
+    if (!drag) return;
+    const { id } = drag;
+    drag = null;
+    stage.classList.remove('is-dragging');
+    dialog.classList.remove('is-dragging');
+    if (stage.hasPointerCapture?.(id)) {
+      try { stage.releasePointerCapture(id); } catch {}
+    }
+  }
+  function updatePanState() {
+    const pannable = canPan();
+    stage.classList.toggle('is-pannable', pannable);
+    if (!pannable) stopDrag();
+  }
   caption.addEventListener('scroll', updateCaptionBar, { passive: true });
   const textChanges = new MutationObserver(updateScrollFocus);
-  const sizeChanges = window.ResizeObserver && new ResizeObserver(updateScrollFocus);
+  const sizeChanges = window.ResizeObserver && new ResizeObserver(() => {
+    updateScrollFocus();
+    updatePanState();
+  });
   for (const el of [caption, status]) {
     textChanges.observe(el, { childList: true });
     sizeChanges?.observe(el);
   }
+  sizeChanges?.observe(stage);
 
+  function clampScale(value) {
+    return Math.max(.05, Math.min(4, value));
+  }
   function showScale(value) {
-    const hint = fitted ? 'Zoom in to pan.' : 'Scroll or swipe the image to pan.';
+    const hint = fitted ? 'Zoom in to pan.' : 'Drag, scroll or swipe to pan.';
     status.textContent = `${Math.round(value * 100)}%. ${hint}`;
   }
   function resize(nextScale) {
@@ -75,25 +100,33 @@
     image.style.width = `${Math.max(1, Math.round(image.naturalWidth * scale))}px`;
     image.style.height = `${Math.max(1, Math.round(image.naturalHeight * scale))}px`;
     showScale(scale);
+    updatePanState();
   }
-  function zoomTo(nextScale) {
+  function zoomTo(nextScale, anchorX, anchorY) {
+    const targetScale = clampScale(nextScale);
+    if (!fitted && targetScale === scale) return;
+    stopDrag();
     // Measure the image itself: the space around a fitted image does not grow.
     const from = image.getBoundingClientRect();
     const view = stage.getBoundingClientRect();
-    const x = (view.left + stage.clientWidth / 2 - from.left) / from.width;
-    const y = (view.top + stage.clientHeight / 2 - from.top) / from.height;
+    const anchored = Number.isFinite(anchorX) && Number.isFinite(anchorY);
+    const ax = anchored ? anchorX : view.left + stage.clientWidth / 2;
+    const ay = anchored ? anchorY : view.top + stage.clientHeight / 2;
+    const x = (ax - from.left) / from.width;
+    const y = (ay - from.top) / from.height;
     fitted = false;
-    resize(nextScale);
+    resize(targetScale);
     const to = image.getBoundingClientRect();
     const now = stage.getBoundingClientRect();
     stage.scrollBy({
-      left: to.left + x * to.width - now.left - stage.clientWidth / 2,
-      top: to.top + y * to.height - now.top - stage.clientHeight / 2,
+      left: to.left + x * to.width - (anchored ? anchorX : now.left + stage.clientWidth / 2),
+      top: to.top + y * to.height - (anchored ? anchorY : now.top + stage.clientHeight / 2),
       behavior: 'instant',
     });
   }
   function fit() {
     if (!ready) return;
+    stopDrag();
     fitted = true;
     const fitScale = () => Math.max(0, Math.min(1, (stage.clientWidth - 24) / image.naturalWidth, (stage.clientHeight - 24) / image.naturalHeight));
     // The hint's length affects the space. Start from the longest, without scroll bars.
@@ -111,12 +144,14 @@
   }
   function cleanup() {
     if (!opener) return;
+    stopDrag();
     ticket++;
     clearTimeout(deadline);
     image.onload = image.onerror = null;
     image.removeAttribute('src');
     image.hidden = true;
     ready = false;
+    updatePanState();
     document.documentElement.style.overflow = savedOverflow;
     const previous = opener;
     opener = null;
@@ -127,19 +162,76 @@
   function move(step) {
     select((index + step + images.length) % images.length);
   }
+  stage.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !canPan()) return;
+    const rect = stage.getBoundingClientRect();
+    // Leave clicks on classic native scroll bars to the browser.
+    if (event.clientX < rect.left + stage.clientLeft ||
+      event.clientX >= rect.left + stage.clientLeft + stage.clientWidth ||
+      event.clientY < rect.top + stage.clientTop ||
+      event.clientY >= rect.top + stage.clientTop + stage.clientHeight) return;
+    event.preventDefault();
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: stage.scrollLeft,
+      top: stage.scrollTop,
+    };
+    stage.classList.add('is-dragging');
+    dialog.classList.add('is-dragging');
+    try { stage.setPointerCapture?.(event.pointerId); } catch {}
+  });
+  stage.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if ((event.buttons & 1) === 0) { stopDrag(); return; }
+    stage.scrollLeft = drag.left - (event.clientX - drag.x);
+    stage.scrollTop = drag.top - (event.clientY - drag.y);
+  });
+  stage.addEventListener('pointerup', event => { if (drag && event.pointerId === drag.id) stopDrag(); });
+  stage.addEventListener('pointercancel', event => { if (drag && event.pointerId === drag.id) stopDrag(); });
+  stage.addEventListener('lostpointercapture', event => { if (drag && event.pointerId === drag.id) stopDrag(); });
+  window.addEventListener('blur', stopDrag);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrag(); });
+  stage.addEventListener('wheel', event => {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    if (!ready || !event.deltaY) return;
+    const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? (stage.clientHeight || 400) : 1;
+    const dy = Math.max(-300, Math.min(300, event.deltaY * unit));
+    zoomTo(scale * Math.pow(1.5, -dy / 100), event.clientX, event.clientY);
+  }, { passive: false });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('close', () => { if (!dialog.open) cleanup(); });
   dialog.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-    if (fitted && count && dx) {
+    if (!dialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!event.shiftKey) {
+      const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+      if (fitted && count && dx) {
+        event.preventDefault();
+        move(dx);
+        return;
+      } else if (!fitted && (dx || dy) && event.target.closest('button')) {
+        // The stage and long captions have their own native keyboard scrolling.
+        event.preventDefault();
+        stage.scrollBy({ left: dx * 40, top: dy * 40 });
+        return;
+      }
+    }
+    if (!ready) return;
+    if (event.key === '+' || event.key === '=') {
       event.preventDefault();
-      move(dx);
-    } else if (!fitted && (dx || dy) && event.target.closest('button')) {
-      // The stage and long captions have their own native keyboard scrolling.
+      zoomTo(scale * 1.5);
+    } else if (event.key === '-' || event.key === '−') {
       event.preventDefault();
-      stage.scrollBy({ left: dx * 40, top: dy * 40 });
+      zoomTo(scale / 1.5);
+    } else if (event.key === '0' && !event.shiftKey) {
+      event.preventDefault();
+      fit();
+    } else if (event.key === '1' && !event.shiftKey) {
+      event.preventDefault();
+      zoomTo(1);
     }
   });
   dialog.querySelector('.post-image-controls').addEventListener('click', event => {
@@ -150,11 +242,15 @@
     else if (ready) {
       if (action === 'fit') fit();
       else if (['in', 'out', 'original'].includes(action)) {
-        zoomTo(action === 'original' ? 1 : Math.max(.05, Math.min(4, scale * (action === 'in' ? 1.5 : 1 / 1.5))));
+        zoomTo(action === 'original' ? 1 : scale * (action === 'in' ? 1.5 : 1 / 1.5));
       }
     }
   });
-  window.addEventListener('resize', () => { if (dialog.open && fitted) fit(); });
+  window.addEventListener('resize', () => {
+    if (!dialog.open) return;
+    if (fitted) fit();
+    else updatePanState();
+  });
 
   function open(start) {
     if (dialog.open) return;
@@ -166,6 +262,7 @@
     dialog.showModal();
   }
   function select(next) {
+    stopDrag();
     const current = ++ticket;
     clearTimeout(deadline);
     index = next;
@@ -173,6 +270,7 @@
     ready = false;
     fitted = true;
     scale = 1;
+    updatePanState();
     // Keep keyboard focus in the dialog while zoom is temporarily unavailable.
     if (dialog.querySelector('.post-image-zoom :focus')) stage.focus({ preventScroll: true });
     zoom.forEach(button => { button.disabled = true; });

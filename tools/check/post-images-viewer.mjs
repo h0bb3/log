@@ -284,7 +284,7 @@ async function checkViewerReflow() {
   assert(await page.$eval('.post-image-stage', el => el.clientHeight <= 24), '320×72 exercises the <= 24px stage floor');
   assert.equal(await page.$eval('.post-image-status', el => el.textContent), '0%. Zoom in to pan.');
   await page.click('[data-action="in"]');
-  assert.equal(await page.$eval('.post-image-status', el => el.textContent), '5%. Scroll or swipe the image to pan.');
+  assert.equal(await page.$eval('.post-image-status', el => el.textContent), '5%. Drag, scroll or swipe to pan.');
   await page.click('[data-action="fit"]');
   assert.equal(await page.$eval('.post-image-status', el => el.textContent), '0%. Zoom in to pan.');
   await page.click('[data-action="close"]');
@@ -456,9 +456,190 @@ async function checkSingle() {
   await page.close();
   console.log('PASS single article image without navigation or count');
 }
+async function checkKeyboardWheelAndDrag() {
+  const { page, errors } = await open({ path: fourWorldsPath, width: 1440, height: 900, reduced: true, touch: false });
+  const scroll = await show(page, '.post-image-open');
+  await ready(page);
+  const imageWidth = () => page.$eval('.post-image-viewer img', img => img.width);
+  const stageState = () => page.$eval('.post-image-stage', el => ({
+    pannable: el.classList.contains('is-pannable'),
+    dragging: el.classList.contains('is-dragging'),
+    cursor: getComputedStyle(el).cursor,
+    left: el.scrollLeft,
+    top: el.scrollTop,
+    maxLeft: el.scrollWidth - el.clientWidth,
+    maxTop: el.scrollHeight - el.clientHeight,
+  }));
+  const fittedWidth = await imageWidth();
+  assert.equal(await page.$eval('.post-image-viewer img', img => img.draggable), false, 'viewer img disables native drag');
+  let state = await stageState();
+  assert.equal(state.pannable, false, 'Fit is not pannable');
+  assert.notEqual(state.cursor, 'grab', 'Fit does not show grab cursor');
+
+  // Dragging in Fit mode must not start a drag.
+  const stageBox = await page.$eval('.post-image-stage', el => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + el.clientWidth / 2, y: r.top + el.clientHeight / 2, rightEdge: r.left + el.clientLeft + el.clientWidth };
+  });
+  await page.mouse.move(stageBox.x, stageBox.y);
+  await page.mouse.down();
+  assert.equal((await stageState()).dragging, false, 'mouse drag inactive in Fit');
+  await page.mouse.move(stageBox.x - 80, stageBox.y - 60);
+  await page.mouse.up();
+
+  // Keyboard zoom: 1 (1:1), + (Shift+= and unshifted), =, -, −, 0 (Fit).
+  await page.keyboard.press('1');
+  const naturalWidth = await page.$eval('.post-image-viewer img', img => img.naturalWidth);
+  assert.equal(await imageWidth(), naturalWidth, 'key 1 zooms to 1:1');
+  await checkCentre(page, [.5, .5], 'key 1 keeps centre');
+  state = await stageState();
+  assert.equal(state.pannable, true, '1:1 overflowing image is pannable');
+  assert.equal(state.cursor, 'grab', 'pannable stage shows grab cursor');
+  await checkViewerAxe(page);
+  if (shots) await page.screenshot({ path: `${shots}/four-worlds-1440-zoomed.png` });
+
+  // Shift+= (US +), unshifted =, unshifted + (Swedish/Numpad), - and Unicode minus.
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('Equal');
+  await page.keyboard.up('Shift');
+  assert.equal(await imageWidth(), Math.round(naturalWidth * 1.5), 'Shift+= (+) zooms in 1.5x');
+  await page.keyboard.press('=');
+  assert.equal(await imageWidth(), Math.round(naturalWidth * 2.25), '= zooms in 1.5x');
+  await page.keyboard.press('-');
+  assert.equal(await imageWidth(), Math.round(naturalWidth * 1.5), '- zooms out by 1/1.5');
+  await page.$eval('.post-image-viewer', d => d.dispatchEvent(new KeyboardEvent('keydown', { key: '−', bubbles: true, cancelable: true })));
+  assert.equal(await imageWidth(), naturalWidth, 'Unicode minus zooms out by 1/1.5');
+
+  // Modifier combinations must not be hijacked by keyboard zoom.
+  const modifiedPrevented = await page.$eval('.post-image-viewer', d => {
+    const ev = new KeyboardEvent('keydown', { key: '0', ctrlKey: true, bubbles: true, cancelable: true });
+    d.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  });
+  assert.equal(modifiedPrevented, false, 'Ctrl+0 is not intercepted');
+  assert.equal(await imageWidth(), naturalWidth, 'Ctrl+0 leaves zoom unchanged');
+
+  // Arrow keys still pan (not switch image) after keyboard zoom, both from stage and from a button.
+  const beforeArrow = (await stageState()).left;
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(prev => document.querySelector('.post-image-stage').scrollLeft < prev, {}, beforeArrow);
+  assert.equal(await page.$eval('.post-image-count', el => el.textContent), '1 of 2', 'ArrowLeft pans instead of switching image');
+  await page.focus('[data-action="close"]');
+  const beforeButtonArrow = (await stageState()).left;
+  await page.keyboard.press('ArrowRight');
+  assert((await stageState()).left > beforeButtonArrow, 'ArrowRight still pans from a button after keyboard zoom');
+
+  // Mouse drag pans smoothly in both axes, updates cursor to grabbing and ends cleanly.
+  const beforeDrag = await stageState();
+  const dragX = Math.min(110, Math.floor(beforeDrag.maxLeft - beforeDrag.left) - 4);
+  const dragY = Math.min(75, Math.floor(beforeDrag.maxTop - beforeDrag.top) - 4);
+  assert(dragX >= 40 && dragY >= 40, `image overflows enough to drag in both axes (${dragX}, ${dragY})`);
+  await page.mouse.move(stageBox.x, stageBox.y);
+  await page.mouse.down();
+  const duringDrag = await stageState();
+  assert.equal(duringDrag.dragging, true, 'mousedown starts drag');
+  assert.equal(duringDrag.cursor, 'grabbing', 'active drag shows grabbing cursor');
+  await page.mouse.move(stageBox.x - dragX, stageBox.y - dragY, { steps: 6 });
+  const movedDrag = await stageState();
+  assert(Math.abs((movedDrag.left - beforeDrag.left) - dragX) <= 2, `dragged x by ${movedDrag.left - beforeDrag.left}px, expected ${dragX}px`);
+  assert(Math.abs((movedDrag.top - beforeDrag.top) - dragY) <= 2, `dragged y by ${movedDrag.top - beforeDrag.top}px, expected ${dragY}px`);
+  await page.mouse.up();
+  const afterDrag = await stageState();
+  assert.equal(afterDrag.dragging, false, 'mouseup ends drag');
+  assert.equal(afterDrag.cursor, 'grab', 'cursor returns to grab');
+
+  // Right click and scrollbar-edge clicks must not start drag; blur ends an active drag.
+  await page.mouse.click(stageBox.x, stageBox.y, { button: 'right' });
+  assert.equal((await stageState()).dragging, false, 'right click does not drag');
+  const scrollbarDrag = await page.$eval('.post-image-stage', (el, rightEdge) => {
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 99, pointerType: 'mouse', button: 0, buttons: 1,
+      clientX: rightEdge + 2, clientY: el.getBoundingClientRect().top + 40, bubbles: true, cancelable: true,
+    }));
+    return el.classList.contains('is-dragging');
+  }, stageBox.rightEdge);
+  assert.equal(scrollbarDrag, false, 'clicks outside clientWidth (scrollbar) do not drag');
+  await page.mouse.move(stageBox.x, stageBox.y);
+  await page.mouse.down();
+  assert.equal((await stageState()).dragging, true);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.equal((await stageState()).dragging, false, 'window blur ends drag');
+  await page.mouse.up();
+
+  // Plain wheel pans normally without zooming.
+  const beforeWheel = await stageState();
+  const widthBeforeWheel = await imageWidth();
+  await page.mouse.move(stageBox.x, stageBox.y);
+  await page.mouse.wheel({ deltaX: 0, deltaY: 120 });
+  await page.waitForFunction(prev => document.querySelector('.post-image-stage').scrollTop > prev, {}, beforeWheel.top);
+  assert.equal(await imageWidth(), widthBeforeWheel, 'plain wheel scrolls without zooming');
+
+  // Ctrl+wheel zooms around the cursor without letting the browser page zoom.
+  const anchor = { x: stageBox.x + 180, y: stageBox.y - 90 };
+  const imagePointAt = ({ x, y }) => page.$eval('.post-image-viewer img', (img, p) => {
+    const r = img.getBoundingClientRect();
+    return [(p.x - r.left) / r.width, (p.y - r.top) / r.height];
+  }, { x, y });
+  const beforePoint = await imagePointAt(anchor);
+  const wheelIn = await page.$eval('.post-image-stage', (el, p) => {
+    const ev = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  }, anchor);
+  assert.equal(wheelIn, true, 'Ctrl+wheel calls preventDefault');
+  const zoomedInWidth = await imageWidth();
+  assert(Math.abs(zoomedInWidth - Math.round(naturalWidth * 1.5)) <= 1, 'Ctrl+wheel -100px zooms in ~1.5x');
+  const afterPoint = await imagePointAt(anchor);
+  const afterSize = await page.$eval('.post-image-viewer img', img => [img.width, img.height]);
+  afterPoint.forEach((v, i) => assert(Math.abs(v - beforePoint[i]) * afterSize[i] < 3,
+    `Ctrl+wheel zoom anchor drifted by ${((v - beforePoint[i]) * afterSize[i]).toFixed(1)}px on ${'xy'[i]}`));
+
+  // Trackpad pinch (small Ctrl+wheel deltas) zooms smoothly in and back out.
+  for (let i = 0; i < 4; i++) {
+    await page.$eval('.post-image-stage', (el, p) => {
+      el.dispatchEvent(new WheelEvent('wheel', { deltaY: -15, ctrlKey: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true }));
+    }, anchor);
+  }
+  assert(await imageWidth() > zoomedInWidth, 'small trackpad Ctrl+wheel steps zoom in');
+  for (let i = 0; i < 4; i++) {
+    await page.$eval('.post-image-stage', (el, p) => {
+      el.dispatchEvent(new WheelEvent('wheel', { deltaY: 15, ctrlKey: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true }));
+    }, anchor);
+  }
+  assert(Math.abs(await imageWidth() - zoomedInWidth) <= 2, 'matching opposite trackpad steps return to prior scale');
+
+  // Ctrl+wheel at max scale still prevents browser zoom; zooming way out clears pannable cursor.
+  for (let i = 0; i < 8; i++) {
+    await page.$eval('.post-image-stage', (el, p) => {
+      el.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, ctrlKey: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true }));
+    }, anchor);
+  }
+  const atMaxPrevented = await page.$eval('.post-image-stage', (el, p) => {
+    const ev = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  }, anchor);
+  assert.equal(atMaxPrevented, true, 'Ctrl+wheel at max zoom still prevents browser zoom');
+  assert.equal(await imageWidth(), Math.round(naturalWidth * 4), 'Ctrl+wheel clamps at 400%');
+  for (let i = 0; i < 12; i++) await page.keyboard.press('-');
+  assert.equal((await stageState()).pannable, false, 'zooming smaller than viewport removes grab cursor');
+
+  // Key 0 restores Fit and arrow browsing; Esc still closes and restores focus/scroll.
+  await page.keyboard.press('0');
+  assert.equal(await imageWidth(), fittedWidth, 'key 0 restores Fit');
+  assert.equal((await stageState()).pannable, false, 'key 0 clears pannable state');
+  await page.keyboard.press('ArrowRight');
+  await ready(page);
+  assert.equal(await page.$eval('.post-image-count', el => el.textContent), '2 of 2', 'ArrowRight browses again after key 0');
+  await close(page, '.post-image-open', scroll);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS keyboard zoom (+/=/-/0/1), Ctrl+wheel/pinch anchor zoom, plain wheel scroll and mouse drag-to-pan');
+}
 try {
   await checkViewerReflow();
   await checkZoomCentre();
+  await checkKeyboardWheelAndDrag();
   await checkSingle();
   await checkNavigation();
   for (const post of noatun) {
@@ -502,6 +683,7 @@ try {
       const box = await page.$eval('.post-image-stage', el => { const r = el.getBoundingClientRect(); return { x: r.x + 150, y: r.y + 180 }; });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x, y: box.y }] });
       for (let n = 1; n <= 6; n++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x - n * 12, y: box.y - n * 14 }] });
+      assert.equal(await page.$eval('.post-image-stage', el => el.classList.contains('is-dragging')), false, 'touch uses native scroll, not mouse drag');
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.waitForFunction(() => document.querySelector('.post-image-stage').scrollTop > 0);
       await page.tap('[data-action="close"]');
@@ -544,6 +726,8 @@ try {
       assert(await page.$$eval('.post-image-zoom button', buttons => buttons.every(b => b.disabled)));
       assert(await page.$$eval('.post-image-nav button', buttons => buttons.every(b => !b.disabled)));
       if (fault === 'fail') {
+        for (const key of ['+', '=', '-', '0', '1']) await page.keyboard.press(key);
+        assert(await page.$eval('.post-image-viewer img', el => el.hidden), 'keyboard zoom ignored while broken');
         await checkViewerAxe(page);
         if (shots) await page.screenshot({ path: `${shots}/error.png` });
       }
