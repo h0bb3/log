@@ -4,16 +4,16 @@
 .search-page input::placeholder { color: var(--muted); opacity: 1; }
 .search-page select { text-overflow: ellipsis; }
 .search-page #search-help { margin: .5rem 0 1.1rem; font-size: .9rem; }
-.search-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: .8rem; align-items: end; }
-.search-actions { display: flex; gap: .5rem; align-items: stretch; }
+.search-controls { display: flex; flex-wrap: wrap; gap: .8rem; align-items: end; }
+.search-field { flex: 1 1 auto; max-width: 100%; }
+.search-actions { display: flex; gap: .5rem; align-items: stretch; flex: 0 0 auto; }
 .search-actions .btn { flex: 1 1 auto; }
 .search-actions .search-clear { flex: 0 0 auto; }
 @container page (width < 39rem) {
-  .search-controls { display: flex; flex-wrap: wrap; column-gap: .5rem; }
-  .search-field { flex: 1 1 auto; }
+  .search-controls { column-gap: .5rem; }
   .search-actions { flex-basis: 100%; flex-wrap: wrap; }
 }
-@container page (width < 22.5rem) { .search-field { flex-basis: 100%; } }
+@container page (width < 22.5rem) { .search-field { flex-basis: 100%; min-width: 0; } }
 @container page (width < 16rem) { .search-actions button, .search-actions .search-clear { flex: 1 1 100%; } }
 .search-page button { min-height: 44px; justify-content: center; border: 0; cursor: pointer; }
 .search-page .search-clear {

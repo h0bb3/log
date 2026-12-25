@@ -1276,7 +1276,7 @@ async function checkHighlightsAndClear() {
     await page.select('#search-sort', 'oldest');
     assert.equal(await page.$eval('#search-clear', el => el.hidden), false);
 
-    for (const [width, font] of [[624, ''], [544, ''], [390, ''], [360, ''], [390, 'monospace'], [360, 'monospace']]) {
+    for (const [width, font] of [[624, ''], [624, 'monospace'], [544, ''], [390, ''], [360, ''], [390, 'monospace'], [360, 'monospace']]) {
       await page.setViewport({ width, height: 844 });
       const fit = await page.evaluate(font => {
         const tag = document.querySelector('#search-tag'), sort = document.querySelector('#search-sort');
