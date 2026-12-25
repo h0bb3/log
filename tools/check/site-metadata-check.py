@@ -223,6 +223,17 @@ def check_sitemap(site, file, text, model=None):
     return len(locs)
 
 
+class PageIds(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name == 'id' and value:
+                self.ids.add(value)
+
+
 def check_search(site, text, posts):
     """Match by URL, independently of row order, date ties and the feed limit."""
     try:
@@ -271,10 +282,44 @@ def check_search(site, text, posts):
         if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags) or tags != post['tags']:
             site.error(INDEX, f'{label} expected tags {post["tags"]!r}', tags)
         rest = site.check_path(INDEX, label, url)
+        target = None
         if site.root and rest:
             target = site.check_target(INDEX, 'post', url, rest)
             if target and target.relative_to(site.root).as_posix() != post['path']:
                 site.error(INDEX, f'{label} does not resolve to {post["path"]}', str(target))
+        sections = row.get('sections')
+        if not isinstance(sections, list):
+            site.error(INDEX, f'{label} expected sections array', sections)
+        elif sections:
+            body_text = row.get('text') if isinstance(row.get('text'), str) else ''
+            page_ids = None
+            if target:
+                parser = PageIds()
+                parser.feed(target.read_text(encoding='utf-8'))
+                page_ids = parser.ids
+            prev_at = -1
+            seen_ids = set()
+            for idx, entry in enumerate(sections, 1):
+                if not isinstance(entry, list) or len(entry) != 3:
+                    site.error(INDEX, f'{label} section {idx} expected [offset, id, title]', entry)
+                    continue
+                at, sec_id, sec_title = entry
+                if type(at) is not int or at < 0 or at <= prev_at or at > len(body_text):
+                    site.error(INDEX, f'{label} section {idx} invalid offset (prev {prev_at}, len {len(body_text)})', at)
+                else:
+                    prev_at = at
+                if not isinstance(sec_id, str) or not sec_id or any(ch.isspace() for ch in sec_id):
+                    site.error(INDEX, f'{label} section {idx} invalid id', sec_id)
+                elif sec_id in seen_ids:
+                    site.error(INDEX, f'{label} section {idx} duplicate id', sec_id)
+                else:
+                    seen_ids.add(sec_id)
+                    if page_ids is not None and sec_id not in page_ids:
+                        site.error(INDEX, f'{label} section {idx} id not in built page', sec_id)
+                if not isinstance(sec_title, str) or not sec_title.strip():
+                    site.error(INDEX, f'{label} section {idx} invalid title', sec_title)
+                elif type(at) is int and 0 <= at <= len(body_text) and not body_text[at:].startswith(sec_title):
+                    site.error(INDEX, f'{label} section {idx} offset does not match heading title', (at, sec_title, body_text[at:at + 40]))
     for url in sorted(expected.keys() - seen.keys()):
         site.error(INDEX, 'missing published post', url)
     matched = expected.keys() & seen.keys()

@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix='log-site-search-') as temporary:
         '_posts/2999-01-01-future.md': '',
         '_drafts/draft.md': '',
     }.items():
-        (source / name).write_text(f'---\ntitle: Test {name}\n{metadata}\n---\nÅäö.\n', encoding='utf-8')
+        (source / name).write_text(f'---\ntitle: Test {name}\n{metadata}\n---\nÅäö.\n\n## Avsnitt ett\n\nMer text.\n', encoding='utf-8')
 
     page = source / 'search.html'
     page.write_text('<h1>Navigation fixture</h1>')
@@ -77,6 +77,11 @@ with tempfile.TemporaryDirectory(prefix='log-site-search-') as temporary:
     run('wrong version', ('expected version 1',), change="index['version'] = true")
     run('invalid posts array', ('expected a posts array',), change="index['posts'] = {}")
     run('missing row URL', ('row 1 needs a post URL',), change="rows[0]['url'] = nil")
+    run('missing sections array', (oldest, 'expected sections array'), change="rows[-1]['sections'] = nil")
+    run('missing section id in built page', (oldest, 'id not in built page', 'no-such-heading'),
+        change="rows[-1]['sections'][0][1] = 'no-such-heading'")
+    run('mismatched section offset', (oldest, 'offset does not match heading title'),
+        change="rows[-1]['sections'][0][0] = 0")
 
     (source / '_config.yml').write_text(config)
     run('reordered archive without feed plugin', change='rows.reverse!')

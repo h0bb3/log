@@ -29,6 +29,7 @@ for (const entry of baseline.accepted) assert(entry.rule && entry.reason && entr
 const pages = [
   ['home', ''],
   ['search', 'search.html?q=noatun'],
+  ['search-section', 'search.html?q=misattribution'],
   ['not-found', '404.html'],
   ['tags', 'tags.html'],
   ['long-article', '2025/09/15/plasma.html'],         // TOC and seven code blocks
@@ -67,7 +68,7 @@ try {
           });
           const response = await page.goto(new URL(path, base).href, { waitUntil: 'networkidle2', timeout: 60000 });
           if (name !== 'not-found') assert(response.status() < 400, `${run}: HTTP ${response.status()}`);
-          if (name === 'search') await page.waitForFunction(() => /^\d+ posts?/.test(document.querySelector('[role=status]')?.textContent.trim() || ''), { timeout: 20000 });
+          if (name.startsWith('search')) await page.waitForFunction(() => /^\d+ posts?/.test(document.querySelector('[role=status]')?.textContent.trim() || ''), { timeout: 20000 });
           if (name === 'long-article') await page.waitForSelector('.post-toc:not([hidden]) a, .post-code-bar', { timeout: 20000 });
           if (name === 'python-code') await page.waitForSelector('.post-code-bar', { timeout: 20000 });
           assert.equal(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), 16 * percent / 100, 'browser text size');

@@ -12,10 +12,11 @@
   const indexURL = new URL(root.dataset.index, location.href);
   const postBase = indexURL.pathname.slice(0, indexURL.pathname.lastIndexOf('/') + 1);
   const decoder = document.createElement('textarea');
-  const plain = value => {
+  const decodeEntities = value => {
     decoder.innerHTML = value;
-    return decoder.value.replace(/\s+/gu, ' ').trim();
+    return decoder.value;
   };
+  const plain = value => decodeEntities(value).replace(/\s+/gu, ' ').trim();
   const fold = value => value.normalize('NFKC').toLowerCase();
   const graphemes = Intl.Segmenter && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const excerptLimit = 190;
@@ -41,12 +42,66 @@
     tag.value = state.tag;
     sort.value = state.sort;
   }
+  function parseBody(rawText, rawSections) {
+    if (rawSections === undefined) {
+      const text = plain(rawText);
+      return { text, bodyFold: fold(text), sections: [] };
+    }
+    if (!Array.isArray(rawSections)) throw new Error('Invalid post sections');
+    if (!rawSections.length) {
+      const text = plain(rawText);
+      return { text, bodyFold: fold(text), sections: [] };
+    }
+    // Liquid's string size counts Unicode code points, while JS String.slice counts UTF-16 units.
+    // Slice raw text by code points before entity decoding so section boundaries stay exact across
+    // HTML entities and astral-plane characters (e.g. emoji).
+    const points = Array.from(rawText);
+    const parsed = [];
+    let prevAt = -1;
+    for (const item of rawSections) {
+      if (!Array.isArray(item) || item.length !== 3) throw new Error('Invalid post section');
+      const [at, rawId, rawTitle] = item;
+      if (typeof at !== 'number' || !Number.isInteger(at) || at < 0 || at <= prevAt || at > points.length ||
+          typeof rawId !== 'string' || typeof rawTitle !== 'string') throw new Error('Invalid post section');
+      const id = decodeEntities(rawId);
+      const title = plain(rawTitle);
+      if (!id || /\s/u.test(id) || !title) throw new Error('Invalid post section');
+      parsed.push({ at, id, title });
+      prevAt = at;
+    }
+    const slices = [];
+    if (parsed[0].at > 0) slices.push({ raw: points.slice(0, parsed[0].at).join(''), section: null });
+    for (let i = 0; i < parsed.length; i++) {
+      const end = i + 1 < parsed.length ? parsed[i + 1].at : points.length;
+      slices.push({ raw: points.slice(parsed[i].at, end).join(''), section: parsed[i] });
+    }
+    const textParts = [], foldParts = [], sections = [];
+    let foldOffset = 0;
+    for (const slice of slices) {
+      const decoded = plain(slice.raw);
+      if (!decoded) continue;
+      if (foldParts.length) foldOffset += 1;
+      if (slice.section) sections.push({ at: foldOffset, id: slice.section.id, title: slice.section.title });
+      const folded = fold(decoded);
+      textParts.push(decoded);
+      foldParts.push(folded);
+      foldOffset += folded.length;
+    }
+    return { text: textParts.join(' '), bodyFold: foldParts.join(' '), sections };
+  }
   function excerpt(post, terms) {
     const hit = terms.map(term => ({ term, at: post.bodyFold.indexOf(term) }))
       .filter(({ at }) => at >= 0)
       .sort((a, b) => a.at - b.at || b.term.length - a.term.length)[0];
+    let section = null;
+    if (hit && post.sections.length) {
+      for (const candidate of post.sections) {
+        if (candidate.at <= hit.at) section = candidate;
+        else break;
+      }
+    }
     const text = hit ? post.text : post.description || post.text;
-    if (text.length <= excerptLimit) return text;
+    if (text.length <= excerptLimit) return { text, section };
 
     // Compare lengths in the same decomposed form on both sides. A ring
     // can compose with its letter and a single ligature can match several letters.
@@ -64,7 +119,7 @@
       chars.push(segment);
       if (offset >= to && chars.length > hitStart + excerptLimit) break;
     }
-    if (chars.length <= excerptLimit) return text;
+    if (chars.length <= excerptLimit) return { text, section };
 
     // Reserve room for the hit before seeking a word boundary in the context.
     const context = Math.min(60, Math.max(0, excerptLimit - (hitEnd - hitStart)));
@@ -75,7 +130,10 @@
     }
     let end = start + excerptLimit;
     if (chars[end - 1] === ' ') end--;
-    return (start ? '…' : '') + chars.slice(start, end).join('') + (end < chars.length ? '…' : '');
+    return {
+      text: (start ? '…' : '') + chars.slice(start, end).join('') + (end < chars.length ? '…' : ''),
+      section,
+    };
   }
   function render() {
     if (!posts) return;
@@ -102,11 +160,13 @@
     }
     const fragment = document.createDocumentFragment();
     const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-    for (const { post } of matches) {
+    for (let i = 0; i < matches.length; i++) {
+      const { post } = matches[i];
+      const { text, section } = excerpt(post, terms);
       const item = document.createElement('li');
       const heading = document.createElement('h2');
       const link = document.createElement('a');
-      link.href = post.url;
+      link.href = section ? `${post.url}#${encodeURIComponent(section.id)}` : post.url;
       link.textContent = post.title;
       heading.append(link);
       const meta = document.createElement('div');
@@ -116,7 +176,6 @@
       time.textContent = dateFormat.format(post.time);
       meta.append(time, post.tags.length ? ' · ' + post.tags.join(' · ') : '');
       const snippet = document.createElement('p');
-      const text = excerpt(post, terms);
       const lead = text.match(/^…\S+/u)?.[0];
       if (lead) {
         const word = document.createElement('span');
@@ -124,7 +183,19 @@
         word.textContent = lead;
         snippet.append(word, text.slice(lead.length));
       } else snippet.textContent = text;
-      item.append(heading, meta, snippet);
+      if (section) {
+        const sec = document.createElement('div');
+        sec.className = 'search-section';
+        sec.id = `search-section-${i}`;
+        const sr = document.createElement('span');
+        sr.className = 'search-sr';
+        sr.textContent = 'Section: ';
+        sec.append(sr, section.title);
+        link.setAttribute('aria-describedby', sec.id);
+        item.append(heading, meta, sec, snippet);
+      } else {
+        item.append(heading, meta, snippet);
+      }
       fragment.append(item);
     }
     results.replaceChildren(fragment);
@@ -168,11 +239,13 @@
         if (!entry || !['title', 'date', 'url', 'description', 'text'].every(key => typeof entry[key] === 'string') ||
             !Array.isArray(entry.tags) || !entry.tags.every(value => typeof value === 'string')) throw new Error('Invalid post');
         const url = new URL(entry.url, indexURL);
+        url.hash = '';
         const time = Date.parse(entry.date);
         if (url.origin !== location.origin || !url.pathname.startsWith(postBase) || !Number.isFinite(time)) throw new Error('Invalid post target');
-        const post = { title: plain(entry.title), description: plain(entry.description), text: plain(entry.text), tags: entry.tags.map(plain), date: entry.date, time, url: url.href };
+        const body = parseBody(entry.text, entry.sections);
+        const post = { title: plain(entry.title), description: plain(entry.description), text: body.text, tags: entry.tags.map(plain), date: entry.date, time, url: url.href, sections: body.sections };
         if (!post.title) throw new Error('Empty title');
-        return { ...post, titleFold: fold(post.title), descriptionFold: fold(post.description), bodyFold: fold(post.text), tagsFold: post.tags.map(fold) };
+        return { ...post, titleFold: fold(post.title), descriptionFold: fold(post.description), bodyFold: body.bodyFold, tagsFold: post.tags.map(fold) };
       });
       const tags = [...new Set(posts.flatMap(post => post.tags))].sort((a, b) => a.localeCompare(b));
       tag.replaceChildren(new Option('All tags', ''), ...tags.map(value => new Option(value, value)));

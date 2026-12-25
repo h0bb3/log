@@ -1,8 +1,14 @@
 {%- comment -%}Filter rendered HTML using only Pages-supported Liquid. Keep inline
 text/case; discard raw script/style, block code and whole comparison widgets.
-Entities are decoded once by the search reader, after JSON parsing.{%- endcomment -%}
+Entities are decoded once by the search reader, after JSON parsing.
+With sections=true, also record h2/h3 heading anchors with their exact raw
+code-point offsets in text so search results can jump straight to the matching
+section without duplicating body text.{%- endcomment -%}
 {%- assign search_parts = include.html | split: '<' -%}
 {%- assign search_ignored = '' -%}
+{%- assign search_skip_heading = 0 -%}
+{%- assign search_in_heading = '' -%}
+{%- assign search_seen_ids = ' ' -%}
 {%- assign search_breaks = 'p,/p,div,/div,li,/li,h1,/h1,h2,/h2,h3,/h3,h4,/h4,h5,/h5,h6,/h6,br,br/,hr,hr/,tr,/tr,td,/td,th,/th,section,/section,blockquote,/blockquote' | split: ',' -%}
 {%- capture search_filtered -%}
   {%- for part in search_parts -%}
@@ -28,10 +34,100 @@ Entities are decoded once by the search reader, after JSON parsing.{%- endcommen
       {%- assign search_ignored = '/' | append: search_tag -%}{{- ' ' -}}
     {%- elsif search_tag == 'figure' and search_markup contains 'cmp' -%}
       {%- assign search_ignored = '/figure' -%}{{- ' ' -}}
+    {%- elsif include.sections and search_in_heading != '' and search_tag == search_in_heading -%}
+      {%- assign search_in_heading = '' -%}
+      <{{- search_markup -}}><!--H0BODY-->{{- ' ' -}}{{- search_tail -}}
     {%- else -%}
-      {%- if search_breaks contains search_tag -%}{{- ' ' -}}{%- endif -%}
-      <{{- part -}}
+      {%- if include.sections -%}
+        {%- if search_tag == 'nav' or search_tag == 'aside' or search_tag == 'figure' -%}
+          {%- assign search_skip_heading = search_skip_heading | plus: 1 -%}
+        {%- elsif search_tag == '/nav' or search_tag == '/aside' or search_tag == '/figure' -%}
+          {%- if search_skip_heading > 0 -%}{%- assign search_skip_heading = search_skip_heading | minus: 1 -%}{%- endif -%}
+        {%- endif -%}
+      {%- endif -%}
+      {%- assign search_emitted_section = false -%}
+      {%- if include.sections and search_skip_heading == 0 -%}
+        {%- if search_tag == 'h2' or search_tag == 'h3' -%}
+          {%- assign search_in_heading = '' -%}
+          {%- assign search_attrs = search_markup | normalize_whitespace | prepend: ' ' | append: ' ' -%}
+          {%- assign search_attrs_lc = search_attrs | downcase -%}
+          {%- assign search_id = '' -%}
+          {%- unless search_attrs_lc contains ' hidden ' or search_attrs_lc contains ' hidden=' or search_attrs_lc contains ' aria-hidden="true"' or search_attrs_lc contains " aria-hidden='true'" -%}
+            {%- if search_attrs contains ' id="' -%}
+              {%- assign search_id_parts = search_attrs | split: ' id="' -%}
+              {%- assign search_id = search_id_parts[1] | split: '"' | first -%}
+            {%- elsif search_attrs contains " id='" -%}
+              {%- assign search_id_parts = search_attrs | split: " id='" -%}
+              {%- assign search_id = search_id_parts[1] | split: "'" | first -%}
+            {%- endif -%}
+          {%- endunless -%}
+          {%- assign search_id_clean = search_id | normalize_whitespace -%}
+          {%- assign search_id_token = ' ' | append: search_id | append: ' ' -%}
+          {%- if search_id != '' and search_id == search_id_clean -%}
+            {%- unless search_id contains ' ' or search_seen_ids contains search_id_token -%}
+              {%- assign search_seen_ids = search_seen_ids | append: search_id | append: ' ' -%}
+              {%- assign search_in_heading = '/' | append: search_tag -%}
+              {%- assign search_emitted_section = true -%}
+              <!--H0SEC-->{{- search_id -}}<!--H0TITLE--><{{- part -}}
+            {%- endunless -%}
+          {%- endif -%}
+        {%- endif -%}
+      {%- endif -%}
+      {%- unless search_emitted_section -%}
+        {%- if search_breaks contains search_tag -%}{{- ' ' -}}{%- endif -%}
+        <{{- part -}}
+      {%- endunless -%}
     {%- endif -%}
   {%- endfor -%}
 {%- endcapture -%}
-{{- search_filtered | strip_html | normalize_whitespace -}}
+{%- if include.sections -%}
+  {%- assign search_chunks = search_filtered | split: '<!--H0SEC-->' -%}
+  {%- assign search_intro = search_chunks[0] | strip_html | normalize_whitespace -%}
+  {%- assign search_has_text = false -%}
+  {%- if search_intro != '' -%}{%- assign search_has_text = true -%}{%- endif -%}
+  {%- capture search_full_text -%}
+    {{- search_intro -}}
+    {%- for chunk in search_chunks offset: 1 -%}
+      {%- assign chunk_id = chunk | split: '<!--H0TITLE-->' | first -%}
+      {%- assign chunk_rest = chunk | remove_first: chunk_id | remove_first: '<!--H0TITLE-->' -%}
+      {%- assign chunk_text = chunk_rest | strip_html | normalize_whitespace -%}
+      {%- if chunk_text != '' -%}
+        {%- if search_has_text -%}{{- ' ' -}}{%- endif -%}
+        {{- chunk_text -}}
+        {%- assign search_has_text = true -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endcapture -%}
+  {%- assign search_offset = search_intro | size -%}
+  {%- assign search_has_text = false -%}
+  {%- if search_offset > 0 -%}{%- assign search_has_text = true -%}{%- endif -%}
+  {%- assign search_sec_emitted = false -%}
+  {%- capture search_sections_json -%}[
+    {%- for chunk in search_chunks offset: 1 -%}
+      {%- assign chunk_id = chunk | split: '<!--H0TITLE-->' | first -%}
+      {%- assign chunk_rest = chunk | remove_first: chunk_id | remove_first: '<!--H0TITLE-->' -%}
+      {%- assign chunk_text = chunk_rest | strip_html | normalize_whitespace -%}
+      {%- if chunk_text != '' -%}
+        {%- if search_has_text -%}
+          {%- assign sec_at = search_offset | plus: 1 -%}
+        {%- else -%}
+          {%- assign sec_at = 0 -%}
+        {%- endif -%}
+        {%- if chunk_rest contains '<!--H0BODY-->' -%}
+          {%- assign sec_title = chunk_rest | split: '<!--H0BODY-->' | first | strip_html | normalize_whitespace -%}
+          {%- if sec_title != '' -%}
+            {%- if search_sec_emitted -%},{%- endif -%}
+            [{{- sec_at -}},{{- chunk_id | jsonify -}},{{- sec_title | jsonify -}}]
+            {%- assign search_sec_emitted = true -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- assign chunk_len = chunk_text | size -%}
+        {%- assign search_offset = sec_at | plus: chunk_len -%}
+        {%- assign search_has_text = true -%}
+      {%- endif -%}
+    {%- endfor -%}
+  ]{%- endcapture -%}
+  "text":{{- search_full_text | jsonify -}},"sections":{{- search_sections_json -}}
+{%- else -%}
+  {{- search_filtered | strip_html | normalize_whitespace -}}
+{%- endif -%}

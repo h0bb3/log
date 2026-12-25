@@ -24,7 +24,7 @@ try {
   assert(response.ok(), `home: HTTP ${response.status()}`);
   const posts = await page.$$eval('#archive .list a', links => links.map(a => a.href));
   assert(posts.length > 0, 'expected article links in the archive');
-  const pages = ['', 'tags.html', 'search.html?q=noatun', '404.html', ...posts];
+  const pages = ['', 'tags.html', 'search.html?q=noatun', 'search.html?q=misattribution', '404.html', ...posts];
   for (const path of pages) {
     const isHome = path === '';
     if (!isHome) {

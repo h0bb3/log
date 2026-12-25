@@ -469,7 +469,11 @@ async function checkTagsSearch() {
     assert.equal(new URL(page.url()).searchParams.get('tag'), hyphenTag);
     assert.equal(new URL(page.url()).searchParams.get('q'), hyphenWord);
     assert.equal(await page.$eval('#search-tag', el => el.value), hyphenTag);
-    const narrowedHrefs = await page.$$eval('#search-results h2 a', nodes => nodes.map(a => a.href));
+    const narrowedHrefs = await page.$$eval('#search-results h2 a', nodes => nodes.map(a => {
+      const u = new URL(a.href);
+      u.hash = '';
+      return u.href;
+    }));
     const allowedHrefs = new Set(hyphenPosts.map(post => new URL(post.url, base).href));
     assert(narrowedHrefs.length >= 1 && narrowedHrefs.length < hyphenPosts.length, `expected narrowed results for ${hyphenWord} in ${hyphenTag}`);
     assert(narrowedHrefs.every(href => allowedHrefs.has(href)), 'all narrowed results stay inside the selected tag');
@@ -750,6 +754,190 @@ async function checkTagsSearch() {
   }
   console.log(`PASS tags search: ${multiTag} (${multiPosts.length}), ${hyphenTag} (${hyphenPosts.length}, q=${hyphenWord}), single ${singleTag} omitted, 320px/200%, focus, Back, no-JS, coarse touch target, anchor jump and one index fetch`);
 }
+async function checkSections() {
+  const fullSail = actual.posts.find(post => post.url.endsWith('/one-week-at-full-sail.html'));
+  assert(fullSail, 'expected One Week at Full Sail in index');
+  assert(Array.isArray(fullSail.sections) && fullSail.sections.some(([, id, title]) => id === 'what-fought-back' && title === 'What fought back'),
+    'index links What fought back section');
+
+  // 1. Real article section jump on 390px (light/dark), 1440px (dark), and 320px at 200% text.
+  for (const [width, scheme, percent, shot] of [
+    [390, 'light', 100, 'section-390-light'],
+    [390, 'dark', 100, 'section-390-dark'],
+    [1440, 'dark', 100, 'section-1440-dark'],
+    [320, 'dark', 200, 'section-320-200-dark'],
+  ]) {
+    const test = await open({ width, scheme, reducedMotion: true, url: searchURL + '?q=misattribution' });
+    const { page } = test;
+    if (percent !== 100) {
+      const client = await page.createCDPSession();
+      await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
+      await page.setViewport({ width, height: 844 });
+    }
+    await ready(page);
+    await bounds(page);
+    const card = await page.$eval('#search-results li', li => {
+      const a = li.querySelector('h2 a');
+      const sec = li.querySelector('.search-section');
+      const p = li.querySelector('p');
+      return {
+        href: a.href,
+        title: a.textContent,
+        describedBy: a.getAttribute('aria-describedby'),
+        secId: sec?.id || null,
+        secText: sec?.textContent || null,
+        snippet: p.textContent,
+      };
+    });
+    assert.equal(card.title, 'One Week at Full Sail');
+    assert.equal(card.href, new URL(fullSail.url, base).href + '#what-fought-back');
+    assert(card.secId && card.describedBy === card.secId, `aria-describedby links heading to section label: ${JSON.stringify(card)}`);
+    assert.equal(card.secText, 'Section: What fought back');
+    assert(card.snippet.toLowerCase().includes('misattribution'), card.snippet);
+    if (shots) await page.screenshot({ path: `${shots}/${shot}.png` });
+
+    // Clicking the result link opens the article directly at #what-fought-back, clear of the sticky header.
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('#search-results h2 a')]);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const landed = await page.evaluate(() => {
+      const head = document.querySelector('.site-head').getBoundingClientRect();
+      const h2 = document.getElementById('what-fought-back');
+      const h2r = h2.getBoundingClientRect();
+      const hitLi = [...document.querySelectorAll('.prose li')].find(li => li.textContent.includes('misattribution'));
+      return {
+        hash: location.hash,
+        scrollY: window.scrollY,
+        headBottom: head.bottom,
+        h2Top: h2r.top,
+        hitTop: hitLi.getBoundingClientRect().top,
+        innerHeight,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    assert.equal(landed.hash, '#what-fought-back');
+    assert(landed.scrollY > 10000, `scrolled deep into article (scrollY=${landed.scrollY})`);
+    assert(!landed.overflow, `${shot} landed article has no horizontal overflow`);
+    assert(landed.h2Top >= landed.headBottom + 5 && landed.h2Top < landed.innerHeight / 2,
+      `${shot}: #what-fought-back lands below header (${landed.h2Top.toFixed(1)} vs ${landed.headBottom.toFixed(1)})`);
+    if (percent === 100) {
+      assert(landed.hitTop > landed.h2Top && landed.hitTop < landed.innerHeight,
+        `${shot}: misattribution item is visible in initial viewport (${landed.hitTop.toFixed(1)} / ${landed.innerHeight})`);
+    }
+    if (shots && percent === 100 && width !== 390 || (shots && shot === 'section-390-dark')) {
+      await page.screenshot({ path: `${shots}/${shot}-landed.png` });
+    }
+    if (width === 390 && scheme === 'light') {
+      await page.goBack({ waitUntil: 'networkidle2' });
+      await ready(page);
+      assert.equal(new URL(page.url()).searchParams.get('q'), 'misattribution');
+    }
+    test.checkRequests({ external: false });
+    await test.context.close();
+  }
+
+  // 2. Real heading-text match, intro match, empty search, tag-only search, and short-article (<4 headings) anchor.
+  {
+    const test = await open({ width: 390, reducedMotion: true });
+    const { page } = test;
+    await ready(page);
+    // Empty search has no fragments or section labels.
+    assert.equal(await page.$$eval('#search-results .search-section', nodes => nodes.length), 0);
+    assert(await page.$$eval('#search-results h2 a', nodes => nodes.every(a => !new URL(a.href).hash)), 'empty search has no #fragments');
+    // Match inside the heading text itself (vesper -> #thursday--captain-vesper-is-becalmed).
+    await submitQuery(page, 'vesper');
+    const vesper = await page.$eval('#search-results li', li => ({
+      href: li.querySelector('h2 a').href,
+      sec: li.querySelector('.search-section')?.textContent || null,
+    }));
+    assert.equal(vesper.href, new URL(fullSail.url, base).href + '#thursday--captain-vesper-is-becalmed');
+    assert.equal(vesper.sec, 'Section: Thursday — Captain Vesper is becalmed');
+    // Intro match (corecad) keeps plain URL and no section label.
+    await submitQuery(page, 'corecad');
+    const corecadCard = await page.$eval('#search-results li', li => ({
+      hash: new URL(li.querySelector('h2 a').href).hash,
+      sec: li.querySelector('.search-section'),
+    }));
+    assert.equal(corecadCard.hash, '');
+    assert.equal(corecadCard.sec, null);
+    // Tag-only filter keeps plain URLs and no section labels.
+    await submitQuery(page, '');
+    await page.select('#search-tag', fullSail.tags[0]);
+    assert.equal(await page.$$eval('#search-results .search-section', nodes => nodes.length), 0);
+    assert(await page.$$eval('#search-results h2 a', nodes => nodes.every(a => !new URL(a.href).hash)), 'tag-only search has no #fragments');
+    assert.equal(test.count(), 1, 'section-anchored searches reuse one index fetch');
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 3. Synthetic fixture: emoji + HTML entities before a heading, non-ASCII percent-encoded id,
+  //    zero-intro post, heading-only match, title-only fallback (no section), and malformed sections fault.
+  {
+    const emojiRaw = 'Intro &amp; 🦋 lead. Café &amp; c4 body alpha here. Sub section beta here.';
+    const sec1At = Array.from('Intro &amp; 🦋 lead. ').length;
+    const sec2At = Array.from('Intro &amp; 🦋 lead. Café &amp; c4 body alpha here. ').length;
+    const data = {
+      version: 1,
+      posts: [
+        {
+          title: 'Emoji &amp; sections',
+          date: '2020-01-01T12:00:00Z',
+          tags: ['test'],
+          description: 'Desc only gamma.',
+          url: new URL('sec-emoji.html', base).pathname,
+          text: emojiRaw,
+          sections: [
+            [sec1At, 'café', 'Café &amp; c4'],
+            [sec2At, 'sub-section', 'Sub section'],
+          ],
+        },
+        {
+          title: 'Zero intro',
+          date: '2020-01-02T12:00:00Z',
+          tags: ['test'],
+          description: 'No intro text.',
+          url: new URL('sec-zero.html', base).pathname,
+          text: 'First section delta.',
+          sections: [[0, 'first-section', 'First section']],
+        },
+      ],
+    };
+    const test = await open({ width: 390, data });
+    const { page } = test;
+    await ready(page);
+    await submitQuery(page, 'alpha');
+    assert.equal(await page.$eval('#search-results h2 a', a => a.href), new URL('sec-emoji.html#caf%C3%A9', base).href);
+    assert.equal(await page.$eval('#search-results .search-section', el => el.textContent), 'Section: Café & c4');
+    await submitQuery(page, 'beta');
+    assert.equal(await page.$eval('#search-results h2 a', a => a.href), new URL('sec-emoji.html#sub-section', base).href);
+    assert.equal(await page.$eval('#search-results .search-section', el => el.textContent), 'Section: Sub section');
+    await submitQuery(page, 'lead');
+    assert.equal(await page.$eval('#search-results h2 a', a => a.href), new URL('sec-emoji.html', base).href);
+    assert.equal(await page.$('#search-results .search-section'), null);
+    await submitQuery(page, 'gamma');
+    assert.equal(await page.$eval('#search-results h2 a', a => a.href), new URL('sec-emoji.html', base).href);
+    assert.equal(await page.$('#search-results .search-section'), null);
+    await submitQuery(page, 'delta');
+    assert.equal(await page.$eval('#search-results h2 a', a => a.href), new URL('sec-zero.html#first-section', base).href);
+    assert.equal(await page.$eval('#search-results .search-section', el => el.textContent), 'Section: First section');
+    test.checkRequests();
+    await test.context.close();
+  }
+
+  // 4. Malformed sections fail closed into retry state.
+  for (const badSections of ['not-an-array', [[9999, 'id', 'Title']], [[5, 'bad id', 'Title']], [[5, 'a', 'A'], [5, 'b', 'B']]]) {
+    const badData = {
+      version: 1,
+      posts: [{ title: 'Bad', date: '2020-01-01', tags: [], description: 'd', text: 'short text', url: new URL('bad.html', base).pathname, sections: badSections }],
+    };
+    const test = await open({ width: 390, data: badData });
+    const { page } = test;
+    await page.waitForFunction(() => !document.querySelector('#search-retry').hidden);
+    assert.match(await page.$eval('#search-status', el => el.textContent), /unavailable/);
+    test.checkRequests();
+    await test.context.close();
+  }
+  console.log('PASS section anchors: real #what-fought-back jump (390/1440/320-200%), heading hit, intro/empty/tag fallbacks, emoji/entities/non-ASCII IDs and fail-closed schema');
+}
 try {
   const corecad = actual.posts.find(post => post.url.endsWith('/corecad.html'));
   const chosenTag = corecad.tags[0];
@@ -816,6 +1004,8 @@ try {
     await submitQuery(page, 'deepmatch');
     assert.deepEqual(await titles(page), ['Newest notes', 'Older notes']);
     assert(await page.$$eval('#search-results p', nodes => nodes.every(node => node.textContent.startsWith('…') && node.textContent.includes('deepmatch'))));
+    assert.deepEqual(await page.$$eval('#search-results h2 a', nodes => nodes.map(a => new URL(a.href).hash)), ['#starting-heading', '#deep-notes']);
+    assert.deepEqual(await page.$$eval('#search-results .search-section', nodes => nodes.map(el => el.textContent)), ['Section: Starting heading', 'Section: Deep notes']);
     for (const word of ['uniktagg', 'beskrivningsord']) {
       await submitQuery(page, word);
       assert.deepEqual(await titles(page), ['Tagged post']);
@@ -838,6 +1028,7 @@ try {
   for (const width of [390, 1440]) await checkExcerpts(width);
   await checkSorting();
   await checkTagsSearch();
+  await checkSections();
   for (const fault of ['http', 'json', 'schema', 'abort']) {
     const test = await open({ fault, url: searchURL + '?q=corecad' });
     const { page } = test;

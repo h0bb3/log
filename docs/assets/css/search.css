@@ -19,6 +19,10 @@
 .search-results li { padding-block: 1.3rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .search-results h2 { font: 700 1.12rem/1.4 var(--mono); margin: 0 0 .45rem; text-wrap: pretty; }
 .search-results .search-meta { font: .78rem/1.5 var(--mono); color: var(--muted); }
+.search-results .search-section { position: relative; margin: .55rem 0 0; font: 600 .8rem/1.45 var(--mono); color: var(--muted); }
+.search-results .search-section::before { content: "## "; content: "## " / ""; color: var(--deco); font-weight: 500; }
+.search-results .search-sr { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .search-results p { margin: .5rem 0 0; font-size: .98rem; line-height: 1.65; }
+.search-results .search-section + p { margin-top: .25rem; }
 /* Allow a long first word to wrap before the browser strands the ellipsis on a line of its own. */
 .search-results .search-lead { line-break: anywhere; }
