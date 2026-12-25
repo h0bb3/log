@@ -530,19 +530,20 @@ async function checkKeyboardWheelAndDrag() {
   assert((await stageState()).left > beforeButtonArrow, 'ArrowRight still pans from a button after keyboard zoom');
 
   // Mouse drag pans smoothly in both axes, updates cursor to grabbing and ends cleanly.
-  const beforeDrag = await stageState();
-  const dragX = Math.min(110, Math.floor(beforeDrag.maxLeft - beforeDrag.left) - 4);
-  const dragY = Math.min(75, Math.floor(beforeDrag.maxTop - beforeDrag.top) - 4);
-  assert(dragX >= 40 && dragY >= 40, `image overflows enough to drag in both axes (${dragX}, ${dragY})`);
+  // Instant scrollTo cancels any remaining compositor animation from the native ArrowLeft scroll above.
+  await page.$eval('.post-image-stage', el => el.scrollTo({ left: 0, top: 0, behavior: 'instant' }));
   await page.mouse.move(stageBox.x, stageBox.y);
   await page.mouse.down();
   const duringDrag = await stageState();
   assert.equal(duringDrag.dragging, true, 'mousedown starts drag');
   assert.equal(duringDrag.cursor, 'grabbing', 'active drag shows grabbing cursor');
+  const dragX = Math.min(110, Math.floor(duringDrag.maxLeft - duringDrag.left) - 4);
+  const dragY = Math.min(75, Math.floor(duringDrag.maxTop - duringDrag.top) - 4);
+  assert(dragX >= 40 && dragY >= 40, `image overflows enough to drag in both axes (${dragX}, ${dragY})`);
   await page.mouse.move(stageBox.x - dragX, stageBox.y - dragY, { steps: 6 });
   const movedDrag = await stageState();
-  assert(Math.abs((movedDrag.left - beforeDrag.left) - dragX) <= 2, `dragged x by ${movedDrag.left - beforeDrag.left}px, expected ${dragX}px`);
-  assert(Math.abs((movedDrag.top - beforeDrag.top) - dragY) <= 2, `dragged y by ${movedDrag.top - beforeDrag.top}px, expected ${dragY}px`);
+  assert(Math.abs((movedDrag.left - duringDrag.left) - dragX) <= 2, `dragged x by ${movedDrag.left - duringDrag.left}px, expected ${dragX}px`);
+  assert(Math.abs((movedDrag.top - duringDrag.top) - dragY) <= 2, `dragged y by ${movedDrag.top - duringDrag.top}px, expected ${dragY}px`);
   await page.mouse.up();
   const afterDrag = await stageState();
   assert.equal(afterDrag.dragging, false, 'mouseup ends drag');
