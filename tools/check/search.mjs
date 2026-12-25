@@ -1133,10 +1133,10 @@ async function checkProjects() {
       assert.equal(await page.$eval('#search-projects', el => el.hidden), false);
       assert.deepEqual(await page.$$eval('#search-project-list h3 a', nodes => nodes.map(a => a.textContent)), ['Dust Protocol']);
       assert.equal(await page.$eval('#search-status', el => el.textContent), '0 posts and 1 live project matching “sleeping machines”.');
-      // Unpublished project never appears.
-      for (const hiddenQuery of ['cliffwing', 'wingsuit']) {
+      // Unpublished project never appears, and mid-word substrings in kind/blurb do not trigger false project cards.
+      for (const hiddenQuery of ['cliffwing', 'wingsuit', 'ai', 'port']) {
         await submitQuery(page, hiddenQuery);
-        assert.equal(await page.$eval('#search-projects', el => el.hidden), true, `${hiddenQuery} never shows unpublished project`);
+        assert.equal(await page.$eval('#search-projects', el => el.hidden), true, `${hiddenQuery} does not show an irrelevant or unpublished project`);
       }
       // Tag filter hides untagged projects; Back restores them.
       await submitQuery(page, 'Dust Protocol');

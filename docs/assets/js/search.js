@@ -22,6 +22,15 @@
   };
   const plain = value => decodeEntities(value).replace(/\s+/gu, ' ').trim();
   const fold = value => value.normalize('NFKC').toLowerCase();
+  const endsWord = /[\p{L}\p{N}]$/u;
+  function hasWordPrefix(text, term) {
+    let at = text.indexOf(term);
+    while (at >= 0) {
+      if (at === 0 || !endsWord.test(text.slice(Math.max(0, at - 2), at))) return true;
+      at = text.indexOf(term, at + 1);
+    }
+    return false;
+  }
   const graphemes = Intl.Segmenter && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const excerptLimit = 190;
   const decomposedLength = value => value.normalize('NFKD').length;
@@ -68,8 +77,8 @@
       let nameHits = 0, score = 0;
       for (const term of terms) {
         if (project.nameFold.includes(term)) nameHits++;
-        else if (project.kindFold.includes(term)) score += 5;
-        else if (project.blurbFold.includes(term)) score += 1;
+        else if (hasWordPrefix(project.kindFold, term)) score += 5;
+        else if (hasWordPrefix(project.blurbFold, term)) score += 1;
         else { score = -1; break; }
       }
       if (score >= 0) matched.push({ project, nameHits, score });
