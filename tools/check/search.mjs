@@ -1203,6 +1203,7 @@ async function checkHighlightsAndClear() {
         results: document.querySelectorAll('#search-results li').length,
         markTexts: marks.map(m => m.textContent),
         excerptMarks: document.querySelectorAll('#search-results p mark').length,
+        markPadY: markStyle ? parseFloat(markStyle.paddingTop) + parseFloat(markStyle.paddingBottom) : -1,
         markContrast: markBg && markFg ? ratio(markFg, markBg) : 0,
         markAlpha: markBg ? markBg[3] : 0,
         clearHidden: clear.hidden,
@@ -1222,6 +1223,7 @@ async function checkHighlightsAndClear() {
     assert(view.results >= 1, `${shot}: expected results for caustics`);
     assert(view.markTexts.length >= 1 && view.excerptMarks >= 1, `${shot}: expected <mark> in caustics results`);
     assert(view.markTexts.every(t => t.toLowerCase() === 'caustics'), `${shot}: unexpected <mark> text: ${JSON.stringify(view.markTexts)}`);
+    assert.equal(view.markPadY, 0, `${shot}: <mark> has zero vertical padding so baseline stays flush at DPR 1`);
     assert.equal(view.markAlpha, 255, `${shot}: <mark> background is opaque for deterministic contrast`);
     assert(view.markContrast >= 7, `${shot}: <mark> contrast ${view.markContrast.toFixed(2)}:1 >= 7:1`);
     assert.equal(view.clearHidden, false, `${shot}: Clear button visible when q is set`);
@@ -1231,11 +1233,43 @@ async function checkHighlightsAndClear() {
     assert(!view.overflow, `${shot}: no horizontal overflow`);
     assert(Math.abs(view.clearTop - view.submitTop) < 2 && view.submitRight < view.clearLeft,
       `${shot}: Clear sits beside Search`);
+    if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
     if (width === 1440) {
       assert(Math.abs(view.clearBottom - view.tagBottom) < 2 && Math.abs(view.clearBottom - view.sortBottom) < 2,
         `${shot}: Tag, Order, Search and Clear align on one row at 1440px`);
+      // Double-clicking Clear on desktop must not shift Search under the pointer or steal focus.
+      if (scheme === 'dark') {
+        const before = await page.evaluate(() => {
+          const r = el => el.getBoundingClientRect();
+          const s = r(document.querySelector('#search-form button[type=submit]'));
+          const c = r(document.querySelector('#search-clear'));
+          const t = r(document.querySelector('#search-tag'));
+          const o = r(document.querySelector('#search-sort'));
+          return { submitLeft: s.left, tagWidth: t.width, sortWidth: o.width, cx: c.left + c.width / 2, cy: c.top + c.height / 2 };
+        });
+        await page.mouse.click(before.cx, before.cy, { clickCount: 2 });
+        await ready(page);
+        const after = await page.evaluate(() => {
+          const r = el => el.getBoundingClientRect();
+          const s = r(document.querySelector('#search-form button[type=submit]'));
+          const c = document.querySelector('#search-clear');
+          const t = r(document.querySelector('#search-tag'));
+          const o = r(document.querySelector('#search-sort'));
+          return {
+            submitLeft: s.left, tagWidth: t.width, sortWidth: o.width,
+            clearHidden: c.hidden, clearVis: getComputedStyle(c).visibility,
+            activeId: document.activeElement.id, search: location.search,
+          };
+        });
+        assert.equal(after.clearHidden, true, 'Clear hidden after double-click');
+        assert.equal(after.clearVis, 'hidden', 'Clear slot stays reserved on desktop');
+        assert(Math.abs(after.submitLeft - before.submitLeft) < 0.5, `Search stayed put (${before.submitLeft} -> ${after.submitLeft})`);
+        assert(Math.abs(after.tagWidth - before.tagWidth) < 0.5 && Math.abs(after.sortWidth - before.sortWidth) < 0.5, 'Tag and Order stayed put');
+        assert.equal(after.activeId, 'search-query', 'double-clicking Clear keeps focus in search input');
+        assert.equal(after.search, '', 'URL cleared');
+        if (shots) await page.screenshot({ path: `${shots}/clear-empty-1440-dark.png` });
+      }
     }
-    if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
     assert.equal(test.count(), 1);
     test.checkRequests();
     await test.context.close();
