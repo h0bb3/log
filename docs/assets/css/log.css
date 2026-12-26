@@ -41,7 +41,7 @@
 }
 @media print {
   :root { color-scheme: light; }
-  .theme-toggle { display: none !important; }
+  .theme-toggle, .shortcuts-link, .shortcuts, .shortcuts::backdrop { display: none !important; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -154,6 +154,58 @@ p, li { text-wrap: pretty; }
 }
 .site-foot { margin-top: 7rem; padding: 2.5rem 1.25rem 3rem; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font: .8rem/1.8 var(--mono); }
 .site-foot .h0 { width: 1.6rem; height: 1.6rem; font-size: .72rem; margin-bottom: .6rem; }
+
+/* ---------- keyboard shortcuts ---------- */
+.shortcuts-link button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0;
+  cursor: pointer; max-width: 100%; min-height: 44px;
+}
+.shortcuts-link kbd, .shortcuts kbd {
+  display: inline-block; font: 600 .85rem/1.35 var(--mono); text-align: center;
+  min-width: 1.75rem; padding: .18rem .35rem; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 5px; background: var(--bg); color: var(--blue);
+}
+.shortcuts-link kbd { min-width: 1.35rem; padding: 0 .2rem; background: var(--card); font-size: 1em; }
+@media not print {
+  html:has(.shortcuts[open]) { overflow: hidden; }
+}
+.shortcuts {
+  --pad: min(5vw, 1.5rem);
+  width: min(25rem, 94vw); max-width: none; max-height: 94dvh; padding: 0 var(--pad) var(--pad);
+  border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-lg);
+  color: var(--fg); background: var(--card); font: .95rem/1.4 var(--sans);
+  overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+.shortcuts::backdrop { background: rgb(10 11 22 / .58); }
+.shortcuts header {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding-block: .8rem; background: var(--card); border-bottom: 1px solid var(--line);
+}
+@media (min-height: 15rem) {
+  .shortcuts header { position: sticky; top: 0; }
+}
+.shortcuts h2 { margin: 0; font: 700 1.125rem/1.25 var(--mono); letter-spacing: -.035em; }
+.shortcuts button {
+  min-height: 44px; padding: .3rem .6rem; cursor: pointer;
+  background: var(--bg); color: var(--fg); font: 500 .82rem/1.4 var(--mono);
+  border: 1px solid var(--line); border-radius: 6px;
+}
+@media (hover: hover) {
+  .shortcuts-link button:hover, .shortcuts button:hover { color: var(--blue); border-color: currentColor; }
+}
+.shortcuts h3 { margin: 1rem 0 0; font: 600 .9rem/1.4 var(--mono); color: var(--muted); }
+.shortcuts h3::before { content: "❯ " / ""; color: var(--green); }
+.shortcuts p { margin: .4rem 0; color: var(--muted); }
+.shortcuts dl { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .55rem; margin: .8rem 0 0; }
+.shortcuts dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: end; gap: .25rem; }
+@media (width < 18rem) {
+  .shortcuts header { padding-block: .5rem; gap: .3rem; }
+  .shortcuts h2 { font-size: 1rem; }
+  .shortcuts button { padding: 0; min-width: 44px; }
+  .shortcuts button span { display: none; }
+  .shortcuts button::before { content: "×"; font: 1.25rem/1 var(--sans); }
+  .shortcuts dd { max-width: 3.75rem; }
+}
 
 /* ---------- hero ---------- */
 .hero { position: relative; isolation: isolate; padding: clamp(4rem, 11vw, 8.5rem) 0 clamp(2.5rem, 6vw, 4rem); }

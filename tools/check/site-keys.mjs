@@ -1,14 +1,17 @@
-// Browser checks for site-wide keyboard shortcuts (/ for search, 1-6 for top nav)
-// and nav link hover tooltips.
+// Browser checks for site-wide keyboard shortcuts, the help dialog and nav tooltips.
 //
 //   node tools/check/site-keys.mjs [base-URL]
 //   SITE_KEYS_SCREENSHOT_DIR   optional directory for 390/1440 screenshots
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import axe from 'axe-core';
 import puppeteer from 'puppeteer-core';
 
 const base = new URL(process.argv[2] || 'http://127.0.0.1:18780/log/');
+const postURL = new URL('2026/12/10/one-engine-four-worlds.html', base).href;
+const footerButton = '.site-foot .shortcuts-link button';
+const help = 'dialog.shortcuts';
 const shots = process.env.SITE_KEYS_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 
@@ -26,7 +29,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-audio-output'],
 });
 
-async function setupPage(browser, { width = 1440, height = 900, scheme = 'dark', js = true } = {}) {
+async function setupPage(browser, { width = 1440, height = 900, scheme = 'dark', js = true, touch = false } = {}) {
   const page = await browser.newPage();
   const errors = [];
   page.on('console', msg => { if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`); });
@@ -36,7 +39,7 @@ async function setupPage(browser, { width = 1440, height = 900, scheme = 'dark',
     if (err.message.includes('ViewTransition opt-in disabled')) return;
     errors.push(`pageerror: ${err.message}`);
   });
-  await page.setViewport({ width, height });
+  await page.setViewport({ width, height, hasTouch: touch, isMobile: touch });
   await page.setJavaScriptEnabled(js);
   await page.emulateMediaFeatures([
     { name: 'prefers-color-scheme', value: scheme },
@@ -45,7 +48,7 @@ async function setupPage(browser, { width = 1440, height = 900, scheme = 'dark',
   await page.setRequestInterception(true);
   page.on('request', req => {
     const url = new URL(req.url());
-    if (url.hostname === 'api.github.com') return req.respond({ status: 200, contentType: 'application/json', body: '{"total_count":0,"incomplete_results":false,"items":[]}' });
+    if (url.hostname === 'api.github.com') return req.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"total_count":0,"incomplete_results":false,"items":[]}' });
     if (url.hostname === 'gc.zgo.at') return req.respond({ status: 200, contentType: 'text/javascript', body: '' });
     if (url.hostname === 'github.com') return req.respond({ status: 200, contentType: 'text/html', body: '<!doctype html><title>GitHub stub</title>' });
     // Raw Atom XML (feed.xml) has no <link rel="icon">, so Chromium probes /favicon.ico.
@@ -69,6 +72,57 @@ async function navInfo(page) {
   }));
 }
 
+async function checkHelp(page, label, viewer) {
+  const rows = await page.$eval(help, d => [...d.querySelectorAll('dt')].map(dt =>
+    [dt.innerText, [...dt.nextElementSibling.querySelectorAll('kbd')].map(k => k.innerText).join('')]));
+  assert.deepEqual(rows, [
+    ['Focus search', '/'], ['Show or hide this list', '?'],
+    ['Projects', '1'], ['Archive', '2'], ['Tags', '3'], ['Search posts', '4'], ['Atom feed', '5'], ['GitHub', '6'],
+    ...(viewer ? [
+      ['Browse images in Fit', '←→'], ['Pan when zoomed', '←↑↓→'], ['Zoom in / out', '+−'],
+      ['Fit to screen', '0'], ['Original size (1:1)', '1'], ['Close viewer', 'Esc'],
+    ] : []),
+  ], label);
+  await page.evaluate(axe.source);
+  const issues = await page.$eval(help, async (d, footer) => {
+    const issues = [];
+    if (!d.matches(':modal') || !d.querySelector('button:focus')) issues.push('not modal or Close not focused');
+    const title = d.querySelector('h2');
+    if (title.innerText !== 'Keyboard shortcuts' || title.getBoundingClientRect().right > d.querySelector('button').getBoundingClientRect().left) {
+      issues.push('expected title and Close side by side');
+    }
+    const bounds = d.getBoundingClientRect();
+    if (bounds.left < 0 || bounds.right > innerWidth || bounds.top < 0 || bounds.bottom > innerHeight ||
+        d.scrollWidth > d.clientWidth || document.documentElement.scrollWidth > innerWidth) issues.push('overflow');
+    // axe may leave one-character keys undecided. Check every rendered colour pair.
+    const { Color, getContrast } = window.axe.commons.color;
+    const opener = document.querySelector(footer);
+    for (const el of [opener, opener.querySelector('kbd'), ...d.querySelectorAll('h2, h3, dt, kbd, button')]) {
+      const rect = el.getBoundingClientRect();
+      const box = d.contains(el) ? bounds : { left: 0, right: innerWidth };
+      if (!rect.width || rect.left < box.left || rect.right > box.right || el.scrollWidth > el.clientWidth) {
+        issues.push('clipped ' + el.textContent);
+      }
+      let bg;
+      for (let parent = el; parent; parent = parent.parentElement) {
+        bg = new Color().parseString(getComputedStyle(parent).backgroundColor);
+        if (bg.alpha) break;
+      }
+      const ratio = getContrast(bg, new Color().parseString(getComputedStyle(el).color));
+      if (bg.alpha !== 1 || !(ratio >= 4.5)) issues.push(el.textContent + ' contrast ' + ratio);
+    }
+    const { violations } = await window.axe.run(d);
+    return [...issues, ...violations.map(v => v.id)];
+  }, footerButton);
+  assert.deepEqual(issues, [], label);
+  if (shots) await page.screenshot({ path: join(shots, label + '.png') });
+}
+
+async function checkClosed(page, selector) {
+  assert.equal(await page.$eval(help, d => d.open), false, 'help closed');
+  assert.equal(await page.evaluate(s => document.activeElement.matches(s), selector), true, 'focus back on ' + selector);
+}
+
 try {
   // 1. Markup, titles, aria-label and responsive visibility (desktop + mobile, JS on + off).
   for (const [width, js] of [[1440, true], [390, true], [1440, false], [390, false]]) {
@@ -89,6 +143,8 @@ try {
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     assert.equal(overflow, false, `${width}px js=${js}: no horizontal overflow`);
+    assert.equal(await page.$eval(footerButton, b => !!b.offsetWidth), js, 'footer help needs JavaScript');
+    if (!js) assert.equal(await page.$(help), null, 'no dialog without JavaScript');
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -105,9 +161,9 @@ try {
     assert.equal(page.url(), new URL('search.html', base).href, '/ navigates to clean search.html URL');
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'search-query', '/ focuses #search-query on arrival');
     // Typing digits and '/' inside #search-query must not trigger shortcuts.
-    await page.keyboard.type('123456/');
-    assert.equal(page.url(), new URL('search.html', base).href, 'typing 123456/ in search input stays on search.html');
-    assert.equal(await page.$eval('#search-query', el => el.value), '123456/', 'typed characters reach input verbatim');
+    await page.keyboard.type('123456/?');
+    assert.equal(page.url(), new URL('search.html', base).href, 'typing 123456/? in search input stays on search.html');
+    assert.equal(await page.$eval('#search-query', el => el.value), '123456/?', 'typed characters reach input verbatim');
     // Reloading search.html must not re-steal focus (one-shot sessionStorage flag).
     await page.reload({ waitUntil: 'networkidle2' });
     assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'search-query', 'reload does not re-focus #search-query');
@@ -117,7 +173,7 @@ try {
   console.log('PASS / from home: opens search.html, focuses input once, silent while typing');
 
   // 3. '/' when already on /search.html focuses and selects query without typing '/';
-  //    Swedish Shift+/ works, US Shift+/ (?) is ignored, and blocked sessionStorage still navigates.
+  //    Swedish Shift+7 works, US Shift+/ (?) opens help, and blocked sessionStorage still navigates.
   {
     const { page, errors } = await setupPage(browser, { width: 1440, height: 900, scheme: 'light' });
     await page.goto(new URL('search.html?q=noatun', base).href, { waitUntil: 'networkidle2' });
@@ -157,7 +213,7 @@ try {
     // Silent when focus is on <select> (#search-tag, #search-sort).
     for (const sel of ['#search-tag', '#search-sort']) {
       await page.focus(sel);
-      for (const k of ['1', '2', '3', '4', '/']) await page.keyboard.press(k);
+      for (const k of ['1', '2', '3', '4', '/', '?']) await page.keyboard.press(k);
       assert.equal(page.url(), new URL('search.html?q=noatun', base).href, `shortcuts silent in ${sel}`);
       assert.equal(await page.evaluate(s => document.activeElement?.matches(s), sel), true, `focus stays in ${sel}`);
     }
@@ -165,24 +221,25 @@ try {
     await page.close();
   }
   {
-    // Swedish layout Shift+/ triggers search; US Shift+/ ('?') does not; blocked sessionStorage degrades cleanly.
+    // Swedish layout Shift+7 triggers search. US Shift+/ ('?') opens help.
     const { page, errors } = await setupPage(browser, { width: 1440, height: 900, scheme: 'dark' });
     await page.evaluateOnNewDocument(() => {
       Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('storage blocked'); } });
     });
     await page.goto(base.href, { waitUntil: 'networkidle2' });
     await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true })));
-    await new Promise(r => setTimeout(r, 100));
+    assert(await page.$eval(help, d => d.open), 'Shift+/ opens help with storage blocked');
+    await page.keyboard.press('Escape');
     assert.equal(page.url(), base.href, 'US Shift+/ (?) does not navigate');
     await Promise.all([
       page.waitForNavigation({ waitUntil: 'networkidle2' }),
       page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', shiftKey: true, bubbles: true, cancelable: true }))),
     ]);
-    assert.equal(page.url(), new URL('search.html', base).href, 'Swedish Shift+/ navigates even with blocked sessionStorage');
+    assert.equal(page.url(), new URL('search.html', base).href, 'Swedish Shift+7 navigates even with blocked sessionStorage');
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log('PASS / on search.html, select guards, Swedish Shift+/ and blocked sessionStorage');
+  console.log('PASS / on search.html, select guards, Swedish Shift+7 and blocked sessionStorage');
 
   // 4. Keys 1-6 navigation from home and from an article, plus AZERTY Shift+1 and modifier/repeat/IME guards.
   {
@@ -199,9 +256,16 @@ try {
       { key: '4', ctrlKey: true },
       { key: '3', repeat: true },
       { key: '3', isComposing: true },
+      { key: '?', ctrlKey: true },
+      { key: '?', metaKey: true },
+      { key: '?', altKey: true },
+      { key: '?', repeat: true },
+      { key: '?', isComposing: true },
+      { key: '?', keyCode: 229 },
       { key: '!', shiftKey: true },
     ]) {
       await page.evaluate(o => document.dispatchEvent(new KeyboardEvent('keydown', { ...o, bubbles: true, cancelable: true })), init);
+      assert.equal(await page.$eval(help, d => d.open), false, JSON.stringify(init));
     }
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), base.href, 'modified/repeat/composing/shifted-symbol keys do nothing');
@@ -212,29 +276,27 @@ try {
     await page.keyboard.press('2');
     assert.equal(new URL(page.url()).hash, '#archive', '2 jumps to #archive on home');
 
-    // Editable textarea and contenteditable suppress shortcuts.
+    // Both editable targets and events already handled elsewhere suppress shortcuts.
     const stayed = await page.evaluate(() => {
       const ta = document.createElement('textarea');
       const ce = document.createElement('div');
       ce.contentEditable = 'true';
-      document.body.append(ta, ce);
-      ta.focus();
-      const e1 = new KeyboardEvent('keydown', { key: '3', bubbles: true, cancelable: true });
-      ta.dispatchEvent(e1);
-      const e2 = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
-      ta.dispatchEvent(e2);
-      ce.focus();
-      const e3 = new KeyboardEvent('keydown', { key: '3', bubbles: true, cancelable: true });
-      ce.dispatchEvent(e3);
-      const e4 = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
-      ce.dispatchEvent(e4);
-      ta.remove(); ce.remove();
-      return !e1.defaultPrevented && !e2.defaultPrevented && !e3.defaultPrevented && !e4.defaultPrevented;
+      for (const el of [ta, ce]) {
+        document.body.append(el);
+        el.focus();
+        for (const key of ['3', '/', '?']) {
+          if (!el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))) return false;
+        }
+        el.remove();
+      }
+      const event = new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true });
+      event.preventDefault();
+      document.dispatchEvent(event);
+      return !document.querySelector('dialog[open]');
     });
-    assert.equal(stayed, true, 'shortcuts silent in textarea and contenteditable');
+    assert.equal(stayed, true, 'shortcuts silent in editors and on prevented events');
 
     // Article -> 1, 2, 3, 4, 5, 6 and AZERTY Shift+1.
-    const postURL = new URL('2026/12/10/one-engine-four-worlds.html', base).href;
     const targets = [
       ['1', new URL('#projects', base).href],
       ['2', new URL('#archive', base).href],
@@ -284,7 +346,8 @@ try {
     assert.equal(enteredFs, true, 'fullscreen API available');
     await page.click('#fs-test-btn');
     await page.waitForFunction(() => Boolean(document.fullscreenElement), { timeout: 5000 });
-    for (const k of ['1', '2', '3', '4', '5', '6', '/']) await page.keyboard.press(k);
+    for (const k of ['1', '2', '3', '4', '5', '6', '/', '?']) await page.keyboard.press(k);
+    assert.equal(await page.$eval(help, d => d.open), false, 'no help in fullscreen');
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), postURL, 'shortcuts stay silent in fullscreen');
     await page.evaluate(() => document.exitFullscreen?.());
@@ -297,7 +360,6 @@ try {
   // 5. Image viewer modal (<dialog open>): 1 zooms to 1:1, 2-6 and / stay silent; after Escape, shortcuts resume.
   {
     const { page, errors } = await setupPage(browser, { width: 1440, height: 900, scheme: 'dark' });
-    const postURL = new URL('2026/12/10/one-engine-four-worlds.html', base).href;
     await page.goto(postURL, { waitUntil: 'networkidle2' });
     const opener = await page.waitForSelector('img.post-image-open');
     await opener.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
@@ -310,7 +372,8 @@ try {
     assert.equal(page.url(), postURL, 'key 1 in open image viewer stays on article');
     assert.notEqual(await page.$eval('.post-image-status', el => el.textContent), fitStatus, 'key 1 zoomed viewer to 100%');
     // Keys 2-6 and / must stay silent while dialog is open.
-    for (const k of ['2', '3', '4', '5', '6', '/']) await page.keyboard.press(k);
+    for (const k of ['2', '3', '4', '5', '6', '/', '?']) await page.keyboard.press(k);
+    assert.equal(await page.$eval(help, d => d.open), false, 'no help over image viewer');
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), postURL, 'keys 2-6 and / stay silent while image viewer is open');
     assert.equal(await page.$eval('dialog.post-image-viewer', d => d.open), true, 'image viewer stays open');
@@ -332,6 +395,11 @@ try {
     const { page, errors } = await setupPage(browser, { width: 1440, height: 900, scheme: 'dark' });
     const plasmaURL = new URL('2025/09/15/plasma.html', base).href;
     await page.goto(plasmaURL, { waitUntil: 'networkidle2' });
+    await page.keyboard.press('?');
+    assert.match(await page.$eval(help, d => d.innerText), /reserved for the demo/);
+    await page.keyboard.press('2');
+    assert(await page.$('#renderRawBtn.active'), 'number keys do not change the demo behind help');
+    await page.keyboard.press('Escape');
     for (const k of ['1', '2', '3', '4', '5', '6']) await page.keyboard.press(k);
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), plasmaURL, '1-6 yield to embedded demo mode shortcuts on plasma.html');
@@ -377,6 +445,94 @@ try {
     }
   }
   console.log('PASS mobile viewport: / and 1-6 work cleanly with zero errors');
+
+  // 8. Both entry points, all four ways out, and the longer list only on posts with a viewer.
+  for (const scheme of ['light', 'dark']) {
+    for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
+      const touch = width < 500;
+      const { page, errors } = await setupPage(browser, { width, height, scheme, touch });
+      const run = `${scheme}-${width}${width === 320 ? '-200pct' : ''}`;
+      if (width === 320) {
+        const client = await page.createCDPSession();
+        await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      }
+      await page.goto(base.href);
+      await page.focus('.brand');
+      await page.keyboard.down('?');
+      await page.keyboard.down('?'); // holding the key must not immediately close help
+      await page.keyboard.up('?');
+      await checkHelp(page, 'shortcuts-' + run, false);
+      for (const k of ['/', '1', '2', '3', '4', '5', '6']) await page.keyboard.press(k);
+      assert.equal(page.url(), base.href, 'no navigation while reading help');
+      await page.keyboard.press('?');
+      await checkClosed(page, '.brand');
+
+      await page.$eval(footerButton, b => b.scrollIntoView({ behavior: 'instant', block: 'center' }));
+      if (shots) await page.screenshot({ path: join(shots, 'footer-' + run + '.png') });
+      const activate = selector => touch ? page.tap(selector) : page.click(selector);
+      await activate(footerButton);
+      assert(await page.$eval(help, d => d.matches(':modal')), 'footer opens modal help');
+      await activate(help + ' button');
+      await checkClosed(page, footerButton);
+      await page.keyboard.press('Enter');
+      await page.click(help + ' h2');
+      assert(await page.$eval(help, d => d.open), 'inside click leaves help open');
+      await page.mouse.click(2, 2);
+      await checkClosed(page, footerButton);
+      await page.keyboard.press('?');
+      await page.emulateMediaType('print');
+      assert(await page.$eval(help, (d, footer) => d.open && !d.offsetWidth && !document.querySelector(footer).offsetWidth &&
+        getComputedStyle(d, '::backdrop').display === 'none', footerButton), 'no print button, dialog or backdrop');
+      await page.emulateMediaType('screen');
+      await page.keyboard.press('Escape');
+      await checkClosed(page, footerButton);
+
+      await page.goto(postURL);
+      await page.focus('.brand');
+      await page.keyboard.press('?');
+      await checkHelp(page, 'shortcuts-viewer-' + run, true);
+      if (width === 320) {
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '32px');
+        await page.keyboard.press('End');
+        await page.waitForFunction(() => {
+          const d = document.querySelector('.shortcuts');
+          return d.scrollTop > 0 && d.scrollTop + d.clientHeight >= d.scrollHeight - 1;
+        });
+        assert(await page.$eval(help, d => {
+          const close = d.querySelector('button').getBoundingClientRect();
+          const last = d.querySelector('dl:last-child dd:last-child').getBoundingClientRect();
+          return close.top >= 0 && close.bottom < last.top && last.bottom <= innerHeight;
+        }), 'last shortcut and Close both reachable at 200%');
+        if (shots) await page.screenshot({ path: join(shots, 'shortcuts-end-' + run + '.png') });
+        await page.keyboard.press('?');
+        await page.keyboard.press('?');
+        assert(await page.$eval(help, d => d.open && d.scrollTop === 0), 'reopen from the top');
+      }
+      await page.keyboard.press('Escape');
+      await checkClosed(page, '.brand');
+      assert.deepEqual(errors, [], run);
+      await page.close();
+    }
+  }
+  console.log('PASS shortcuts: ? and footer, keyboard, touch, backdrop, focus, viewer, light/dark contrast, axe, 320px at 200%, print');
+
+  // 9. A text-only post has no viewer, and missing dialog support leaves no dead button.
+  {
+    const { page, errors } = await setupPage(browser);
+    await page.goto(new URL('2024/07/31/python-and-solana.html', base).href);
+    await page.keyboard.press('?');
+    assert(await page.$eval(help, d => d.open && !d.innerText.includes('Image viewer')));
+    await page.evaluateOnNewDocument(() => { HTMLDialogElement.prototype.showModal = undefined; });
+    await page.goto(base.href);
+    await page.keyboard.press('?');
+    assert.equal(await page.$eval(footerButton, b => b.offsetWidth), 0);
+    assert.equal(await page.$(help), null);
+    await page.keyboard.press('2');
+    assert.equal(new URL(page.url()).hash, '#archive', 'navigation still works without native dialogs');
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log('PASS text-only post, missing native dialog support and no-JS footer');
 } finally {
   await browser.close();
 }

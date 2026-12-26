@@ -1,4 +1,4 @@
-// Site-wide keyboard shortcuts: / for search, 1-6 for the numbered top-nav links.
+// Site-wide keyboard shortcuts: / for search, 1-6 for navigation, ? for help.
 (() => {
   const focusKey = 'log-focus-search';
   const focusWindowMs = 10_000;
@@ -38,6 +38,71 @@
     ));
   }
 
+  const demo = document.querySelector('.render-mode-controls');
+  const shortcuts = setupShortcuts();
+
+  function setupShortcuts() {
+    const link = document.querySelector('.shortcuts-link');
+    if (!link || typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return;
+
+    // The viewer is installed first, and only on posts with eligible images.
+    const viewer = document.querySelector('dialog.post-image-viewer');
+    const dialog = document.createElement('dialog');
+    dialog.className = 'shortcuts';
+    dialog.setAttribute('aria-labelledby', 'shortcuts-title');
+    dialog.innerHTML = `<header>
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <button type="button" autofocus aria-label="Close" title="Close (Esc)"><span>Close</span></button>
+    </header>
+    <dl>
+      <dt>Focus search</dt><dd><kbd>/</kbd></dd>
+      <dt>Show or hide this list</dt><dd><kbd>?</kbd></dd>
+    </dl>
+    <h3>Navigation</h3>
+    ${demo ? '<p>Number keys are reserved for the demo on this page.</p>' : ''}
+    <dl>
+      <dt>Projects</dt><dd><kbd>1</kbd></dd>
+      <dt>Archive</dt><dd><kbd>2</kbd></dd>
+      <dt>Tags</dt><dd><kbd>3</kbd></dd>
+      <dt>Search posts</dt><dd><kbd>4</kbd></dd>
+      <dt>Atom feed</dt><dd><kbd>5</kbd></dd>
+      <dt>GitHub</dt><dd><kbd>6</kbd></dd>
+    </dl>
+    ${viewer ? `<h3>Image viewer</h3>
+    <dl>
+      ${viewer.querySelector('.post-image-nav') ? '<dt>Browse images in Fit</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>' : ''}
+      <dt>Pan when zoomed</dt><dd><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dd>
+      <dt>Zoom in / out</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
+      <dt>Fit to screen</dt><dd><kbd>0</kbd></dd>
+      <dt>Original size (1:1)</dt><dd><kbd>1</kbd></dd>
+      <dt>Close viewer</dt><dd><kbd>Esc</kbd></dd>
+    </dl>` : ''}`;
+    document.body.append(dialog);
+    dialog.querySelector('button').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) dialog.close();
+    });
+    // Embedded demos also listen for digits on document, even during a modal.
+    if (demo) dialog.addEventListener('keydown', event => {
+      if (/^[1-7]$/.test(event.key)) event.stopPropagation();
+    });
+    link.querySelector('button').addEventListener('click', event => {
+      if (document.fullscreenElement || document.querySelector('dialog[open]')) return;
+      event.currentTarget.focus({ preventScroll: true });
+      showShortcuts();
+    });
+    link.hidden = false;
+    return dialog;
+  }
+
+  function showShortcuts() {
+    shortcuts.showModal();
+    // A sticky Close button can keep focus in view even at the previous scroll offset.
+    shortcuts.scrollTop = 0;
+  }
+
   let swallowSlashRepeat = false;
   window.addEventListener('blur', () => { swallowSlashRepeat = false; });
   document.addEventListener('keyup', event => {
@@ -55,9 +120,16 @@
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
         event.isComposing || event.keyCode === 229 || event.repeat) return;
     if (isEditable(event.target) || isEditable(document.activeElement)) return;
-    if (document.fullscreenElement || document.querySelector('dialog[open]')) return;
-
+    if (document.fullscreenElement) return;
     const key = event.key;
+    const open = document.querySelector('dialog[open]');
+    if (open && (open !== shortcuts || key !== '?')) return;
+    if (key === '?' && shortcuts) {
+      event.preventDefault();
+      if (open) shortcuts.close();
+      else showShortcuts();
+      return;
+    }
     if (key === '/') {
       const input = document.getElementById('search-query');
       if (input && !input.disabled && !input.closest('[hidden]')) {
@@ -77,7 +149,7 @@
 
     if (key.length === 1 && key >= '1' && key <= '6') {
       // Leave digit keys to embedded article canvas demos that switch render modes with 1-7.
-      if (document.querySelector('.render-mode-controls')) return;
+      if (demo) return;
       const link = document.querySelector(`.site-head nav a[data-key="${key}"]`);
       if (!link) return;
       event.preventDefault();
