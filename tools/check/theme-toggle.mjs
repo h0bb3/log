@@ -223,6 +223,9 @@ try {
     await page.click('.theme-toggle');
     assert.equal((await state(page)).theme, 'dark');
     assert.equal((await state(page)).bodyBg, BG_DARK);
+    // Persisted bfcache restore must keep in-memory theme when localStorage is blocked.
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    assert.equal((await state(page)).theme, 'dark');
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -278,7 +281,7 @@ try {
       colorScheme: getComputedStyle(document.documentElement).colorScheme,
     }));
     assert.equal(pr.btnDisplay, 'none', `${path}: theme button hidden in print`);
-    assert.match(pr.colorScheme, /light/, `${path}: print forces light color-scheme (got ${pr.colorScheme})`);
+    assert.equal(pr.colorScheme, path ? 'light only' : 'light', `${path}: print forces light color-scheme (got ${pr.colorScheme})`);
     assert.deepEqual(errors, []);
     await page.close();
   }

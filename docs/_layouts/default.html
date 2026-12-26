@@ -75,7 +75,7 @@ tick(); setInterval(tick, 15000);
   const mq = matchMedia('(prefers-color-scheme: dark)');
   const read = () => {
     try { const v = localStorage.getItem(key); return v === 'light' || v === 'dark' ? v : ''; }
-    catch { return ''; }
+    catch { return null; }
   };
   const nextOf = cur => {
     const osDark = mq.matches;
@@ -104,8 +104,8 @@ tick(); setInterval(tick, 15000);
   apply(root.dataset.theme || '', false);
   btn.addEventListener('click', () => apply(nextOf(root.dataset.theme || ''), true));
   mq.addEventListener('change', () => apply(root.dataset.theme || '', false));
-  addEventListener('storage', e => { if (e.key === key || e.key === null) apply(read(), false); });
-  addEventListener('pageshow', e => { if (e.persisted) apply(read(), false); });
+  addEventListener('storage', e => { if (e.key === key || e.key === null) { const v = read(); if (v !== null) apply(v, false); } });
+  addEventListener('pageshow', e => { if (e.persisted) { const v = read(); if (v !== null) apply(v, false); } });
 })();
 </script>
 </body>

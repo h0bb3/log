@@ -129,7 +129,7 @@ p, li { text-wrap: pretty; }
 }
 @container page (width <= 31rem) { .brand .dim { display: none; } }
 @container page (width <= 26rem) { .site-head { padding-inline: .85rem; } }
-@container page (width <= 23.75rem) { .brand > span:last-child { display: none; } }
+@container page (width <= 23rem) { .brand > span:last-child { display: none; } }
 @container page (width <= 21rem) {
   .site-head { padding-inline: .75rem; }
   .site-head nav a, .theme-toggle { padding-inline: .35rem; }
