@@ -13,8 +13,8 @@
 @media (max-width: 35rem) { .series-links { grid-template-columns: 1fr; } .series-links [rel="next"] { grid-column: 1; } }
 /* Position line in the article meta, linking down to the series box. */
 @container page (width >= 20rem) { .series-pos { white-space: nowrap; } }
-.series-pos a { color: var(--magenta); text-decoration: none; }
-.series-pos a:hover { text-decoration: underline; }
+.series-pos a { color: var(--magenta); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--magenta) 55%, transparent); }
+.series-pos a:hover { text-decoration-color: currentColor; }
 .post-series summary { min-height: 44px; padding-block: .5rem; cursor: pointer; }
 .post-series summary::marker { color: var(--accent); }
 .post-series ol { margin: .4rem 0; padding-left: 1.8rem; font-size: .95rem; }

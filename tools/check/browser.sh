@@ -3,7 +3,7 @@
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
-# Suites: search (with tags) post-code (with post-anchors) post-images-viewer (with project-images) post-toc post-series (with
+# Suites: search (with tags) post-code (with post-anchors and post-copy-link) post-images-viewer (with project-images) post-toc post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
@@ -82,10 +82,12 @@ run() {
       SEARCH_FIXTURE_INDEX="$out/search-fixture.json" SEARCH_SCREENSHOT_DIR="$out" node_suite search.mjs "$base" &&
       TAGS_SCREENSHOT_DIR="$out/tags" node_suite tags.mjs "$base" ;;
     tags) TAGS_SCREENSHOT_DIR="$out" node_suite tags.mjs "$base" ;;
-    post-code)  # also the headings' section links (t343): both are article tools that copy
+    post-code)  # also section links (t343) and article Copy link (t1284): article tools that copy
       CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" &&
-      ANCHOR_SCREENSHOT_DIR="$out/anchors" node_suite post-anchors.mjs "$base" ;;
+      ANCHOR_SCREENSHOT_DIR="$out/anchors" node_suite post-anchors.mjs "$base" &&
+      COPY_LINK_SCREENSHOT_DIR="$out/copy-link" node_suite post-copy-link.mjs "$base" ;;
     post-anchors) ANCHOR_SCREENSHOT_DIR="$out" node_suite post-anchors.mjs "$base" ;;
+    post-copy-link) COPY_LINK_SCREENSHOT_DIR="$out" node_suite post-copy-link.mjs "$base" ;;
     post-images-viewer)  # also the homepage's project tiles (t958): both check lazy image delivery and geometry
       VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" &&
       PROJECT_SCREENSHOT_DIR="$out/projects" node_suite project-images.mjs "$base" ;;

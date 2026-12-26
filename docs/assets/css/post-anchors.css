@@ -43,4 +43,39 @@
 @media (pointer: coarse) {
   .prose .post-anchor::after { content: ""; position: absolute; left: 0; top: 50%; width: 44px; height: 44px; transform: translateY(-50%); }
 }
-@media (prefers-reduced-motion: reduce) { .prose .post-anchor { transition: none; } }
+/* Article copy-link button in .post-head .meta (t1284): created progressively by
+   post-anchors.js so there is no dead button without JS. Both "Copy link" and
+   "Copied ✓" share one grid cell so the receipt changes zero pixels of layout. */
+.post-copy { white-space: nowrap; }
+.post-copy-link {
+  position: relative; display: inline-grid; place-items: center; vertical-align: baseline;
+  max-width: 100%; margin: 0; padding: .1rem .45rem;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--card); color: var(--muted);
+  font: inherit; line-height: 1.3; letter-spacing: 0; white-space: nowrap; cursor: pointer;
+  transition: color .2s, border-color .2s, background-color .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.post-copy-link > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: .32em; }
+.post-copy-link svg { width: 1em; height: 1em; flex: none; }
+.post-copy-done { visibility: hidden; color: var(--green); }
+.post-copy-link.is-copied { color: var(--green); border-color: color-mix(in oklab, var(--green) 55%, var(--line)); }
+.post-copy-link.is-copied .post-copy-label { visibility: hidden; }
+.post-copy-link.is-copied .post-copy-done { visibility: visible; }
+.post-copy-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .post-copy-link:not(.is-copied):hover { color: var(--cyan); border-color: var(--cyan); }
+}
+.post-copy-status {
+  position: absolute; width: 1px; height: 1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.post-copy-manual { position: relative; z-index: 1; margin: .55rem 0 .2rem; }
+@media (pointer: coarse) {
+  /* Expand to a 44 px vertical hit target mostly downward into the gap above h1,
+     staying clear of any wrapped .series-pos link above it. */
+  .post-copy-link::after {
+    content: ""; position: absolute; left: -.25rem; right: -.25rem;
+    top: clamp(-.15rem, calc((100% - 44px) / 2), 0px); bottom: 0; min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .prose .post-anchor, .post-copy-link { transition: none; } }
