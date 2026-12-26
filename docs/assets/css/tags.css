@@ -2,11 +2,13 @@
 body { min-height: 100dvh; }
 /* .year sets display: grid even on a hidden tag group. */
 .tag-group[hidden] { display: none; }
-.tag-controls:not([hidden]) {
+/* The head script runs before paint. Lay out the real fields while tags.js loads. */
+:root:not([data-theme-ready]) .tag-controls:disabled { display: none; }
+.tag-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: .55rem .8rem;
-  margin-top: 1.4rem;
+  min-width: 0; margin: 1.4rem 0 0; border: 0; padding: 0;
 }
 .tag-controls label { display: block; margin-bottom: .35rem; font: 600 .85rem/1.5 var(--mono); }
 .tag-controls input, .tag-controls select {
@@ -14,6 +16,7 @@ body { min-height: 100dvh; }
   background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px;
   font: 1rem/1.5 var(--sans);
 }
+.tag-controls :is(input, select):disabled { background: var(--bg2); color: var(--muted); }
 .tag-input { position: relative; }
 .tag-input input::placeholder { color: var(--muted); opacity: 1; }
 .tag-input input::-webkit-search-cancel-button { display: none; }
@@ -26,7 +29,7 @@ body { min-height: 100dvh; }
 #tag-clear:focus-visible { outline-offset: -4px; }
 @media (hover: hover) { #tag-clear:hover { text-decoration: underline; } }
 .tag-controls [role="status"] { grid-column: 1 / -1; margin: 0; color: var(--muted); font: .82rem/1.5 var(--mono); }
-.tag-controls:not([hidden]) + .cloud { margin-top: .75rem; }
+:root[data-theme-ready] .tag-controls + .cloud { margin-top: .75rem; }
 @container page (width < 23rem) {
-  .tag-controls:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .tag-controls { grid-template-columns: minmax(0, 1fr); }
 }

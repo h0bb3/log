@@ -2,10 +2,11 @@
 layout: default
 title: Tags
 ---
-<link rel="stylesheet" href="{{ '/assets/css/tags.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/tags.css' | relative_url }}?v=2">
+{% assign tags = site.tags | sort %}
 <section class="page-head wrap">
   <h1>Tags</h1>
-  <div class="tag-controls" hidden>
+  <fieldset class="tag-controls" aria-label="Filter and sort tags" disabled>
     <div>
       <label for="tag-filter">Filter tags</label>
       <div class="tag-input">
@@ -20,9 +21,8 @@ title: Tags
         <option value="count">Most posts</option>
       </select>
     </div>
-    <p role="status"></p>
-  </div>
-  {% assign tags = site.tags | sort %}
+    <p role="status">{{ tags.size }} tags</p>
+  </fieldset>
   <ul class="tags cloud">{% for t in tags %}<li><a href="#{{ t[0] | slugify }}">{{ t[0] }} <small>{{ t[1].size }}</small></a></li>{% endfor %}</ul>
 </section>
 <section class="wrap tag-groups">
@@ -42,4 +42,10 @@ title: Tags
   </div>
   {% endfor %}
 </section>
-<script src="{{ '/assets/js/tags.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/js/tags.js' | relative_url }}?v=2" defer></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const controls = document.querySelector('.tag-controls');
+    if (controls.disabled) controls.querySelector('[role=status]').textContent = 'Filter offline';
+  });
+</script>

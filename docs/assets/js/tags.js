@@ -81,6 +81,6 @@
   window.addEventListener('popstate', restore);
   window.addEventListener('hashchange', restore);
   window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
-  controls.hidden = false;
   restore();
+  controls.disabled = false;
 })();
