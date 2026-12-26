@@ -8,7 +8,7 @@ image: assets/img/twtpb-hero.jpg
 thumbnail: assets/img/twtpb-thumb.webp
 ---
 
-{% include youtube.html id="p0fZ_6KlviA" title="This Shooter Has One Ending. You Can't Shoot Your Way There." poster="/assets/img/twtpb-hero.jpg" width=1600 height=900 %}
+{% include youtube.html id="bGPA7mhFjmQ" title="This Shooter Has One Ending. You Can't Shoot Your Way There." poster="/assets/img/twtpb-hero.jpg" width=1600 height=900 %}
 
 Two years ago I [closed the web site of Spell of Play Studios]({% post_url 2024-10-24-spell-of-play %}), and ended the post with "Maybe it will live again...".
 
