@@ -112,12 +112,21 @@ try {
     before.forEach((rect, i) => rect.forEach((value, j) => assert(Math.abs(value - after[i][j]) < 1, `tile ${i + 1} geometry shifts when images arrive`)));
     await page.$eval('.latest', el => el.scrollIntoView({ behavior: 'instant' }));
     await waitFor(page, () => [...document.querySelectorAll('.latest img')].every(img => img.complete && img.naturalWidth));
-    assert.equal(requests.filter(url => url.endsWith('/corecad.jpg')).length, 1, 'CoreCAD tile and latest card share one fetch');
+    if (!baseline) {
+      assert(selected.every(name => name.endsWith('.webp')), `all project tiles should select WebP candidates, got ${selected.join(', ')}`);
+      assert.equal(requests.filter(url => url.endsWith('/corecad.jpg')).length, 0, 'CoreCAD tile uses responsive WebP candidates instead of corecad.jpg');
+      const corecadLink = await page.$$eval('.bento .tile', tiles => {
+        const tile = tiles.find(t => t.querySelector('h3')?.textContent.trim() === 'CoreCAD');
+        const link = tile?.querySelector('.actions a.link');
+        return link ? { text: link.textContent.trim(), href: link.href } : null;
+      });
+      assert.deepEqual(corecadLink, { text: 'Read the story', href: new URL('2026/12/03/corecad.html', base).href });
+    }
     if (shots && js && ((width === 390 && dpr === 3) || (width === 1440 && dpr === 1))) {
       await (await page.$('.bento')).screenshot({ path: `${shots}/${width}.png` });
     }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ width, dpr, js, percent, selected, reservedGeometry: true, sharedCorecad: true, ok: true }));
+    console.log(JSON.stringify({ width, dpr, js, percent, selected, reservedGeometry: true, webpTiles: !baseline, ok: true }));
     await context.close();
   }
 } finally { await browser.close(); }

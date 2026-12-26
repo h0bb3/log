@@ -47,13 +47,14 @@
   kind: CAD · browser
   blurb: Constraint-based 3D modelling in the browser. Sketch, constrain, extrude, fillet, then export STEP or 3MF. Every command is open to agents too.
   url: https://corecad.vibedit.app/
-  source: https://github.com/h0bb3/corecad
+  post: /2026/12/03/corecad.html
   image: /assets/img/corecad.jpg
   image_width: 1368
   image_height: 776
-  # Shared with the recent-post card: a second smaller file would add a fetch.
   image_sources:
-    - {path: /assets/img/corecad.jpg, width: 1368}
+    - {path: /assets/img/projects/corecad-480.webp, width: 480}
+    - {path: /assets/img/projects/corecad-960.webp, width: 960}
+    - {path: /assets/img/projects/corecad-1368.webp, width: 1368}
   cta: Open it
 
 - name: Image Forge
