@@ -46,6 +46,23 @@ async function checkTarget(page, id, nearTop = true) {
     const header = document.querySelector('.site-head').getBoundingClientRect();
     return target && target.top >= header.bottom && (nearTop ? target.top < header.bottom + 110 : target.bottom <= innerHeight);
   }, { timeout: 5000 }, id, nearTop);
+  if (!nearTop) return;
+  // Let any smooth scroll settle (polling from Node so no-JS pages never stall on rAF).
+  let last = await page.evaluate(() => scrollY);
+  let stable = 0;
+  for (let i = 0; i < 60 && stable < 3; i++) {
+    await new Promise(resolve => setTimeout(resolve, 40));
+    const y = await page.evaluate(() => scrollY);
+    if (Math.abs(y - last) < 0.5) stable++;
+    else { last = y; stable = 0; }
+  }
+  const pos = await page.evaluate(id => {
+    const target = document.getElementById(id)?.getBoundingClientRect();
+    const header = document.querySelector('.site-head').getBoundingClientRect();
+    return { top: target?.top, headerBottom: header.bottom };
+  }, id);
+  assert(pos.top >= pos.headerBottom && pos.top < pos.headerBottom + 110,
+    `target #${id} settled outside expected band: ${JSON.stringify(pos)}`);
 }
 // Measure the painted line after scroll/resize and layout callbacks have run.
 async function reading(page) {
@@ -141,6 +158,10 @@ try {
       await page.focus('.post-toc summary');
       await page.keyboard.press('Enter');
       assert(await page.$eval('.post-toc details', el => el.open));
+      await page.keyboard.press('Space');
+      assert.equal(await page.$eval('.post-toc details', el => el.open), false);
+      await page.keyboard.press('Enter');
+      assert(await page.$eval('.post-toc details', el => el.open));
       await page.keyboard.press('Tab');
       assert(await page.evaluate(() => document.activeElement.matches('.post-toc a')));
       assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
@@ -148,13 +169,53 @@ try {
       if (shots) await page.screenshot({ path: `${shots}/${width}-${path.includes('toc-fixture') ? 'fixture' : 'real'}.png` });
       await page.keyboard.press('Enter');
       const first = state.links[0].id;
+      assert.equal(await page.$eval('.post-toc details', el => el.open), false, 'activating a mobile/narrow TOC link closes details');
+      assert.equal(await page.evaluate(() => decodeURIComponent(location.hash.slice(1))), first);
       assert.equal(await page.evaluate(() => document.activeElement.id), first);
       await checkTarget(page, first);
-      await page.focus('.post-toc summary');
-      await page.keyboard.press('Space');
+      // Mouse click on a later heading, then re-clicking the same heading after scrolling back up.
+      const later = state.links[Math.min(3, state.links.length - 1)].id;
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await page.click('.post-toc summary');
+      assert.equal(await page.$eval('.post-toc details', el => el.open), true);
+      // Modified click keeps the browser's own handling and leaves details open.
+      const laterSel = `.post-toc a[href="#${encodeURIComponent(later)}"]`;
+      const modified = await page.$eval(laterSel, a => {
+        let handledByToc = false;
+        const stop = event => { handledByToc = event.defaultPrevented; event.preventDefault(); };
+        document.addEventListener('click', stop, { once: true });
+        a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+        return { handledByToc, open: document.querySelector('.post-toc details').open };
+      });
+      assert.deepEqual(modified, { handledByToc: false, open: true }, 'modified click leaves details open');
+      await page.click(laterSel);
+      assert.equal(await page.$eval('.post-toc details', el => el.open), false, 'clicking a TOC link closes details');
+      assert.equal(await page.evaluate(() => decodeURIComponent(location.hash.slice(1))), later);
+      assert.equal(await page.evaluate(() => document.activeElement.id), later);
+      await checkTarget(page, later);
+      if (shots && width === 390 && !path.includes('toc-fixture')) {
+        await page.screenshot({ path: `${shots}/390-after-click.png` });
+      }
+      // Same-hash click after scrolling back up (and partially into the open TOC) still closes and scrolls cleanly.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await page.click('.post-toc summary');
+      assert.equal(await page.$eval('.post-toc details', el => el.open), true);
+      await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
+      await page.click(laterSel);
+      assert.equal(await page.$eval('.post-toc details', el => el.open), false, 're-clicking same hash closes details');
+      assert.equal(await page.evaluate(() => document.activeElement.id), later);
+      await checkTarget(page, later);
+      // Clicking the first heading while scrolled into the open TOC must not overshoot past the sticky header.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await page.click('.post-toc summary');
+      await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
+      await page.click(`.post-toc a[href="#${encodeURIComponent(first)}"]`);
       assert.equal(await page.$eval('.post-toc details', el => el.open), false);
+      assert.equal(await page.evaluate(() => decodeURIComponent(location.hash.slice(1))), first);
+      assert.equal(await page.evaluate(() => document.activeElement.id), first);
+      await checkTarget(page, first);
       assert.deepEqual(errors, []);
-      console.log(`PASS ${width}px ${path.includes('toc-fixture') ? 'fixture IDs/labels' : 'real long article'}: folding, keyboard, focus, bounds`);
+      console.log(`PASS ${width}px ${path.includes('toc-fixture') ? 'fixture IDs/labels' : 'real long article'}: folding, auto-collapse, keyboard, focus, bounds`);
       await page.close();
     }
   }
@@ -174,11 +235,18 @@ try {
     const target = await page.evaluate(() => { const h = document.querySelectorAll('.prose h2')[2]; scrollTo(0, h.getBoundingClientRect().top + scrollY - 120); return h.id; });
     await page.waitForFunction(id => decodeURIComponent(document.querySelector('.post-toc a[aria-current]')?.hash.slice(1) || '') === id, { timeout: 5000 }, target);
     assert(await page.$eval('.post-toc', el => { const r = el.getBoundingClientRect(); return r.top >= document.querySelector('.site-head').getBoundingClientRect().bottom && r.bottom <= innerHeight; }), 'sticky contents stay in view');
+    // Wide margin mode stays open when clicking a TOC link.
+    const clickedId = await page.evaluate(() => document.querySelectorAll('.prose h2')[1].id);
+    await page.click(`.post-toc a[href="#${encodeURIComponent(clickedId)}"]`);
+    assert.equal(await page.$eval('.post-toc details', el => el.open), true, 'wide margin TOC stays open after click');
+    assert.equal(await page.evaluate(() => decodeURIComponent(location.hash.slice(1))), clickedId);
+    assert.equal(await page.evaluate(() => document.activeElement.id), clickedId);
+    await checkTarget(page, clickedId);
     if (shots) await page.screenshot({ path: `${shots}/1440-sidebar.png` });
     await page.setViewport({ width: 1280, height: 844 });
     await page.waitForFunction(() => !document.querySelector('.post-toc details').open && !document.querySelector('.post-toc a[aria-current]'));
     assert.deepEqual(errors, []);
-    console.log('PASS 1440px sticky open contents in the margin, active section; collapses again at 1280px');
+    console.log('PASS 1440px sticky open contents in the margin, stays open on click, active section; collapses again at 1280px');
     await page.close();
   }
   for (const [id, reduced] of [['old-anchor', false], ['section-最後の節', true], ['section-räksmörgås-3', false]]) {

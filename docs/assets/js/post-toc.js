@@ -17,6 +17,7 @@
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'On this page');
   const list = document.createElement('ul');
+  const wide = matchMedia('(min-width: 87.5rem)');
   const entries = [];
   let parentItem;
   for (const heading of headings) {
@@ -35,9 +36,15 @@
     link.textContent = label;
     link.href = '#' + encodeURIComponent(heading.id);
     link.addEventListener('click', event => {
-      if (!event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-        heading.focus({ preventScroll: true });
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!wide.matches && details.open) {
+        // Collapse first so layout settles before jumping to the heading (t1168).
+        event.preventDefault();
+        details.open = false;
+        if (location.hash !== link.hash) location.hash = link.hash;
+        else heading.scrollIntoView({ block: 'start' });
       }
+      heading.focus({ preventScroll: true });
     });
     item.append(link);
     entries.push({ heading, link });
@@ -57,7 +64,6 @@
 
   // Wide screens show the list open in the margin (CSS makes it sticky) and
   // mark the section being read; phones keep the compact closed details.
-  const wide = matchMedia('(min-width: 87.5rem)');
   let current = null, queued = false;
   function mark() {
     queued = false;
