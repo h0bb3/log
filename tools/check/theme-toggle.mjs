@@ -297,7 +297,8 @@ try {
       await page.reload({ waitUntil: 'networkidle2' });
       await page.click('.theme-toggle');
       await page.mouse.move(0, 0);
-      await new Promise(r => setTimeout(r, 280));
+      // On a busy machine the first frame of the colour transition can arrive after 280 ms.
+      await page.waitForFunction(() => !document.querySelector('.theme-toggle').getAnimations().length);
       assert.equal((await state(page)).theme, forced);
       // Verify resting contrast of .theme-toggle against .site-head composited over body.
       const contrast = await page.evaluate(() => {
