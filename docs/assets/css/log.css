@@ -122,7 +122,7 @@ p, li { text-wrap: pretty; }
 @container page (width < 56rem) { .theme-label { display: none; } }
 /* Switch to the compact links before a wrapped desktop bar can cover fragment targets. */
 @container page (width < 51rem) {
-  .site-head nav a[title], .clock, .site-head nav a b { display: none; }
+  .site-head nav a.nav-extra, .clock, .site-head nav a b { display: none; }
   .site-head { padding-block: .5rem; gap: .5rem; }
   .site-head nav { gap: 0; }
   .site-head nav a, .theme-toggle { padding: .38rem .4rem; font-size: .8rem; margin-left: 0; }
