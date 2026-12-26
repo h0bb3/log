@@ -152,8 +152,18 @@ try {
         const info = await page.evaluate(() => {
           const meta = document.querySelector('.post-head .meta');
           const copy = meta.querySelector('.post-copy');
+          const sep = copy.firstElementChild;
           const btn = copy.querySelector('.post-copy-link');
           const status = copy.querySelector('.post-copy-status');
+          const textRect = el => {
+            const node = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+            const r = document.createRange();
+            r.selectNodeContents(node);
+            return r.getBoundingClientRect();
+          };
+          const sepRect = textRect(sep);
+          const labelRect = textRect(btn.querySelector('.post-copy-label'));
+          const doneRect = textRect(btn.querySelector('.post-copy-done'));
           return {
             isLastChild: meta.lastElementChild === copy,
             tag: btn.tagName,
@@ -166,6 +176,8 @@ try {
             manualCount: document.querySelectorAll('.post-copy-manual').length,
             overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
             btnRect: btn.getBoundingClientRect().toJSON(),
+            labelDy: Math.abs(labelRect.bottom - sepRect.bottom),
+            doneDy: Math.abs(doneRect.bottom - sepRect.bottom),
             vw: document.documentElement.clientWidth,
           };
         });
@@ -180,6 +192,7 @@ try {
         assert.equal(info.manualCount, 0, `${run}: fallback field absent before needed`);
         assert(!info.overflow, `${run}: no horizontal overflow`);
         assert(info.btnRect.left >= 0 && info.btnRect.right <= info.vw + 0.5, `${run}: button within viewport`);
+        assert(info.labelDy <= 1 && info.doneDy <= 1, `${run}: button text aligns with .meta baseline (labelDy=${info.labelDy.toFixed(2)}, doneDy=${info.doneDy.toFixed(2)})`);
 
         // Rest contrast (axe + explicit WCAG ratio).
         const axeRest = await page.evaluate(() => axe.run(document.querySelector('.post-head'), { runOnly: ['color-contrast', 'button-name'] }));
@@ -405,6 +418,15 @@ try {
             });
           }
           const btnHit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          const textRect = el => {
+            const node = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect();
+          };
+          const sepRect = textRect(document.querySelector('.post-copy').firstElementChild);
+          const labelRect = textRect(btn.querySelector('.post-copy-label'));
+          const doneRect = textRect(btn.querySelector('.post-copy-done'));
           return {
             overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
             left: r.left,
@@ -412,12 +434,15 @@ try {
             vw: document.documentElement.clientWidth,
             seriesHitOk,
             btnHitOk: btnHit === btn || btn.contains(btnHit),
+            labelDy: Math.abs(labelRect.bottom - sepRect.bottom),
+            doneDy: Math.abs(doneRect.bottom - sepRect.bottom),
           };
         });
         assert(!layout.overflow, `${run}: horizontal overflow`);
         assert(layout.left >= 0 && layout.right <= layout.vw + 0.5, `${run}: button outside viewport ${JSON.stringify(layout)}`);
         assert(layout.seriesHitOk, `${run}: .post-copy-link::after must not steal taps from .series-pos a`);
         assert(layout.btnHitOk, `${run}: button center receives taps`);
+        assert(layout.labelDy <= 1 && layout.doneDy <= 1, `${run}: baseline aligns at 320px/${textPercent}% (labelDy=${layout.labelDy.toFixed(2)}, doneDy=${layout.doneDy.toFixed(2)})`);
 
         const before = await metaBoxes(page);
         await page.tap('.post-copy-link');
