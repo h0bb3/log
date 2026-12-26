@@ -442,11 +442,15 @@ async function checkSwipes(page, check) {
     const r = el.getBoundingClientRect();
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
   });
-  async function swipe(dx, dy = 0, target = stage, finish = 'touchEnd') {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function swipe(dx, dy = 0, target = stage, finish = 'touchEnd', { steps = 3, ms = 0 } = {}) {
     const { x: middle, y } = await centre(target);
     const x = target === stage ? middle - Math.round(dx / 2) : middle;
     await send('touchStart', { x, y });
-    for (let i = 1; i <= 3; i++) await send('touchMove', { x: x + dx * i / 3, y: y + dy * i / 3 });
+    for (let i = 1; i <= steps; i++) {
+      if (ms) await wait(ms);
+      await send('touchMove', { x: Math.round(x + dx * i / steps), y: Math.round(y + dy * i / steps) });
+    }
     await send(finish);
   }
   const before = await page.evaluate(() => window.selections);
@@ -460,9 +464,9 @@ async function checkSwipes(page, check) {
   await check(2);
   if (shots) await page.screenshot({ path: `${shots}/full-sail-swipe-${page.viewport().width}.png` });
   // Fast flicks can activate browser Back/Forward even if the image also changes.
-  await swipe(220);
+  await swipe(220, 0, stage, 'touchEnd', { steps: 3, ms: 5 });
   await check(1);
-  await swipe(-220);
+  await swipe(-220, 0, stage, 'touchEnd', { steps: 3, ms: 5 });
   await check(2);
   await swipe(110, 20);
   await check(1);
@@ -470,10 +474,132 @@ async function checkSwipes(page, check) {
   await check(14);
 
   await page.keyboard.press('1');
-  const left = await page.$eval(stage, el => el.scrollLeft);
+  const articleURL = page.url();
+  const stageMetrics = () => page.$eval(stage, el => ({
+    left: el.scrollLeft,
+    top: el.scrollTop,
+    maxLeft: el.scrollWidth - el.clientWidth,
+    maxTop: el.scrollHeight - el.clientHeight,
+    ta: getComputedStyle(el).touchAction,
+    open: !!document.querySelector('.post-image-viewer')?.open,
+  }));
+  const left = (await stageMetrics()).left;
   await swipe(-110);
   await page.waitForFunction(left => document.querySelector('.post-image-stage').scrollLeft > left, {}, left);
   assert.equal(await page.$eval('.post-image-count', el => el.textContent), '14 of 14', 'native touch pan at 1:1');
+
+  // Edge swipes at 1:1 with Back and Forward history (t1245):
+  // Left edge: fast right flick and slow right swipe stay in the viewer, while panning into the image
+  // (left, vertically and diagonally) and pinch-zoom + 1-finger pan still work natively.
+  if ((await stageMetrics()).maxLeft > 10) {
+    const stillHere = async label => {
+      await wait(400);
+      assert.equal(page.url(), articleURL, `${label}: stays on article`);
+      assert.equal(await page.$eval('.post-image-viewer', d => d.open), true, `${label}: viewer stays open`);
+      assert.equal(await page.$eval('.post-image-count', el => el.textContent), '14 of 14', `${label}: image unchanged`);
+    };
+
+    const settleAndScroll = async (targetLeft, targetTop = 0) => {
+      // Wait for any compositor touch-fling momentum from the previous swipe to finish
+      // before jumping to an edge, otherwise the fling can push scrollLeft back off-edge.
+      await page.evaluate(() => new Promise(resolve => {
+        const s = document.querySelector('.post-image-stage');
+        let lastL = s.scrollLeft, lastT = s.scrollTop, still = 0;
+        const step = () => {
+          if (Math.abs(s.scrollLeft - lastL) < 0.5 && Math.abs(s.scrollTop - lastT) < 0.5) {
+            if (++still >= 3) return resolve();
+          } else {
+            still = 0;
+            lastL = s.scrollLeft;
+            lastT = s.scrollTop;
+          }
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }));
+      await page.$eval(stage, (el, { l, t }) => {
+        el.scrollTo({ left: l === 'max' ? el.scrollWidth : l, top: t, behavior: 'instant' });
+      }, { l: targetLeft, t: targetTop });
+    };
+
+    // Left edge (scrollLeft = 0): fast right flick (t1245 exact repro: 220px, 3 steps, 5ms) + slow right swipe.
+    await settleAndScroll(0, 0);
+    await page.waitForFunction(() => {
+      const ta = getComputedStyle(document.querySelector('.post-image-stage')).touchAction;
+      return ta.includes('pan-right') && !ta.includes('pan-left');
+    });
+    await swipe(220, 0, stage, 'touchEnd', { steps: 3, ms: 5 });
+    await stillHere('1:1 left-edge fast right flick');
+    await swipe(220, 0, stage, 'touchEnd', { steps: 10, ms: 12 });
+    await stillHere('1:1 left-edge slow right swipe');
+
+    // Vertical & diagonal panning from the left edge still work, and leaving the edge restores touch-action: auto.
+    if ((await stageMetrics()).maxTop > 10) {
+      await swipe(0, -120, stage, 'touchEnd', { steps: 6, ms: 10 });
+      await page.waitForFunction(() => document.querySelector('.post-image-stage').scrollTop > 0);
+      await settleAndScroll(0, 0);
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-right'));
+      await swipe(-110, -110, stage, 'touchEnd', { steps: 6, ms: 10 });
+      await page.waitForFunction(() => {
+        const s = document.querySelector('.post-image-stage');
+        return s.scrollLeft > 0 && s.scrollTop > 0 && getComputedStyle(s).touchAction === 'auto';
+      });
+    } else {
+      await swipe(-140, 0, stage, 'touchEnd', { steps: 6, ms: 10 });
+      await page.waitForFunction(() => {
+        const s = document.querySelector('.post-image-stage');
+        return s.scrollLeft > 0 && getComputedStyle(s).touchAction === 'auto';
+      });
+    }
+
+    // Real touch pan all the way back to the left edge, then immediately fast right flick.
+    for (let i = 0; i < 6 && (await stageMetrics()).left > 1; i++) {
+      await swipe(180, 0, stage, 'touchEnd', { steps: 5, ms: 10 });
+      await wait(120);
+    }
+    await page.waitForFunction(() => {
+      const s = document.querySelector('.post-image-stage');
+      return s.scrollLeft <= 1 && getComputedStyle(s).touchAction.includes('pan-right');
+    });
+    await swipe(220, 0, stage, 'touchEnd', { steps: 3, ms: 5 });
+    await stillHere('1:1 touch-panned left-edge fast right flick');
+
+    // Pinch-zoom from the left edge in 1:1 restores touch-action: auto for 1-finger panning in both directions.
+    const { x: px, y: py } = await centre(stage);
+    const pinchFingers = span => [{ x: px - span, y: py, id: 1 }, { x: px + span, y: py, id: 2 }];
+    await send('touchStart', ...pinchFingers(35));
+    for (let i = 1; i <= 6; i++) await send('touchMove', ...pinchFingers(35 + i * 15));
+    await send('touchEnd');
+    await page.waitForFunction(() => visualViewport.scale > 1 &&
+      getComputedStyle(document.querySelector('.post-image-stage')).touchAction === 'auto');
+    const vvStart = await page.evaluate(() => visualViewport.offsetLeft);
+    await swipe(-90);
+    await page.waitForFunction(v => visualViewport.offsetLeft > v, {}, vvStart);
+    const vvMoved = await page.evaluate(() => visualViewport.offsetLeft);
+    await swipe(90);
+    await page.waitForFunction(v => visualViewport.offsetLeft < v, {}, vvMoved);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    await page.waitForFunction(() => visualViewport.scale === 1 &&
+      getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-right'));
+    await swipe(220, 0, stage, 'touchEnd', { steps: 3, ms: 5 });
+    await stillHere('1:1 left-edge flick after pinch reset');
+
+    // Right edge (scrollLeft = maxLeft) with Forward history: fast left flick stays in viewer, right pan works.
+    await settleAndScroll('max', 0);
+    await page.waitForFunction(() => {
+      const ta = getComputedStyle(document.querySelector('.post-image-stage')).touchAction;
+      return ta.includes('pan-left') && !ta.includes('pan-right');
+    });
+    await swipe(-220, 0, stage, 'touchEnd', { steps: 3, ms: 5 });
+    await stillHere('1:1 right-edge fast left flick');
+    const rightBefore = (await stageMetrics()).left;
+    await swipe(140, 0, stage, 'touchEnd', { steps: 6, ms: 10 });
+    await page.waitForFunction(prev => {
+      const s = document.querySelector('.post-image-stage');
+      return s.scrollLeft < prev && getComputedStyle(s).touchAction === 'auto';
+    }, {}, rightBefore);
+  }
+
   await page.keyboard.press('0');
   await page.keyboard.press('-');
   await checkJumpKeysIgnored(page);
@@ -572,7 +698,13 @@ async function checkZoomCentre() {
   console.log('PASS zoom keeps the middle of the view on phone, landscape and desktop, also after panning');
 }
 async function checkSingle() {
-  const { page, errors } = await open({ content: single });
+  const { page, errors } = await open({ content: single, path: '', width: 390, height: 844, reduced: true });
+  // Put the fixture between real Back (home) and Forward (tags) history entries (t1245).
+  const singleURL = new URL('viewer-fixture.html', base).href;
+  await page.goto(singleURL, { waitUntil: 'networkidle2' });
+  await page.goto(new URL('tags.html', base).href);
+  await page.goBack();
+  assert(await page.evaluate(() => history.length >= 3), 'single-image check has Back and Forward history');
   const scroll = await show(page);
   await ready(page);
   assert.equal((await page.$$('.post-image-open')).length, 1);
@@ -581,11 +713,131 @@ async function checkSingle() {
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowLeft');
   assert.equal(await page.$eval('.post-image-viewer img', img => img.alt), 'Wide diagram');
+
+  // Single-image fast edge flicks in Fit and 1:1 (left and right edges) must not navigate through history.
+  const cdp = await page.createCDPSession();
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // Wait for any cross-document @view-transition from goBack() to finish before hit-testing touches.
+  await page.waitForFunction(() => {
+    const s = document.querySelector('.post-image-stage');
+    const r = s.getBoundingClientRect();
+    return s.contains(document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)));
+  });
+  const flick = async dx => {
+    const { x, y } = await page.$eval('.post-image-stage', (el, dx) => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2 - dx / 2), y: Math.round(r.top + r.height / 2) };
+    }, dx);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 3; i++) {
+      await wait(5);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: Math.round(x + dx * i / 3), y }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await wait(350);
+    assert.equal(page.url(), singleURL, `single-image flick ${dx}: stays on page`);
+    assert.equal(await page.$eval('.post-image-viewer', d => d.open), true, `single-image flick ${dx}: viewer stays open`);
+  };
+  await flick(220);
+  await flick(-220);
+  await page.keyboard.press('1');
+  await page.$eval('.post-image-stage', el => el.scrollTo({ left: 0, top: 0, behavior: 'instant' }));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-right'));
+  await flick(220);
+  // Pinch-zoom on a single-image article also restores touch-action: auto for 1-finger panning.
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+  await page.waitForFunction(() => visualViewport.scale > 1 &&
+    getComputedStyle(document.querySelector('.post-image-stage')).touchAction === 'auto');
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+  await page.waitForFunction(() => visualViewport.scale === 1 &&
+    getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-right'));
+  await page.$eval('.post-image-stage', el => el.scrollTo({ left: el.scrollWidth, top: 0, behavior: 'instant' }));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-left'));
+  await flick(-220);
+  await page.keyboard.press('0');
+
   if (shots) await page.screenshot({ path: `${shots}/single.png` });
   await close(page, '#landscape', scroll);
   assert.deepEqual(errors, []);
   await page.close();
-  console.log('PASS single article image without navigation or count');
+  console.log('PASS single article image without navigation or count, including history-safe edge swipes');
+}
+async function checkLoadingAndErrorSwipes() {
+  // Equal-height captions prevent ResizeObserver from masking stale edge classes when
+  // moving from 1:1 at the left edge to a hanging or failing image (Opus review t1245).
+  const equalCaptions = `<p><img id="img1" src="viewer-landscape.svg" alt="Same caption"><br><em>Same caption.</em></p>
+<p><img id="img2" src="viewer-landscape.svg" alt="Same caption"><br><em>Same caption.</em></p>
+<p><img id="img3" src="viewer-landscape.svg" alt="Same caption"><br><em>Same caption.</em></p>`;
+  const { page, errors } = await open({ content: equalCaptions, path: '', width: 390, height: 844, reduced: true, fault: 'fail' });
+  const fixtureURL = new URL('viewer-fixture.html', base).href;
+  await page.goto(fixtureURL, { waitUntil: 'networkidle2' });
+  await page.goto(new URL('tags.html', base).href);
+  await page.goBack();
+  // img2 hangs on load, img3 returns 404; both keep identical caption text and height as img1.
+  await page.evaluate(() => {
+    Object.defineProperty(document.getElementById('img2'), 'currentSrc', { get: () => new URL('viewer-timeout.svg', location.href).href });
+    Object.defineProperty(document.getElementById('img3'), 'currentSrc', { get: () => new URL('viewer-fail.svg', location.href).href });
+  });
+  const scroll = await show(page, '#img1');
+  await ready(page);
+  const cdp = await page.createCDPSession();
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  await page.waitForFunction(() => {
+    const s = document.querySelector('.post-image-stage');
+    const r = s.getBoundingClientRect();
+    return s.contains(document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)));
+  });
+  const flickLeft = async label => {
+    const { x, y } = await page.$eval('.post-image-stage', el => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2 + 110), y: Math.round(r.top + r.height / 2) };
+    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 3; i++) {
+      await wait(5);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: Math.round(x - 220 * i / 3), y }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await wait(350);
+    assert.equal(page.url(), fixtureURL, `${label}: stays on fixture`);
+    assert.equal(await page.$eval('.post-image-viewer', d => d.open), true, `${label}: viewer stays open`);
+  };
+
+  // Start at 1:1 left edge (only .at-left), then Next to hanging img2.
+  await page.keyboard.press('1');
+  await page.$eval('.post-image-stage', el => el.scrollTo({ left: 0, top: 0, behavior: 'instant' }));
+  await page.waitForFunction(() => {
+    const ta = getComputedStyle(document.querySelector('.post-image-stage')).touchAction;
+    return ta.includes('pan-right') && !ta.includes('pan-left');
+  });
+  await page.click('[data-action="next"]');
+  await page.waitForFunction(() => document.querySelector('.post-image-count')?.textContent === '2 of 3');
+  assert.equal(await page.$eval('.post-image-stage', el => getComputedStyle(el).touchAction), 'pan-y pinch-zoom',
+    'loading image from 1:1 left edge resets touch-action to pan-y pinch-zoom');
+  await flickLeft('1:1 left edge -> Next hanging image');
+
+  // Return to img1 (Home jumps directly to 1 of 3 even if flickLeft advanced to 3 of 3),
+  // then wrap from 1:1 left edge to failing img3 via Previous.
+  await page.keyboard.press('Home');
+  await ready(page);
+  await page.keyboard.press('1');
+  await page.$eval('.post-image-stage', el => el.scrollTo({ left: 0, top: 0, behavior: 'instant' }));
+  await page.waitForFunction(() => {
+    const ta = getComputedStyle(document.querySelector('.post-image-stage')).touchAction;
+    return ta.includes('pan-right') && !ta.includes('pan-left');
+  });
+  await page.click('[data-action="previous"]');
+  await page.waitForFunction(() => document.querySelector('.post-image-status')?.textContent.startsWith('Could not load'));
+  assert.equal(await page.$eval('.post-image-stage', el => getComputedStyle(el).touchAction), 'pan-y pinch-zoom',
+    'failed image from 1:1 left edge keeps touch-action pan-y pinch-zoom');
+  await flickLeft('1:1 left edge -> Previous failed image');
+
+  await close(page, '#img1', scroll);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS 1:1 left edge -> loading/failed image resets touch-action to pan-y pinch-zoom and blocks history flicks');
 }
 async function checkKeyboardWheelAndDrag() {
   const { page, errors } = await open({ path: fourWorldsPath, width: 1440, height: 900, reduced: true, touch: false });
@@ -792,6 +1044,7 @@ try {
   await checkZoomCentre();
   await checkKeyboardWheelAndDrag();
   await checkSingle();
+  await checkLoadingAndErrorSwipes();
   await checkNavigation();
   for (const post of noatun) {
     for (const [width, js] of [[390, true], [1440, true], [390, false]]) await checkNoatun(post, width, js);

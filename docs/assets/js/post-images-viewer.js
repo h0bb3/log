@@ -65,7 +65,11 @@
     return !!count && fitted && (window.visualViewport?.scale ?? 1) <= 1;
   }
   function updateTouchAction() {
-    stage.classList.toggle('is-swipeable', canSwipe());
+    const magnified = (window.visualViewport?.scale ?? 1) > 1;
+    const maxLeft = Math.max(0, stage.scrollWidth - stage.clientWidth);
+    const noHoriz = maxLeft <= 1;
+    stage.classList.toggle('at-left', !magnified && (noHoriz || stage.scrollLeft <= 1));
+    stage.classList.toggle('at-right', !magnified && (noHoriz || stage.scrollLeft >= maxLeft - 1));
   }
   function stopDrag() {
     if (!drag) return;
@@ -89,6 +93,10 @@
     if (ready) showScale(scale);
   }
   caption.addEventListener('scroll', updateCaptionBar, { passive: true });
+  stage.addEventListener('scroll', updateTouchAction, { passive: true });
+  stage.addEventListener('scrollend', updateTouchAction, { passive: true });
+  // Restore native horizontal panning as soon as the page itself is magnified.
+  window.visualViewport?.addEventListener('resize', updateTouchAction);
   const textChanges = new MutationObserver(updateScrollFocus);
   const sizeChanges = window.ResizeObserver && new ResizeObserver(() => {
     updateScrollFocus();
@@ -134,6 +142,7 @@
       top: to.top + y * to.height - (anchored ? anchorY : now.top + stage.clientHeight / 2),
       behavior: 'instant',
     });
+    updateTouchAction();
   }
   function fit() {
     if (!ready) return;
@@ -152,6 +161,7 @@
       if (fitScale() < roomier) resize(safe);
     }
     stage.scrollTo(0, 0);
+    updateTouchAction();
   }
   function cleanup() {
     if (!opener) return;
@@ -174,8 +184,6 @@
     select((index + step + images.length) % images.length);
   }
   if (count) {
-    // Restore native horizontal panning as soon as the page itself is magnified.
-    window.visualViewport?.addEventListener('resize', updateTouchAction);
     // Observe the whole dialog so a second finger outside the stage also cancels
     // the swipe. Passive listeners leave scrolling and pinch zoom to the browser.
     dialog.addEventListener('touchstart', event => {
@@ -318,6 +326,7 @@
     caption.scrollTop = 0;
     image.alt = source.alt;
     image.hidden = true;
+    updateTouchAction();
     status.textContent = 'Loading image…';
     function fail() {
       if (current !== ticket || !dialog.open) return;
