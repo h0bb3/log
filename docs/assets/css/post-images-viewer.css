@@ -25,6 +25,8 @@
 .post-image-controls [data-action="close"] { grid-column: -2; justify-self: end; border-color: transparent; background: none; font: 300 1.9rem/1 var(--sans); }
 .post-image-controls button:disabled { opacity: .4; cursor: default; }
 .post-image-stage { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+/* Keep quick horizontal swipes in Fit from driving browser history. */
+.post-image-stage.is-swipeable { touch-action: pan-y pinch-zoom; }
 .post-image-stage.is-pannable { cursor: grab; }
 .post-image-stage.is-dragging { cursor: grabbing; }
 .post-image-viewer.is-dragging { user-select: none; }

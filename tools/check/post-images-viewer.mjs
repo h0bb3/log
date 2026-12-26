@@ -443,9 +443,10 @@ async function checkSwipes(page, check) {
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
   });
   async function swipe(dx, dy = 0, target = stage, finish = 'touchEnd') {
-    const { x, y } = await centre(target);
+    const { x: middle, y } = await centre(target);
+    const x = target === stage ? middle - Math.round(dx / 2) : middle;
     await send('touchStart', { x, y });
-    for (let i = 1; i <= 5; i++) await send('touchMove', { x: x + dx * i / 5, y: y + dy * i / 5 });
+    for (let i = 1; i <= 3; i++) await send('touchMove', { x: x + dx * i / 3, y: y + dy * i / 3 });
     await send(finish);
   }
   const before = await page.evaluate(() => window.selections);
@@ -458,6 +459,11 @@ async function checkSwipes(page, check) {
   await swipe(-48);
   await check(2);
   if (shots) await page.screenshot({ path: `${shots}/full-sail-swipe-${page.viewport().width}.png` });
+  // Fast flicks can activate browser Back/Forward even if the image also changes.
+  await swipe(220);
+  await check(1);
+  await swipe(-220);
+  await check(2);
   await swipe(110, 20);
   await check(1);
   await swipe(100);
@@ -483,14 +489,27 @@ async function checkSwipes(page, check) {
   await send('touchStart', ...fingers(35));
   for (let i = 1; i <= 6; i++) await send('touchMove', ...fingers(35 + i * 15));
   await send('touchEnd');
-  await page.waitForFunction(() => visualViewport.scale > 1);
+  await page.waitForFunction(() => visualViewport.scale > 1 &&
+    getComputedStyle(document.querySelector('.post-image-stage')).touchAction === 'auto');
+  const offset = await page.evaluate(() => visualViewport.offsetLeft);
   await swipe(-90);
-  await cdp.send('Emulation.resetPageScaleFactor');
+  await page.waitForFunction(offset => visualViewport.offsetLeft > offset, {}, offset);
+  const panned = await page.evaluate(() => visualViewport.offsetLeft);
+  await swipe(90);
+  await page.waitForFunction(panned => visualViewport.offsetLeft < panned, {}, panned);
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+  await page.waitForFunction(() => visualViewport.scale === 1 &&
+    getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-y'));
   await check(1);
-  console.log(`PASS ${page.viewport().width}px Fit swipes both ways and wrap, ignored gestures, native pan and browser pinch zoom`);
+  console.log(`PASS ${page.viewport().width}px Fit swipes with history in both directions, wrap, ignored gestures, native pan and browser pinch zoom`);
 }
 async function checkFitNavigation(width, height) {
-  const { page, errors } = await open({ path: realPaths[1], width, height, reduced: true });
+  // Put the article between real entries in the tab's history.
+  const { page, errors } = await open({ path: '', width, height, reduced: true });
+  const article = new URL(realPaths[1], base).href;
+  await page.goto(article);
+  await page.goto(new URL('tags.html', base).href);
+  await page.goBack();
   const images = await page.$$eval('.post-image-open', imgs => imgs.map(img => ({
     selector: `img.post-image-open[src="${img.getAttribute('src')}"]`,
     caption: img.parentElement.querySelector('em')?.textContent.trim() || img.alt,
@@ -514,6 +533,7 @@ async function checkFitNavigation(width, height) {
   assert.equal(await page.evaluate(() => window.selections), 2, 'only one selection per jump, none at endpoints');
   await checkViewerAxe(page);
   await checkSwipes(page, check);
+  assert.equal(page.url(), article, 'swiping keeps the article open');
   await close(page, images[1].selector, scroll);
   assert.deepEqual(errors, []);
   await page.close();

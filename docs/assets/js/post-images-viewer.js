@@ -61,6 +61,12 @@
   function canPan() {
     return ready && !fitted && (stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1);
   }
+  function canSwipe() {
+    return !!count && fitted && (window.visualViewport?.scale ?? 1) <= 1;
+  }
+  function updateTouchAction() {
+    stage.classList.toggle('is-swipeable', canSwipe());
+  }
   function stopDrag() {
     if (!drag) return;
     const { id } = drag;
@@ -77,6 +83,7 @@
   }
   function updatePanState() {
     const pannable = canPan();
+    updateTouchAction();
     stage.classList.toggle('is-pannable', pannable);
     if (!pannable) stopDrag();
     if (ready) showScale(scale);
@@ -167,18 +174,19 @@
     select((index + step + images.length) % images.length);
   }
   if (count) {
+    // Restore native horizontal panning as soon as the page itself is magnified.
+    window.visualViewport?.addEventListener('resize', updateTouchAction);
     // Observe the whole dialog so a second finger outside the stage also cancels
     // the swipe. Passive listeners leave scrolling and pinch zoom to the browser.
     dialog.addEventListener('touchstart', event => {
-      const zoomed = window.visualViewport?.scale > 1;
-      swipe = fitted && !zoomed && event.touches.length === 1 && stage.contains(event.target)
+      swipe = canSwipe() && event.touches.length === 1 && stage.contains(event.target)
         ? event.touches[0] : null;
     }, { passive: true });
     dialog.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
     dialog.addEventListener('touchend', event => {
       const start = swipe;
       swipe = null;
-      if (!start || !dialog.open || !fitted || event.touches.length || event.changedTouches.length !== 1) return;
+      if (!start || !dialog.open || !canSwipe() || event.touches.length || event.changedTouches.length !== 1) return;
       const end = event.changedTouches[0];
       if (end.identifier !== start.identifier) return;
       const dx = end.clientX - start.clientX;
