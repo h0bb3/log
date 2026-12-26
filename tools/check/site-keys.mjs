@@ -141,6 +141,19 @@ try {
     assert.equal(focused.selected, 'noatun', '/ selects existing query text');
     assert.equal(focused.belowHead, true, 'focused search input scrolls clear of sticky header');
 
+    // Holding '/' down on search.html must not overwrite the selected query on key repeat;
+    // releasing and pressing '/' again inside the input still types '/'.
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.down('/');
+    await page.keyboard.down('/');
+    await page.keyboard.down('/');
+    await page.keyboard.up('/');
+    assert.equal(await page.$eval('#search-query', el => el.value), 'noatun', 'holding / repeat does not type slashes into input');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('/');
+    assert.equal(await page.$eval('#search-query', el => el.value), 'noatun/', 'typing / after keyup works normally inside input');
+    await page.$eval('#search-query', el => { el.value = 'noatun'; });
+
     // Silent when focus is on <select> (#search-tag, #search-sort).
     for (const sel of ['#search-tag', '#search-sort']) {
       await page.focus(sel);
@@ -256,10 +269,30 @@ try {
       page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', shiftKey: true, bubbles: true, cancelable: true }))),
     ]);
     assert.equal(page.url(), new URL('#projects', base).href, 'AZERTY Shift+1 activates link 1');
+
+    // Fullscreen guard: shortcuts stay silent while document.fullscreenElement is active.
+    await page.goto(postURL, { waitUntil: 'networkidle2' });
+    const enteredFs = await page.evaluate(() => {
+      const btn = document.createElement('button');
+      btn.id = 'fs-test-btn';
+      btn.textContent = 'FS';
+      btn.style.cssText = 'position:fixed;top:0;left:0;z-index:9999';
+      btn.addEventListener('click', () => document.documentElement.requestFullscreen?.());
+      document.body.append(btn);
+      return Boolean(document.documentElement.requestFullscreen);
+    });
+    assert.equal(enteredFs, true, 'fullscreen API available');
+    await page.click('#fs-test-btn');
+    await page.waitForFunction(() => Boolean(document.fullscreenElement), { timeout: 5000 });
+    for (const k of ['1', '2', '3', '4', '5', '6', '/']) await page.keyboard.press(k);
+    await new Promise(r => setTimeout(r, 100));
+    assert.equal(page.url(), postURL, 'shortcuts stay silent in fullscreen');
+    await page.evaluate(() => document.exitFullscreen?.());
+    await page.waitForFunction(() => !document.fullscreenElement, { timeout: 5000 });
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log('PASS keys 1-6: home hashes, cross-page navigation, GitHub, AZERTY Shift+1 and guards');
+  console.log('PASS keys 1-6: home hashes, cross-page navigation, GitHub, AZERTY Shift+1, fullscreen and guards');
 
   // 5. Image viewer modal (<dialog open>): 1 zooms to 1:1, 2-6 and / stay silent; after Escape, shortcuts resume.
   {

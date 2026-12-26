@@ -84,6 +84,7 @@ BASE = {
     'search.html': page({'layout': 'default', 'title': 'Search'}),
     'assets/css/log.css': 'body{}\n',
     'assets/js/compare.js': '\n',
+    'assets/js/site-keys.js': '\n',
     'assets/vid/clip.mp4': 'mp4\n',
     **{f'assets/img/{name}.jpg': 'jpeg\n' for name in ['after', 'before', 'other', 'lazy', 'poster']},
     '_posts/2020-01-01-older.md': page({'layout': 'default', 'title': 'Older'}, 'Plain text.\n'),

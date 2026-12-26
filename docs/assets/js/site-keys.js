@@ -38,17 +38,31 @@
     ));
   }
 
+  let swallowSlashRepeat = false;
+  window.addEventListener('blur', () => { swallowSlashRepeat = false; });
+  document.addEventListener('keyup', event => {
+    if (event.key === '/') swallowSlashRepeat = false;
+  });
+
   document.addEventListener('keydown', event => {
+    if (swallowSlashRepeat) {
+      if (event.key === '/' && event.repeat) {
+        event.preventDefault();
+        return;
+      }
+      swallowSlashRepeat = false;
+    }
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
         event.isComposing || event.keyCode === 229 || event.repeat) return;
     if (isEditable(event.target) || isEditable(document.activeElement)) return;
-    if (document.querySelector('dialog[open]')) return;
+    if (document.fullscreenElement || document.querySelector('dialog[open]')) return;
 
     const key = event.key;
     if (key === '/') {
       const input = document.getElementById('search-query');
       if (input && !input.disabled && !input.closest('[hidden]')) {
         event.preventDefault();
+        swallowSlashRepeat = true;
         input.focus();
         if (input.value) input.select();
         return;
