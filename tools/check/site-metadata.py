@@ -36,6 +36,7 @@ BASE = {
     'hidden.html': page({'layout': 'default', 'title': 'Hidden', 'sitemap': 'false'}),
     'assets/css/log.css': 'body{}\n',
     'assets/js/site-keys.js': '\n',
+    'assets/js/back-to-top.js': '\n',
     'assets/img/present.jpg': 'jpeg\n',
     'assets/demo/index.html': '<!doctype html><title>Static demo</title>\n',
     '_posts/2020-01-01-oldest.md': post('Oldest'),

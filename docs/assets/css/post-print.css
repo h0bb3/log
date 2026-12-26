@@ -4,7 +4,7 @@
   :root { color-scheme: only light; --bg: #fff; --bg-deep: #fff; --card: #fff; --fg: #111; --muted: #333; --faint: #555; --line: #aaa; --code-bg: #f5f5f5; }
   html, body { height: auto !important; overflow: visible !important; background: #fff; color: #111; font-size: 10.5pt; }
   *, *::before, *::after { animation: none !important; transition: none !important; text-shadow: none !important; box-shadow: none !important; }
-  .site-head, .site-foot, .skip, .progress, .post-toc, .post-foot, .post-head .tags, .read-time,
+  .site-head, .site-foot, .back-to-top, .skip, .progress, .post-toc, .post-foot, .post-head .tags, .read-time,
   .post-code-bar, .post-anchor-tools, .post-anchor-manual, .post-image-viewer, .prose button, .cmp-bar, .cmp-tools, .cmp-share, .cmp-knob, .cmp-divider,
   .youtube-player, .youtube-fallback, .prose video, .prose iframe { display: none !important; }
   .post-image-viewer::backdrop { display: none !important; }

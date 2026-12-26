@@ -105,9 +105,11 @@ run() {
       A11Y_REPORT_DIR="$out" node_suite a11y.mjs "$base" &&
       node_suite reflow.mjs "$base" &&
       THEME_SCREENSHOT_DIR="$out/theme" node_suite theme-toggle.mjs "$base" &&
-      SITE_KEYS_SCREENSHOT_DIR="$out/site-keys" node_suite site-keys.mjs "$base" ;;
+      SITE_KEYS_SCREENSHOT_DIR="$out/site-keys" node_suite site-keys.mjs "$base" &&
+      BACK_TO_TOP_SCREENSHOT_DIR="$out/back-to-top" node_suite back-to-top.mjs "$base" ;;
     theme-toggle) THEME_SCREENSHOT_DIR="$out" node_suite theme-toggle.mjs "$base" ;;
     site-keys) SITE_KEYS_SCREENSHOT_DIR="$out" node_suite site-keys.mjs "$base" ;;
+    back-to-top) BACK_TO_TOP_SCREENSHOT_DIR="$out" node_suite back-to-top.mjs "$base" ;;
     comparisons)  # switchers, then Copy link (t327)
       COMPARE_SCREENSHOT_DIR="$out" node_suite comparisons.mjs "$base" &&
       COMPARE_LINK_SCREENSHOT_DIR="$out/links" node_suite compare-links.mjs "$base" ;;
