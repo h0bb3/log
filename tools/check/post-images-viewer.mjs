@@ -22,6 +22,7 @@ async function open({ width = 390, height = 844, js = true, support = true, view
   const page = await context.newPage();
   const errors = [], imageRequests = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('console', msg => { if (!fault && msg.type() === 'error') errors.push(msg.text()); });
   await page.setViewport({ width, height, hasTouch: touch, isMobile: touch });
   await page.setJavaScriptEnabled(js);
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }]);
@@ -53,7 +54,8 @@ async function open({ width = 390, height = 844, js = true, support = true, view
       const body = await (await fetch(url)).text();
       return request.respond({ status: 200, contentType: 'text/javascript', body: body.replace('20_000', '250') });
     }
-    if (url.hostname === 'api.github.com') return request.respond({ status: 200, contentType: 'application/json', body: '[]' });
+    if (url.hostname === 'gc.zgo.at') return request.respond({ status: 200, contentType: 'text/javascript', body: '' });
+    if (url.hostname === 'api.github.com') return request.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '[]' });
     request.continue();
   });
   await page.goto(new URL(path, base).href, { waitUntil: 'networkidle2' });
@@ -384,6 +386,17 @@ async function checkNavigation() {
   await page.keyboard.press('ArrowUp');
   assert.equal(await page.$eval('.post-image-stage', el => el.scrollTop), 0);
   await page.focus('.post-image-stage');
+  // Chromium can reach the last pixel before it accepts another scroll key.
+  await page.$eval('.post-image-stage', el => el.addEventListener('scrollend', () => {
+    el.dataset.panEnd = el.scrollTop;
+  }));
+  await page.keyboard.press('End');
+  await page.waitForFunction(() => {
+    const el = document.querySelector('.post-image-stage');
+    return Number(el.dataset.panEnd) + el.clientHeight >= el.scrollHeight - 1;
+  });
+  await page.keyboard.press('Home');
+  await page.waitForFunction(() => document.querySelector('.post-image-stage').dataset.panEnd === '0');
   await page.$eval('.post-image-stage', el => { el.scrollLeft = 0; });
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(() => document.querySelector('.post-image-stage').scrollLeft > 0);
@@ -408,6 +421,103 @@ async function checkNavigation() {
   assert.deepEqual(errors, []);
   await page.close();
   console.log('PASS one dialog, named buttons, arrow navigation, lazy fetch, zoom pan, Fit, wrap and return to opener');
+}
+async function checkJumpKeysIgnored(page, modifiers = [{}]) {
+  const intercepted = await page.$eval('.post-image-stage', (stage, modifiers) => {
+    const intercepted = [];
+    for (const modifier of modifiers) for (const key of ['Home', 'End']) {
+      const event = new KeyboardEvent('keydown', { key, ...modifier, bubbles: true, cancelable: true });
+      if (!stage.dispatchEvent(event)) intercepted.push({ key, ...modifier });
+    }
+    return intercepted;
+  }, modifiers);
+  assert.deepEqual(intercepted, [], 'Home and End keep their browser defaults');
+}
+async function checkSwipes(page, check) {
+  const cdp = await page.createCDPSession();
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const stage = '.post-image-stage';
+  const centre = selector => page.$eval(selector, el => {
+    const r = el.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  });
+  async function swipe(dx, dy = 0, target = stage, finish = 'touchEnd') {
+    const { x, y } = await centre(target);
+    await send('touchStart', { x, y });
+    for (let i = 1; i <= 5; i++) await send('touchMove', { x: x + dx * i / 5, y: y + dy * i / 5 });
+    await send(finish);
+  }
+  const before = await page.evaluate(() => window.selections);
+  await swipe(-47);
+  await swipe(-90, 100);
+  await swipe(-80, 0, '[data-action="next"]');
+  await swipe(-80, 0, '.post-image-caption');
+  await swipe(-90, 0, stage, 'touchCancel');
+  assert.equal(await page.evaluate(() => window.selections), before, 'ignore short, diagonal, toolbar, caption and cancelled gestures');
+  await swipe(-48);
+  await check(2);
+  if (shots) await page.screenshot({ path: `${shots}/full-sail-swipe-${page.viewport().width}.png` });
+  await swipe(110, 20);
+  await check(1);
+  await swipe(100);
+  await check(14);
+
+  await page.keyboard.press('1');
+  const left = await page.$eval(stage, el => el.scrollLeft);
+  await swipe(-110);
+  await page.waitForFunction(left => document.querySelector('.post-image-stage').scrollLeft > left, {}, left);
+  assert.equal(await page.$eval('.post-image-count', el => el.textContent), '14 of 14', 'native touch pan at 1:1');
+  await page.keyboard.press('0');
+  await page.keyboard.press('-');
+  await checkJumpKeysIgnored(page);
+  await swipe(-110);
+  assert.equal(await page.$eval('.post-image-count', el => el.textContent), '14 of 14', 'manual zoom remains distinct from Fit even without overflow');
+  await page.keyboard.press('0');
+  await swipe(-110);
+  await check(1);
+
+  // Spread two fingers, then pan the magnified page with one finger.
+  const { x, y } = await centre(stage);
+  const fingers = span => [{ x: x - span, y, id: 1 }, { x: x + span, y, id: 2 }];
+  await send('touchStart', ...fingers(35));
+  for (let i = 1; i <= 6; i++) await send('touchMove', ...fingers(35 + i * 15));
+  await send('touchEnd');
+  await page.waitForFunction(() => visualViewport.scale > 1);
+  await swipe(-90);
+  await cdp.send('Emulation.resetPageScaleFactor');
+  await check(1);
+  console.log(`PASS ${page.viewport().width}px Fit swipes both ways and wrap, ignored gestures, native pan and browser pinch zoom`);
+}
+async function checkFitNavigation(width, height) {
+  const { page, errors } = await open({ path: realPaths[1], width, height, reduced: true });
+  const images = await page.$$eval('.post-image-open', imgs => imgs.map(img => ({
+    selector: `img.post-image-open[src="${img.getAttribute('src')}"]`,
+    caption: img.parentElement.querySelector('em')?.textContent.trim() || img.alt,
+  })));
+  assert.equal(images.length, 14);
+  const check = n => selected(page, images[n - 1].selector, `${n} of 14`, images[n - 1].caption);
+  const scroll = await show(page, images[1].selector);
+  await check(2);
+  // A cached image can be reselected without a network request. Count src assignments.
+  await page.$eval('.post-image-viewer img', img => {
+    window.selections = 0;
+    new MutationObserver(records => { window.selections += records.length; }).observe(img, { attributeFilter: ['src'] });
+  });
+  await checkJumpKeysIgnored(page, [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]);
+  for (const [key, number] of [['End', 14], ['Home', 1]]) {
+    await page.keyboard.press(key);
+    await check(number);
+    await page.keyboard.press(key);
+    await check(number);
+  }
+  assert.equal(await page.evaluate(() => window.selections), 2, 'only one selection per jump, none at endpoints');
+  await checkViewerAxe(page);
+  await checkSwipes(page, check);
+  await close(page, images[1].selector, scroll);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log(`PASS Full Sail ${width}px: Home/End, modifiers, no reload at endpoints, axe and return to opener`);
 }
 async function checkZoomCentre() {
   for (const [width, height] of [[390, 844], [844, 390], [1440, 900]]) {
@@ -447,6 +557,7 @@ async function checkSingle() {
   await ready(page);
   assert.equal((await page.$$('.post-image-open')).length, 1);
   assert.equal((await page.$$('.post-image-count, [data-action="previous"], [data-action="next"]')).length, 0);
+  await checkJumpKeysIgnored(page);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowLeft');
   assert.equal(await page.$eval('.post-image-viewer img', img => img.alt), 'Wide diagram');
@@ -655,6 +766,8 @@ async function checkKeyboardWheelAndDrag() {
   console.log('PASS keyboard zoom (+/=/-/0/1), Ctrl+wheel/pinch anchor zoom, plain wheel scroll and mouse drag-to-pan');
 }
 try {
+  await checkFitNavigation(390, 844);
+  await checkFitNavigation(1440, 900);
   await checkViewerReflow();
   await checkZoomCentre();
   await checkKeyboardWheelAndDrag();

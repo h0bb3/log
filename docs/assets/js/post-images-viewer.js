@@ -23,7 +23,7 @@
     </div>` : ''}
     <button type="button" data-action="close" autofocus aria-label="Close" title="Close (Esc)">×</button>
   </div>
-  <div class="post-image-stage" role="group" tabindex="0" aria-label="Image area. Drag, scroll or swipe to pan when zoomed.">
+  <div class="post-image-stage" role="group" tabindex="0" aria-label="Image area.${images.length > 1 ? ' Swipe left or right to browse in Fit.' : ''} Drag, scroll or swipe to pan when zoomed.">
     <div class="post-image-canvas"><img alt="" hidden draggable="false"></div>
   </div>
   <div class="post-image-description"><p class="post-image-caption"></p><p class="post-image-status" role="status"></p></div>`;
@@ -34,7 +34,7 @@
   const caption = dialog.querySelector('.post-image-caption');
   const status = dialog.querySelector('[role="status"]');
   const zoom = dialog.querySelectorAll('.post-image-zoom button');
-  let opener, index, savedScroll, savedOverflow, deadline, drag;
+  let opener, index, savedScroll, savedOverflow, deadline, drag, swipe;
   let ticket = 0;
   let scale = 1;
   let fitted = true;
@@ -71,6 +71,10 @@
       try { stage.releasePointerCapture(id); } catch {}
     }
   }
+  function stopGestures() {
+    swipe = null;
+    stopDrag();
+  }
   function updatePanState() {
     const pannable = canPan();
     stage.classList.toggle('is-pannable', pannable);
@@ -105,7 +109,7 @@
   function zoomTo(nextScale, anchorX, anchorY) {
     const targetScale = clampScale(nextScale);
     if (!fitted && targetScale === scale) return;
-    stopDrag();
+    stopGestures();
     // Measure the image itself: the space around a fitted image does not grow.
     const from = image.getBoundingClientRect();
     const view = stage.getBoundingClientRect();
@@ -144,7 +148,7 @@
   }
   function cleanup() {
     if (!opener) return;
-    stopDrag();
+    stopGestures();
     ticket++;
     clearTimeout(deadline);
     image.onload = image.onerror = null;
@@ -161,6 +165,26 @@
   function close() { dialog.close(); cleanup(); }
   function move(step) {
     select((index + step + images.length) % images.length);
+  }
+  if (count) {
+    // Observe the whole dialog so a second finger outside the stage also cancels
+    // the swipe. Passive listeners leave scrolling and pinch zoom to the browser.
+    dialog.addEventListener('touchstart', event => {
+      const zoomed = window.visualViewport?.scale > 1;
+      swipe = fitted && !zoomed && event.touches.length === 1 && stage.contains(event.target)
+        ? event.touches[0] : null;
+    }, { passive: true });
+    dialog.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+    dialog.addEventListener('touchend', event => {
+      const start = swipe;
+      swipe = null;
+      if (!start || !dialog.open || !fitted || event.touches.length || event.changedTouches.length !== 1) return;
+      const end = event.changedTouches[0];
+      if (end.identifier !== start.identifier) return;
+      const dx = end.clientX - start.clientX;
+      const dy = end.clientY - start.clientY;
+      if (Math.abs(dx) >= 48 && Math.abs(dx) >= 1.5 * Math.abs(dy)) move(dx < 0 ? 1 : -1);
+    }, { passive: true });
   }
   stage.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'mouse' || event.button !== 0 || !canPan()) return;
@@ -191,8 +215,8 @@
   stage.addEventListener('pointerup', event => { if (drag && event.pointerId === drag.id) stopDrag(); });
   stage.addEventListener('pointercancel', event => { if (drag && event.pointerId === drag.id) stopDrag(); });
   stage.addEventListener('lostpointercapture', event => { if (drag && event.pointerId === drag.id) stopDrag(); });
-  window.addEventListener('blur', stopDrag);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrag(); });
+  window.addEventListener('blur', stopGestures);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopGestures(); });
   stage.addEventListener('wheel', event => {
     if (!event.ctrlKey) return;
     event.preventDefault();
@@ -206,6 +230,12 @@
   dialog.addEventListener('keydown', event => {
     if (!dialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!event.shiftKey) {
+      if (fitted && count && (event.key === 'Home' || event.key === 'End')) {
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : images.length - 1;
+        if (next !== index) select(next);
+        return;
+      }
       const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
       const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
       if (fitted && count && dx) {
@@ -262,7 +292,7 @@
     dialog.showModal();
   }
   function select(next) {
-    stopDrag();
+    stopGestures();
     const current = ++ticket;
     clearTimeout(deadline);
     index = next;

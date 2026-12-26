@@ -70,7 +70,8 @@
     </dl>
     ${viewer ? `<h3>Image viewer</h3>
     <dl>
-      ${viewer.querySelector('.post-image-nav') ? '<dt>Browse images in Fit</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>' : ''}
+      ${viewer.querySelector('.post-image-nav') ? `<dt>Browse images in Fit</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+      <dt>First / last image in Fit</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd>` : ''}
       <dt>Pan when zoomed</dt><dd><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dd>
       <dt>Zoom in / out</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
       <dt>Fit to screen</dt><dd><kbd>0</kbd></dd>

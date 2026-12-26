@@ -78,8 +78,11 @@ async function checkHelp(page, label, viewer) {
   assert.deepEqual(rows, [
     ['Focus search', '/'], ['Show or hide this list', '?'],
     ['Projects', '1'], ['Archive', '2'], ['Tags', '3'], ['Search posts', '4'], ['Atom feed', '5'], ['GitHub', '6'],
+    ...(viewer === 'multiple' ? [
+      ['Browse images in Fit', '←→'], ['First / last image in Fit', 'HomeEnd'],
+    ] : []),
     ...(viewer ? [
-      ['Browse images in Fit', '←→'], ['Pan when zoomed', '←↑↓→'], ['Zoom in / out', '+−'],
+      ['Pan when zoomed', '←↑↓→'], ['Zoom in / out', '+−'],
       ['Fit to screen', '0'], ['Original size (1:1)', '1'], ['Close viewer', 'Esc'],
     ] : []),
   ], label);
@@ -490,7 +493,7 @@ try {
       await page.goto(postURL);
       await page.focus('.brand');
       await page.keyboard.press('?');
-      await checkHelp(page, 'shortcuts-viewer-' + run, true);
+      await checkHelp(page, 'shortcuts-viewer-' + run, 'multiple');
       if (width === 320) {
         assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '32px');
         await page.keyboard.press('End');
@@ -516,9 +519,14 @@ try {
   }
   console.log('PASS shortcuts: ? and footer, keyboard, touch, backdrop, focus, viewer, light/dark contrast, axe, 320px at 200%, print');
 
-  // 9. A text-only post has no viewer, and missing dialog support leaves no dead button.
+  // 9. A single image has no browsing keys, and a text-only post has no viewer.
   {
     const { page, errors } = await setupPage(browser);
+    await page.goto(new URL('2026/12/24/two-games-i-dont-understand.html', base).href);
+    assert.equal((await page.$$('.post-image-open')).length, 1);
+    await page.keyboard.press('?');
+    await checkHelp(page, 'shortcuts-single', 'single');
+    await page.keyboard.press('Escape');
     await page.goto(new URL('2024/07/31/python-and-solana.html', base).href);
     await page.keyboard.press('?');
     assert(await page.$eval(help, d => d.open && !d.innerText.includes('Image viewer')));
@@ -532,7 +540,7 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log('PASS text-only post, missing native dialog support and no-JS footer');
+  console.log('PASS single-image and text-only help, missing native dialog support and no-JS footer');
 } finally {
   await browser.close();
 }
