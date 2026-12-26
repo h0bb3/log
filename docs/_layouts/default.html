@@ -9,6 +9,21 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e1e2e7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16161e" media="(prefers-color-scheme: dark)">
+<script>
+!function(){
+  var r=document.documentElement,t='';
+  r.dataset.themeReady='';
+  try{t=localStorage.getItem('log-theme')||'';}catch(e){}
+  if(t!=='light'&&t!=='dark')t='';
+  if(t){
+    r.dataset.theme=t;
+    var cs=document.querySelector('meta[name="color-scheme"]');
+    if(cs)cs.content=t;
+    var c=t==='dark'?'#16161e':'#e1e2e7';
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=c;});
+  }
+}();
+</script>
 <link rel="canonical" href="{{ page.url | absolute_url }}">
 <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/log.css' | relative_url }}">
@@ -37,6 +52,7 @@
     <a href="{{ '/feed.xml' | relative_url }}" title="Atom feed"><b>5</b>rss</a>
     <a href="https://github.com/{{ site.github }}" title="GitHub"><b>6</b>github</a>
     <time class="clock" aria-hidden="true"></time>
+    <button type="button" class="theme-toggle" aria-label="Theme: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="t-auto"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"></path></g><g class="t-dark"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z"></path></g><g class="t-light"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></g></svg><span class="theme-label" aria-hidden="true"></span></button>
   </nav>
 </header>
 <main id="main">
@@ -50,6 +66,47 @@
 // waybar-style clock
 const ck = document.querySelector('.clock'), tick = () => ck.textContent = new Date().toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 tick(); setInterval(tick, 15000);
+// theme switcher: Auto / Dark / Light
+(() => {
+  const root = document.documentElement;
+  const btn = document.querySelector('.theme-toggle');
+  if (!btn) return;
+  const key = 'log-theme';
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const read = () => {
+    try { const v = localStorage.getItem(key); return v === 'light' || v === 'dark' ? v : ''; }
+    catch { return ''; }
+  };
+  const nextOf = cur => {
+    const osDark = mq.matches;
+    if (!cur) return osDark ? 'light' : 'dark';
+    if (cur === 'dark') return osDark ? '' : 'light';
+    return osDark ? 'dark' : '';
+  };
+  const apply = (mode, persist) => {
+    if (mode === 'light' || mode === 'dark') root.dataset.theme = mode;
+    else { mode = ''; delete root.dataset.theme; }
+    const cs = document.querySelector('meta[name="color-scheme"]');
+    if (cs) cs.content = mode || 'light dark';
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
+      if (mode) m.content = mode === 'dark' ? '#16161e' : '#e1e2e7';
+      else m.content = m.media.includes('dark') ? '#16161e' : '#e1e2e7';
+    });
+    if (persist) {
+      try { if (mode) localStorage.setItem(key, mode); else localStorage.removeItem(key); } catch {}
+    }
+    const next = nextOf(mode) || 'auto';
+    const cur = mode || `auto (${mq.matches ? 'dark' : 'light'})`;
+    const label = `Theme: ${cur}. Switch to ${next}`;
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  };
+  apply(root.dataset.theme || '', false);
+  btn.addEventListener('click', () => apply(nextOf(root.dataset.theme || ''), true));
+  mq.addEventListener('change', () => apply(root.dataset.theme || '', false));
+  addEventListener('storage', e => { if (e.key === key || e.key === null) apply(read(), false); });
+  addEventListener('pageshow', e => { if (e.persisted) apply(read(), false); });
+})();
 </script>
 </body>
 </html>

@@ -35,6 +35,14 @@
   --gap: 12px;
   --ease: cubic-bezier(.2, .7, .2, 1);
 }
+@media not print {
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+}
+@media print {
+  :root { color-scheme: light; }
+  .theme-toggle { display: none !important; }
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
@@ -94,25 +102,55 @@ p, li { text-wrap: pretty; }
 .site-head nav a:hover b { color: var(--blue); }
 .site-head nav svg { width: 1rem; height: 1rem; }
 .clock { color: var(--fg); padding: .38rem .2rem .38rem .7rem; margin-left: .3rem; border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.brand, .site-head nav a { white-space: nowrap; }
-/* Switch to the compact links before a wrapped desktop bar can cover fragment targets. */
-@container page (width < 48rem) {
-  .site-head nav a[title], .clock, .site-head nav a b { display: none; }
-  .site-head { padding-block: .5rem; }
-  .site-head nav { gap: 0; }
-  .site-head nav a { padding: .38rem .45rem; font-size: .8rem; }
+:root:not([data-theme-ready]) .theme-toggle { display: none; }
+.theme-toggle {
+  position: relative; display: inline-flex; align-items: center; gap: .32rem;
+  padding: .38rem .5rem; margin: 0 0 0 .15rem; border: 0; border-radius: 5px;
+  background: none; color: var(--muted); font: inherit; line-height: 1;
+  cursor: pointer; white-space: nowrap; transition: background .2s, color .2s;
 }
-@container page (width <= 28.75rem) { .brand .dim { display: none; } }
-@container page (width <= 22.5rem) { .brand > span:last-child { display: none; } }
+@media (hover: hover) { .theme-toggle:hover { color: var(--fg); background: var(--bg2); } }
+@media (pointer: coarse) { .theme-toggle::after { content: ""; position: absolute; inset: -.45rem 0; } }
+:root:not([data-theme]) .theme-toggle :is(.t-dark, .t-light),
+:root[data-theme="dark"] .theme-toggle :is(.t-auto, .t-light),
+:root[data-theme="light"] .theme-toggle :is(.t-auto, .t-dark) { display: none; }
+.theme-label { min-width: 5ch; text-align: left; }
+:root:not([data-theme]) .theme-label::after { content: "auto"; }
+:root[data-theme="dark"] .theme-label::after { content: "dark"; }
+:root[data-theme="light"] .theme-label::after { content: "light"; }
+.brand, .site-head nav a { white-space: nowrap; }
+@container page (width < 56rem) { .theme-label { display: none; } }
+/* Switch to the compact links before a wrapped desktop bar can cover fragment targets. */
+@container page (width < 51rem) {
+  .site-head nav a[title], .clock, .site-head nav a b { display: none; }
+  .site-head { padding-block: .5rem; gap: .5rem; }
+  .site-head nav { gap: 0; }
+  .site-head nav a, .theme-toggle { padding: .38rem .4rem; font-size: .8rem; margin-left: 0; }
+}
+@container page (width <= 31rem) { .brand .dim { display: none; } }
+@container page (width <= 26rem) { .site-head { padding-inline: .85rem; } }
+@container page (width <= 23.75rem) { .brand > span:last-child { display: none; } }
+@container page (width <= 21rem) {
+  .site-head { padding-inline: .75rem; }
+  .site-head nav a, .theme-toggle { padding-inline: .35rem; }
+}
 @container page (width < 19.5rem) {
   .site-head { padding-inline: 4%; gap: .3rem; }
-  .site-head nav { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; flex: 1; justify-content: space-around; text-align: center; }
-  .site-head nav a { padding-inline: .25rem; }
+  .site-head nav {
+    display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto;
+    flex: 1; justify-content: space-around; align-items: center; text-align: center;
+  }
+  .site-head nav a, .theme-toggle { padding-inline: .25rem; }
+  .site-head nav a:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .site-head nav a:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .site-head nav a:nth-child(3) { grid-column: 2 / span 2; grid-row: 1; }
+  .site-head nav a:nth-child(4) { grid-column: 2; grid-row: 2; }
+  .theme-toggle { grid-column: 3; grid-row: 2; justify-self: center; }
   .site-head nav svg { width: 1em; height: 1em; }
 }
 @container page (width < 10rem) {
   .site-head nav { display: flex; justify-content: center; }
-  .site-head nav a { padding-block: .2rem; }
+  .site-head nav a, .theme-toggle { padding-block: .2rem; }
 }
 .site-foot { margin-top: 7rem; padding: 2.5rem 1.25rem 3rem; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font: .8rem/1.8 var(--mono); }
 .site-foot .h0 { width: 1.6rem; height: 1.6rem; font-size: .72rem; margin-bottom: .6rem; }

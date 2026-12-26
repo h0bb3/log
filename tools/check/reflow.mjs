@@ -57,23 +57,23 @@ function checkLayout({ isHome, standard }) {
   const issues = [];
   if (getComputedStyle(root).fontSize !== `${standard}px`) issues.push('wrong browser text size');
   if (root.scrollWidth > root.clientWidth) issues.push(`scrollWidth ${root.scrollWidth} > ${root.clientWidth}px`);
-  // A clipped link could escape a document width check.
+  // A clipped link or control could escape a document width check.
   const header = document.querySelector('.site-head');
-  const links = [...header.querySelectorAll('a')].filter(a => a.offsetWidth);
-  if (links.length < 5) issues.push('missing brand or navigation link');
-  for (const link of links) {
-    const r = link.getBoundingClientRect();
-    if (r.left < 0 || r.right > root.clientWidth || link.scrollWidth > link.clientWidth) issues.push(`clipped link ${link.href}`);
+  const controls = [...header.querySelectorAll('a, button')].filter(el => el.offsetWidth);
+  if (controls.length < 6) issues.push('missing brand, navigation link or theme toggle');
+  for (const el of controls) {
+    const r = el.getBoundingClientRect();
+    if (r.left < 0 || r.right > root.clientWidth || el.scrollWidth > el.clientWidth) issues.push(`clipped control ${el.href || el.className}`);
   }
   // The search icon follows the text, and never ends up alone on a second row (t833).
-  const nav = links.filter(a => !a.matches('.brand'));
+  const nav = controls.filter(el => !el.matches('.brand'));
   const icon = header.querySelector('nav svg');
   const { width: iconWidth, height: iconHeight } = icon.getBoundingClientRect();
   const text = parseFloat(getComputedStyle(icon.parentElement).fontSize);
   if (iconWidth < text - .1 || iconHeight < text - .1) issues.push(`search icon ${iconWidth}×${iconHeight}px beside ${text}px text`);
   if (root.clientWidth >= 19.5 * standard) {
-    const middles = nav.map(a => { const r = a.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
-    if (Math.max(...middles) - Math.min(...middles) > 4) issues.push('menu links on more than one row');
+    const middles = nav.map(el => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    if (Math.max(...middles) - Math.min(...middles) > 4) issues.push('menu controls on more than one row');
   }
   if (isHome) {
     // Columns follow the text size as well as the width (t835).
@@ -82,7 +82,7 @@ function checkLayout({ isHome, standard }) {
     if (columns !== expected) issues.push(`${columns} project columns, expected ${expected}`);
     if (standard === 16 && [320, 390, 1440].includes(innerWidth)) {
       const brand = header.querySelector('.brand').getBoundingClientRect();
-      if (links.some(a => a.getBoundingClientRect().top >= brand.bottom)) issues.push('normal menu wrapped');
+      if (controls.some(el => el.getBoundingClientRect().top >= brand.bottom)) issues.push('normal menu wrapped');
     }
     for (const selector of ['#projects', '#archive', '#year-2021']) {
       const target = document.querySelector(selector);
