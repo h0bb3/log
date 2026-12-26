@@ -1,0 +1,32 @@
+/* Keep the page background below the footer even when no tags match. */
+body { min-height: 100dvh; }
+/* .year sets display: grid even on a hidden tag group. */
+.tag-group[hidden] { display: none; }
+.tag-controls:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .55rem .8rem;
+  margin-top: 1.4rem;
+}
+.tag-controls label { display: block; margin-bottom: .35rem; font: 600 .85rem/1.5 var(--mono); }
+.tag-controls input, .tag-controls select {
+  width: 100%; min-height: 44px; padding: .55rem .7rem;
+  background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px;
+  font: 1rem/1.5 var(--sans);
+}
+.tag-input { position: relative; }
+.tag-input input::placeholder { color: var(--muted); opacity: 1; }
+.tag-input input::-webkit-search-cancel-button { display: none; }
+.tag-input input:not(:placeholder-shown) { padding-right: 4.2rem; }
+#tag-clear {
+  position: absolute; inset: 0 0 0 auto; width: 4rem;
+  border: 0; background: transparent; color: var(--accent); cursor: pointer;
+  font: 600 .85rem/1 var(--mono);
+}
+#tag-clear:focus-visible { outline-offset: -4px; }
+@media (hover: hover) { #tag-clear:hover { text-decoration: underline; } }
+.tag-controls [role="status"] { grid-column: 1 / -1; margin: 0; color: var(--muted); font: .82rem/1.5 var(--mono); }
+.tag-controls:not([hidden]) + .cloud { margin-top: .75rem; }
+@container page (width < 23rem) {
+  .tag-controls:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}

@@ -2,12 +2,30 @@
 layout: default
 title: Tags
 ---
+<link rel="stylesheet" href="{{ '/assets/css/tags.css' | relative_url }}">
 <section class="page-head wrap">
   <h1>Tags</h1>
+  <div class="tag-controls" hidden>
+    <div>
+      <label for="tag-filter">Filter tags</label>
+      <div class="tag-input">
+        <input id="tag-filter" type="search" placeholder="e.g. rust" maxlength="200" autocomplete="off">
+        <button id="tag-clear" type="button" hidden>Clear</button>
+      </div>
+    </div>
+    <div>
+      <label for="tag-sort">Sort</label>
+      <select id="tag-sort" autocomplete="off">
+        <option value="">A–Z</option>
+        <option value="count">Most posts</option>
+      </select>
+    </div>
+    <p role="status"></p>
+  </div>
   {% assign tags = site.tags | sort %}
   <ul class="tags cloud">{% for t in tags %}<li><a href="#{{ t[0] | slugify }}">{{ t[0] }} <small>{{ t[1].size }}</small></a></li>{% endfor %}</ul>
 </section>
-<section class="wrap">
+<section class="wrap tag-groups">
   {% for t in tags %}
   <div class="year tag-group" id="{{ t[0] | slugify }}">
     <div class="tag-head">
@@ -24,3 +42,4 @@ title: Tags
   </div>
   {% endfor %}
 </section>
+<script src="{{ '/assets/js/tags.js' | relative_url }}" defer></script>

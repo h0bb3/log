@@ -3,7 +3,7 @@
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
-# Suites: search post-code (with post-anchors) post-images-viewer (with project-images) post-toc post-series (with
+# Suites: search (with tags) post-code (with post-anchors) post-images-viewer (with project-images) post-toc post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
@@ -79,7 +79,9 @@ run() {
   case $name in
     search)
       python3 "$check_dir/search-index.py" --output "$out/search-fixture.json" &&
-      SEARCH_FIXTURE_INDEX="$out/search-fixture.json" SEARCH_SCREENSHOT_DIR="$out" node_suite search.mjs "$base" ;;
+      SEARCH_FIXTURE_INDEX="$out/search-fixture.json" SEARCH_SCREENSHOT_DIR="$out" node_suite search.mjs "$base" &&
+      TAGS_SCREENSHOT_DIR="$out/tags" node_suite tags.mjs "$base" ;;
+    tags) TAGS_SCREENSHOT_DIR="$out" node_suite tags.mjs "$base" ;;
     post-code)  # also the headings' section links (t343): both are article tools that copy
       CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" &&
       ANCHOR_SCREENSHOT_DIR="$out/anchors" node_suite post-anchors.mjs "$base" ;;
