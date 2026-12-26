@@ -2,7 +2,7 @@
 layout: post
 title: "The ending nobody found"
 description: "My old bullet hell shooter T.W.T.P.B. runs in the browser now. It has exactly one ending, and you cannot shoot your way to it."
-date: 2026-12-26 00:01:00 +0100
+date: 2026-12-26 12:00:00 +0100
 tags: [gamedev, games, webgl, ai, agents]
 image: assets/img/twtpb-hero.jpg
 thumbnail: assets/img/twtpb-thumb.webp
