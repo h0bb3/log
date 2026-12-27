@@ -473,8 +473,12 @@
     apply();
     query.focus();
   }
-  async function load() {
+  function load() {
     if (loading) return;
+    // Let the r shortcut share this request, including while it is still in flight.
+    root.postURLs = loadIndex().then(() => posts?.map(post => post.url) || []);
+  }
+  async function loadIndex() {
     const retryHadFocus = document.activeElement === retry;
     loading = true;
     submit.disabled = true;

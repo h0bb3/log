@@ -45,7 +45,18 @@ description: Mostly rants on software development and coding, you have been warn
 </section>
 
 <section id="archive" class="wrap wide">
-  <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">ls -l</span> archive/</h2><a href="{{ '/tags.html' | relative_url }}">by tag →</a></div>
+  <div class="section-head">
+    <h2 class="section-title"><span class="ps">❯</span><span class="cmd">ls -l</span> archive/</h2>
+    <div class="archive-actions">
+      {% if site.posts.size > 0 %}
+      <button type="button" class="random-post" aria-keyshortcuts="r" title="Open a random post (r)" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c5 0 9 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3.5M14 9.5C16 7 17 6 19 6h2m-3-3 3 3-3 3"/></svg>
+        Random post
+      </button>
+      {% endif %}
+      <a href="{{ '/tags.html' | relative_url }}">by tag →</a>
+    </div>
+  </div>
   <div class="archive">
   {% assign years = site.posts | group_by_exp: "p", "p.date | date: '%Y'" %}
   {% if years.size > 0 %}

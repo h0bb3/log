@@ -1,3 +1,18 @@
+.prose pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r); padding: 1rem 1.15rem; overflow-x: auto; line-height: 1.55; font-size: .84rem; tab-size: 4; }
+.prose div.highlighter-rouge, .prose figure.highlight { position: relative; margin: 0 0 1.3em; }
+.prose div.highlighter-rouge pre { padding-top: 2.3rem; }
+.prose div.highlighter-rouge::before { content: ""; position: absolute; top: .85rem; left: 1rem; width: .6rem; height: .6rem; border-radius: 50%;
+  background: light-dark(#f52a65, #f7768e); box-shadow: 1rem 0 light-dark(#b15c00, #ff9e64), 2rem 0 light-dark(#587539, #9ece6a); opacity: .8; }
+.prose .highlight pre { margin: 0; }
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cs, .highlight .cp, .highlight .cd { color: light-dark(#565d83, #7983af); font-style: italic; }
+.highlight .k, .highlight .kd, .highlight .kn, .highlight .kr, .highlight .kt, .highlight .kc, .highlight .kp { color: var(--magenta); }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sb, .highlight .sc, .highlight .sh, .highlight .se, .highlight .sr { color: var(--green); }
+.highlight .m, .highlight .mi, .highlight .mf, .highlight .mh, .highlight .il { color: var(--orange); }
+.highlight .nf, .highlight .fm, .highlight .nc, .highlight .nn { color: var(--blue); }
+.highlight .nb, .highlight .bp, .highlight .nt, .highlight .na { color: var(--cyan); }
+.highlight .o, .highlight .ow, .highlight .p { color: light-dark(#00677f, #89ddff); }
+.highlight .err { color: inherit; background: none; }
+
 /* Code blocks read as one terminal window: a title bar (dots, language, actions)
    fixed above the code. The bar never covers code or moves with its horizontal scrollbar. */
 .post-code { min-width: 0; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--code-bg); }
@@ -23,7 +38,7 @@
 .post-code-copy.is-copied .post-code-copy-done { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .post-code-bar button { transition: none; } }
 .post-code-bar button[hidden] { display: none; }
-/* Beat log.css's `.prose button:hover:not(:disabled)` (0,3,1) so touch taps leave no stuck cyan hover state. */
+/* Beat post.css's `.prose button:hover:not(:disabled)` (0,3,1) so touch taps leave no stuck cyan hover state. */
 .prose .post-code-bar button:hover:not(:disabled) { color: var(--muted); border-color: transparent; }
 .prose .post-code-bar button[aria-pressed="true"],
 .prose .post-code-bar button[aria-pressed="true"]:hover:not(:disabled) { background: var(--card); border-color: color-mix(in oklab, var(--cyan) 55%, var(--line)); color: var(--cyan); }

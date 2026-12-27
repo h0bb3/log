@@ -1,4 +1,4 @@
-// Site-wide keyboard shortcuts: / for search, 1-6 for navigation, ? for help.
+// Site-wide keyboard shortcuts: / for search, r for a random post, 1-6 for navigation, ? for help.
 (() => {
   const focusKey = 'log-focus-search';
   const focusWindowMs = 10_000;
@@ -40,6 +40,56 @@
 
   const demo = document.querySelector('.render-mode-controls');
   const shortcuts = setupShortcuts();
+  const randomButton = document.querySelector('#archive .random-post');
+  if (randomButton) {
+    randomButton.addEventListener('click', randomPost);
+    randomButton.hidden = false;
+  }
+
+  async function postURLs(home) {
+    if (randomButton) return Array.from(document.querySelectorAll('#archive .list a'), a => a.href);
+    const search = document.querySelector('[data-search]');
+    if (search?.postURLs) return search.postURLs;
+    const response = await fetch(new URL('search-index.json', home), { signal: AbortSignal.timeout?.(15000) });
+    if (!response.ok) throw new Error('Index unavailable');
+    const data = await response.json();
+    if (data.version !== 1 || !Array.isArray(data.posts)) throw new Error('Invalid index');
+    return data.posts.map(post => post.url);
+  }
+
+  let picking = false;
+  let clearStatus;
+  async function randomPost() {
+    if (picking) return;
+    picking = true;
+    const status = document.querySelector('.random-status');
+    clearTimeout(clearStatus);
+    status.textContent = '';
+    const waiting = setTimeout(() => { status.textContent = 'Opening a random post…'; }, 400);
+    try {
+      // The home link includes the Pages base path even on a nested 404.
+      const home = new URL(document.querySelector('.site-head .brand').href);
+      const urls = await postURLs(home);
+      status.textContent = '';
+      const choices = urls.map(value => {
+        if (typeof value !== 'string' || !value.trim()) throw new Error('Missing post URL');
+        const url = new URL(value, home);
+        if (url.origin !== location.origin || !url.pathname.startsWith(home.pathname) || url.pathname === home.pathname) {
+          throw new Error('Invalid post URL');
+        }
+        return url.pathname;
+      }).filter(path => path !== location.pathname);
+      if (!choices.length) throw new Error('No other posts');
+      if (isEditable(document.activeElement) || document.fullscreenElement || document.querySelector('dialog[open]')) return;
+      location.assign(choices[Math.floor(Math.random() * choices.length)]);
+    } catch {
+      status.textContent = 'Random post unavailable. Try again later.';
+      clearStatus = setTimeout(() => { status.textContent = ''; }, 5000);
+    } finally {
+      clearTimeout(waiting);
+      picking = false;
+    }
+  }
 
   function setupShortcuts() {
     const link = document.querySelector('.shortcuts-link');
@@ -56,6 +106,7 @@
     </header>
     <dl>
       <dt>Focus search</dt><dd><kbd>/</kbd></dd>
+      <dt>Random post</dt><dd><kbd>r</kbd></dd>
       <dt>Show or hide this list</dt><dd><kbd>?</kbd></dd>
     </dl>
     <h3>Navigation</h3>
@@ -125,6 +176,11 @@
     const key = event.key;
     const open = document.querySelector('dialog[open]');
     if (open && (open !== shortcuts || key !== '?')) return;
+    if (!event.shiftKey && key.toLowerCase() === 'r') {
+      event.preventDefault();
+      randomPost();
+      return;
+    }
     if (key === '?' && shortcuts) {
       event.preventDefault();
       if (open) shortcuts.close();

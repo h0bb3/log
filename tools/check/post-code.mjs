@@ -358,7 +358,7 @@ try {
     assert.equal(rougeStillWrapped.wrapped, true, `${label}: #rouge stays wrapped when #long unwraps`);
     assert.equal(rougeStillWrapped.ariaPressed, 'true');
 
-    // Touch tap ON -> OFF must not leave sticky hover colour or border from log.css's `.prose button:hover:not(:disabled)`.
+    // Touch tap ON -> OFF must not leave sticky hover colour or border from post.css's `.prose button:hover:not(:disabled)`.
     if (input === 'touch') {
       for (const scheme of ['light', 'dark']) {
         await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }]);

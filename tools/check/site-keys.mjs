@@ -12,6 +12,8 @@ const base = new URL(process.argv[2] || 'http://127.0.0.1:18780/log/');
 const postURL = new URL('2026/12/10/one-engine-four-worlds.html', base).href;
 const footerButton = '.site-foot .shortcuts-link button';
 const help = 'dialog.shortcuts';
+const randomButton = '#archive .section-head button.random-post';
+const indexURL = new URL('search-index.json', base).href;
 const shots = process.env.SITE_KEYS_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 
@@ -29,7 +31,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-audio-output'],
 });
 
-async function setupPage(browser, { width = 1440, height = 900, scheme = 'dark', js = true, touch = false } = {}) {
+async function setupPage(browser, { width = 1440, height = 900, scheme = 'dark', js = true, touch = false, intercept } = {}) {
   const page = await browser.newPage();
   const errors = [];
   page.on('console', msg => { if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`); });
@@ -48,6 +50,7 @@ async function setupPage(browser, { width = 1440, height = 900, scheme = 'dark',
   await page.setRequestInterception(true);
   page.on('request', req => {
     const url = new URL(req.url());
+    if (intercept?.(req, url)) return;
     if (url.hostname === 'api.github.com') return req.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"total_count":0,"incomplete_results":false,"items":[]}' });
     if (url.hostname === 'gc.zgo.at') return req.respond({ status: 200, contentType: 'text/javascript', body: '' });
     if (url.hostname === 'github.com') return req.respond({ status: 200, contentType: 'text/html', body: '<!doctype html><title>GitHub stub</title>' });
@@ -76,7 +79,7 @@ async function checkHelp(page, label, viewer) {
   const rows = await page.$eval(help, d => [...d.querySelectorAll('dt')].map(dt =>
     [dt.innerText, [...dt.nextElementSibling.querySelectorAll('kbd')].map(k => k.innerText).join('')]));
   assert.deepEqual(rows, [
-    ['Focus search', '/'], ['Show or hide this list', '?'],
+    ['Focus search', '/'], ['Random post', 'r'], ['Show or hide this list', '?'],
     ['Projects', '1'], ['Archive', '2'], ['Tags', '3'], ['Search posts', '4'], ['Atom feed', '5'], ['GitHub', '6'],
     ...(viewer === 'multiple' ? [
       ['Browse images in Fit', '←→'], ['First / last image in Fit', 'HomeEnd'],
@@ -126,7 +129,112 @@ async function checkClosed(page, selector) {
   assert.equal(await page.evaluate(s => document.activeElement.matches(s), selector), true, 'focus back on ' + selector);
 }
 
+// Exercise the two ends of the draw without depending on which post happens to be newest.
+async function draw(page, roll, action, expected) {
+  await page.evaluate(value => { Math.random = () => value; }, roll);
+  const [response] = await Promise.all([page.waitForNavigation(), action()]);
+  assert.equal(response?.status(), 200, 'the selected article exists');
+  assert.equal(page.url(), expected);
+  assert(await page.$('article.post h1'), 'the selected page is a post');
+}
+
+async function checkRandomPost() {
+  const archive = new URL('#archive', base).href;
+  const key = page => page.keyboard.press('r');
+  const positions = page => page.$$eval('#archive .section-head > *, #archive .archive-actions > *, #archive .years', items =>
+    items.map(el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]));
+  for (const scheme of ['light', 'dark']) {
+    for (const [width, height, large] of [[1440, 900], [390, 844], [390, 844, true]]) {
+      const touch = width === 390;
+      const label = `random-${scheme}-${width}${large ? '-200pct' : ''}`;
+      const gate = Promise.withResolvers();
+      let requests = 0;
+      const { page, errors } = await setupPage(browser, { width, height, scheme, touch, intercept(req, url) {
+        if (url.pathname.endsWith('/site-keys.js')) return gate.promise.then(() => req.continue());
+        if (url.href === indexURL) requests++;
+      } });
+      if (large) {
+        const client = await page.createCDPSession();
+        await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      }
+      const loaded = page.goto(archive);
+      await page.waitForFunction(() => document.readyState === 'interactive' && document.querySelector('#archive .random-post')?.offsetHeight >= 44);
+      const before = await positions(page);
+      gate.resolve();
+      await loaded;
+      assert.deepEqual(await positions(page), before, label + ': controls and years stay put as JS starts');
+      await page.$eval('#archive', el => el.scrollIntoView({ behavior: 'instant' }));
+      const posts = await page.$$eval('#archive .list a', links => links.map(a => a.href));
+      assert(posts.length > 2);
+      assert(await page.$eval(randomButton, b => {
+        const box = b.getBoundingClientRect();
+        const tag = b.nextElementSibling;
+        const hit = y => b.contains(document.elementFromPoint(box.x + box.width / 2, y));
+        return b.innerText.trim() === 'Random post' && b.title === 'Open a random post (r)' &&
+          b.getAttribute('aria-keyshortcuts') === 'r' && tag.textContent === 'by tag →' &&
+          box.width >= 44 && box.height >= 44 && hit(box.top + 1) && hit(box.bottom - 1) &&
+          box.left >= 0 && box.right <= innerWidth && tag.getBoundingClientRect().right <= innerWidth &&
+          b.scrollWidth <= b.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+      }), label + ': name, hint, hit area and bounds');
+      if (shots) await page.screenshot({ path: join(shots, label + '.png') });
+      await page.emulateMediaType('print');
+      assert.equal(await page.$eval(randomButton, b => b.offsetWidth), 0);
+      await page.emulateMediaType('screen');
+      await page.focus('#archive .section-head a');
+      await page.keyboard.down('Shift');
+      await page.keyboard.press('Tab');
+      await page.keyboard.up('Shift');
+      assert(await page.$eval(randomButton, b => b.matches(':focus-visible') && parseFloat(getComputedStyle(b).outlineWidth) >= 2),
+        label + ': keyboard focus');
+      const activate = () => large ? page.keyboard.press('Enter') : touch ? page.tap(randomButton) : page.click(randomButton);
+      await draw(page, 0, activate, posts[0]);
+      if (!large) {
+        await page.goto(archive);
+        await draw(page, 0.999999, () => key(page), posts.at(-1));
+        assert.equal(requests, 0, 'no index fetch on home or when arriving on an article');
+        await page.evaluate(() => history.replaceState(null, '', '?read=1#main'));
+        await draw(page, 0.999999, () => key(page), posts.at(-2));
+        assert.equal(requests, 1, 'one lazy index fetch, current article excluded even with query and fragment');
+      }
+      assert.deepEqual(errors, [], label);
+      await page.close();
+    }
+  }
+  console.log('PASS Random post: click, tap, Enter, r, current post exclusion, stable layout, focus, print, 390/1440 light/dark and 200%');
+
+  const gate = Promise.withResolvers();
+  let requests = 0;
+  const { page, errors } = await setupPage(browser, { intercept(req, url) {
+    if (url.href !== indexURL) return;
+    requests++;
+    if (requests === 1) return gate.promise.then(() => req.continue());
+    if (requests === 2) return req.respond({ contentType: 'application/json',
+      body: JSON.stringify({ version: 1, posts: [{ url: 'https://example.invalid/elsewhere' }] }) });
+  } });
+  await page.goto(archive);
+  const oldest = await page.$$eval('#archive .list a', links => links.at(-1).href);
+  await page.goto(new URL('search.html?year=1999', base).href, { waitUntil: 'domcontentloaded' });
+  await draw(page, 0.999999, async () => {
+    await key(page);
+    await key(page);
+    await page.waitForFunction(() => document.querySelector('.random-status')?.textContent.startsWith('Opening'));
+    gate.resolve();
+  }, oldest);
+  assert.equal(requests, 1, 'share the in-flight full index even with a zero-result filter');
+  const tags = new URL('tags.html', base).href;
+  await page.goto(tags);
+  await key(page);
+  await page.waitForFunction(() => document.querySelector('.random-status')?.textContent.includes('unavailable'));
+  assert.equal(page.url(), tags, 'invalid index stays on page');
+  await draw(page, 0.999999, () => key(page), oldest);
+  assert.equal(requests, 3, 'a new keypress retries after failure');
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS r: shared search index, double press, rejected external URL and manual retry on Tags');
+}
+
 try {
+  await checkRandomPost();
   // 1. Markup, titles, aria-label and responsive visibility (desktop + mobile, JS on + off).
   for (const [width, js] of [[1440, true], [390, true], [1440, false], [390, false]]) {
     const { page, errors } = await setupPage(browser, { width, height: 844, scheme: 'dark', js });
@@ -147,6 +255,7 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     assert.equal(overflow, false, `${width}px js=${js}: no horizontal overflow`);
     assert.equal(await page.$eval(footerButton, b => !!b.offsetWidth), js, 'footer help needs JavaScript');
+    assert.equal(await page.$eval(randomButton, b => !!b.offsetWidth), js, 'Random post needs JavaScript');
     if (!js) assert.equal(await page.$(help), null, 'no dialog without JavaScript');
     assert.deepEqual(errors, []);
     await page.close();
@@ -163,10 +272,10 @@ try {
     ]);
     assert.equal(page.url(), new URL('search.html', base).href, '/ navigates to clean search.html URL');
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'search-query', '/ focuses #search-query on arrival');
-    // Typing digits and '/' inside #search-query must not trigger shortcuts.
-    await page.keyboard.type('123456/?');
+    // Typing shortcuts inside #search-query must send them to the input.
+    await page.keyboard.type('123456/?r');
     assert.equal(page.url(), new URL('search.html', base).href, 'typing 123456/? in search input stays on search.html');
-    assert.equal(await page.$eval('#search-query', el => el.value), '123456/?', 'typed characters reach input verbatim');
+    assert.equal(await page.$eval('#search-query', el => el.value), '123456/?r', 'typed characters reach input verbatim');
     // Reloading search.html must not re-steal focus (one-shot sessionStorage flag).
     await page.reload({ waitUntil: 'networkidle2' });
     assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'search-query', 'reload does not re-focus #search-query');
@@ -213,10 +322,10 @@ try {
     assert.equal(await page.$eval('#search-query', el => el.value), 'noatun/', 'typing / after keyup works normally inside input');
     await page.$eval('#search-query', el => { el.value = 'noatun'; });
 
-    // Silent when focus is on <select> (#search-tag, #search-sort).
-    for (const sel of ['#search-tag', '#search-sort']) {
+    // Silent when focus is on any search filter.
+    for (const sel of ['#search-tag', '#search-year', '#search-sort']) {
       await page.focus(sel);
-      for (const k of ['1', '2', '3', '4', '/', '?']) await page.keyboard.press(k);
+      for (const k of ['1', '2', '3', '4', '/', '?', 'r']) await page.keyboard.press(k);
       assert.equal(page.url(), new URL('search.html?q=noatun', base).href, `shortcuts silent in ${sel}`);
       assert.equal(await page.evaluate(s => document.activeElement?.matches(s), sel), true, `focus stays in ${sel}`);
     }
@@ -265,9 +374,17 @@ try {
       { key: '?', repeat: true },
       { key: '?', isComposing: true },
       { key: '?', keyCode: 229 },
+      { key: 'r', ctrlKey: true },
+      { key: 'r', metaKey: true },
+      { key: 'r', altKey: true },
+      { key: 'r', shiftKey: true },
+      { key: 'R', shiftKey: true },
+      { key: 'r', repeat: true },
+      { key: 'r', isComposing: true },
       { key: '!', shiftKey: true },
     ]) {
-      await page.evaluate(o => document.dispatchEvent(new KeyboardEvent('keydown', { ...o, bubbles: true, cancelable: true })), init);
+      assert(await page.evaluate(o => document.dispatchEvent(new KeyboardEvent('keydown', { ...o, bubbles: true, cancelable: true })), init),
+        'browser shortcut must not be cancelled: ' + JSON.stringify(init));
       assert.equal(await page.$eval(help, d => d.open), false, JSON.stringify(init));
     }
     await new Promise(r => setTimeout(r, 100));
@@ -287,7 +404,7 @@ try {
       for (const el of [ta, ce]) {
         document.body.append(el);
         el.focus();
-        for (const key of ['3', '/', '?']) {
+        for (const key of ['3', '/', '?', 'r']) {
           if (!el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))) return false;
         }
         el.remove();
@@ -349,7 +466,7 @@ try {
     assert.equal(enteredFs, true, 'fullscreen API available');
     await page.click('#fs-test-btn');
     await page.waitForFunction(() => Boolean(document.fullscreenElement), { timeout: 5000 });
-    for (const k of ['1', '2', '3', '4', '5', '6', '/', '?']) await page.keyboard.press(k);
+    for (const k of ['1', '2', '3', '4', '5', '6', '/', '?', 'r']) await page.keyboard.press(k);
     assert.equal(await page.$eval(help, d => d.open), false, 'no help in fullscreen');
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), postURL, 'shortcuts stay silent in fullscreen');
@@ -375,7 +492,7 @@ try {
     assert.equal(page.url(), postURL, 'key 1 in open image viewer stays on article');
     assert.notEqual(await page.$eval('.post-image-status', el => el.textContent), fitStatus, 'key 1 zoomed viewer to 100%');
     // Keys 2-6 and / must stay silent while dialog is open.
-    for (const k of ['2', '3', '4', '5', '6', '/', '?']) await page.keyboard.press(k);
+    for (const k of ['2', '3', '4', '5', '6', '/', '?', 'r']) await page.keyboard.press(k);
     assert.equal(await page.$eval(help, d => d.open), false, 'no help over image viewer');
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), postURL, 'keys 2-6 and / stay silent while image viewer is open');
@@ -465,7 +582,7 @@ try {
       await page.keyboard.down('?'); // holding the key must not immediately close help
       await page.keyboard.up('?');
       await checkHelp(page, 'shortcuts-' + run, false);
-      for (const k of ['/', '1', '2', '3', '4', '5', '6']) await page.keyboard.press(k);
+      for (const k of ['/', '1', '2', '3', '4', '5', '6', 'r']) await page.keyboard.press(k);
       assert.equal(page.url(), base.href, 'no navigation while reading help');
       await page.keyboard.press('?');
       await checkClosed(page, '.brand');
