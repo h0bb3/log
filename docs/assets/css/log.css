@@ -406,9 +406,15 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
   :root[data-theme-ready] .random-post:hover { border-color: currentColor; color: var(--cyan); }
 }
 .random-status:not(:empty) {
-  position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 6;
-  width: max-content; max-width: 90%; padding: .5rem .8rem; border-radius: 6px;
+  position: fixed; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 6;
+  width: max-content; max-width: 90%; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: 6px;
+  line-height: 1.45; overflow-wrap: anywhere;
   color: var(--fg); background: var(--card); box-shadow: var(--shadow-lg); pointer-events: none;
+}
+@container page (width < 35rem) {
+  .random-status:has(~ .back-to-top:not([hidden])) {
+    bottom: calc(max(1rem, env(safe-area-inset-bottom)) + max(2.4rem, 44px) + .75rem);
+  }
 }
 #archive .years { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: .5rem; margin-bottom: 1.3rem; }
 #archive .years a {

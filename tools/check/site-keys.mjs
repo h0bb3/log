@@ -133,7 +133,8 @@ async function checkClosed(page, selector) {
 async function draw(page, roll, action, expected) {
   await page.evaluate(value => { Math.random = () => value; }, roll);
   const [response] = await Promise.all([page.waitForNavigation(), action()]);
-  assert.equal(response?.status(), 200, 'the selected article exists');
+  // The next viewport can revalidate a post already drawn in this browser.
+  assert([200, 304].includes(response?.status()), 'the selected article exists');
   assert.equal(page.url(), expected);
   assert(await page.$('article.post h1'), 'the selected page is a post');
 }
@@ -233,8 +234,50 @@ async function checkRandomPost() {
   console.log('PASS r: shared search index, double press, rejected external URL and manual retry on Tags');
 }
 
+// On an article the index can be slow or unavailable while Top is fixed to the screen.
+async function checkRandomStatus() {
+  for (const scheme of ['light', 'dark']) {
+    for (const width of [320, 390, 1440]) {
+      let gate;
+      const { page, errors } = await setupPage(browser, { width, height: width === 320 ? 568 : 844, scheme, touch: width < 500,
+        intercept(req, url) {
+          if (url.href === indexURL) return gate.promise.then(() => req.respond({ contentType: 'application/json', body: '{}' }));
+        },
+      });
+      await page.goto(new URL('2026/12/03/corecad.html', base).href);
+      const client = await page.createCDPSession();
+      for (const percent of [100, 200]) {
+        gate = Promise.withResolvers();
+        await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: 13 * percent / 100 } });
+        await page.evaluate(() => window.scrollTo(0, 2 * innerHeight));
+        await page.waitForSelector('.back-to-top', { visible: true });
+        await page.keyboard.press('r');
+        for (const message of ['Opening', 'unavailable']) {
+          await page.waitForFunction(text => document.querySelector('.random-status').textContent.includes(text), {}, message);
+          const label = `random-${message}-${scheme}-${width}-${percent}`;
+          const issue = await page.$eval('.random-status', status => {
+            const box = status.getBoundingClientRect();
+            const top = document.querySelector('.back-to-top').getBoundingClientRect();
+            if (!box.height || box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth ||
+                status.scrollWidth > status.clientWidth) return 'clipped status';
+            if (!top.width || (box.right > top.left && box.bottom > top.top)) return 'status covers Top';
+            if (!parseFloat(getComputedStyle(status).borderWidth)) return 'missing status border';
+          });
+          assert(!issue, label + ': ' + issue);
+          if (shots) await page.screenshot({ path: join(shots, label + '.png') });
+          if (message === 'Opening') gate.resolve();
+        }
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  }
+  console.log('PASS r: loading and failure messages clear Top at 320/390/1440, light/dark, 100/200% text');
+}
+
 try {
   await checkRandomPost();
+  await checkRandomStatus();
   // 1. Markup, titles, aria-label and responsive visibility (desktop + mobile, JS on + off).
   for (const [width, js] of [[1440, true], [390, true], [1440, false], [390, false]]) {
     const { page, errors } = await setupPage(browser, { width, height: 844, scheme: 'dark', js });
