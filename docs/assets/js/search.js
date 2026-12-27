@@ -4,6 +4,7 @@
   const form = root.querySelector('form');
   const query = root.querySelector('[name=q]');
   const tag = root.querySelector('[name=tag]');
+  const year = root.querySelector('[name=year]');
   const sort = root.querySelector('[name=sort]');
   const submit = form.querySelector('[type=submit]');
   const clear = root.querySelector('#search-clear');
@@ -36,11 +37,13 @@
   const excerptLimit = 190;
   const decomposedLength = value => value.normalize('NFKD').length;
   const normalizeSort = value => value === 'oldest' || value === 'newest' ? value : '';
+  const normalizeYear = value => /^\d{4}$/.test(value) ? value : '';
   const readURL = () => {
     const params = new URLSearchParams(location.search);
     return {
       q: (params.get('q') || '').slice(0, 200),
       tag: params.get('tag') || '',
+      year: normalizeYear(params.get('year') || ''),
       sort: normalizeSort(params.get('sort') || ''),
     };
   };
@@ -72,7 +75,7 @@
   }
   const projects = parseProjects();
   function matchProjects(terms) {
-    if (!terms.length || state.tag || !projects.length) return [];
+    if (!terms.length || state.tag || state.year || !projects.length) return [];
     const matched = [];
     for (const project of projects) {
       let nameHits = 0, score = 0;
@@ -145,17 +148,19 @@
     projectsBox.hidden = false;
   }
   function syncClear() {
-    if (clear) clear.hidden = !(state.q || state.tag || state.sort || query.value);
+    if (clear) clear.hidden = !(state.q || state.tag || state.year || state.sort || query.value);
   }
   function setInputs() {
     query.value = state.q;
-    tag.querySelector('[data-unknown]')?.remove();
-    if (state.tag && ![...tag.options].some(option => option.value === state.tag)) {
-      const option = new Option(state.tag + ' (not in archive)', state.tag);
-      option.dataset.unknown = '';
-      tag.add(option);
+    for (const [select, value] of [[tag, state.tag], [year, state.year]]) {
+      select.querySelector('[data-unknown]')?.remove();
+      if (value && ![...select.options].some(option => option.value === value)) {
+        const option = new Option(value + ' (not in archive)', value);
+        option.dataset.unknown = '';
+        select.add(option);
+      }
+      select.value = value;
     }
-    tag.value = state.tag;
     sort.value = state.sort;
     syncClear();
   }
@@ -358,6 +363,7 @@
     const matches = [];
     for (const post of posts) {
       if (state.tag && !post.tags.includes(state.tag)) continue;
+      if (state.year && post.year !== state.year) continue;
       let score = 0, titleHits = 0;
       for (const term of terms) {
         if (post.titleFold.includes(term)) titleHits++;
@@ -434,19 +440,22 @@
     const projectSummary = projectMatches.length
       ? ` and ${projectMatches.length} ${projectMatches.length === 1 ? 'live project' : 'live projects'}`
       : '';
+    const filtered = `${state.tag ? ` tagged “${state.tag}”` : ''}${state.year ? ` from ${state.year}` : ''}`;
+    const filters = [state.tag && 'tag', state.year && 'year'].filter(Boolean).join(' or ');
     status.textContent = matches.length || projectMatches.length
-      ? `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}${projectSummary}${state.q ? ` matching “${state.q}”` : ''}${state.tag ? ` tagged “${state.tag}”` : ''}.`
-      : `0 posts${state.q ? ` match “${state.q}”` : ''}${state.tag ? ` tagged “${state.tag}”` : ''}. ${
-        state.q && state.tag ? 'Try fewer words or another tag.' : state.q ? 'Try fewer or different words.' : 'Choose another tag.'}`;
+      ? `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}${projectSummary}${state.q ? ` matching “${state.q}”` : ''}${filtered}.`
+      : `0 posts${state.q ? ` match “${state.q}”` : ''}${filtered}. ${
+        state.q && filters ? `Try fewer words or another ${filters}.` : state.q ? 'Try fewer or different words.' : `Choose another ${filters}.`}`;
   }
   function apply() {
     state = {
       q: query.value.replace(/\s+/gu, ' ').trim().slice(0, 200),
       tag: tag.value,
+      year: normalizeYear(year.value),
       sort: normalizeSort(sort.value),
     };
     const url = new URL(location.href);
-    for (const key of ['q', 'tag', 'sort']) {
+    for (const key of ['q', 'tag', 'year', 'sort']) {
       if (state[key]) url.searchParams.set(key, state[key]);
       else url.searchParams.delete(key);
     }
@@ -457,6 +466,7 @@
   function reset() {
     query.value = '';
     tag.value = '';
+    year.value = '';
     sort.value = '';
     apply();
     query.focus();
@@ -469,6 +479,7 @@
     if (clear) clear.disabled = true;
     retry.disabled = true;
     tag.disabled = true;
+    year.disabled = true;
     sort.disabled = true;
     status.textContent = 'Loading posts…';
     const controller = new AbortController();
@@ -484,14 +495,17 @@
         const url = new URL(entry.url, indexURL);
         url.hash = '';
         const time = Date.parse(entry.date);
-        if (url.origin !== location.origin || !url.pathname.startsWith(postBase) || !Number.isFinite(time)) throw new Error('Invalid post target');
+        if (url.origin !== location.origin || !url.pathname.startsWith(postBase) || !Number.isFinite(time) || !/^\d{4}-/.test(entry.date)) throw new Error('Invalid post target');
         const body = parseBody(entry.text, entry.sections);
-        const post = { title: plain(entry.title), description: plain(entry.description), text: body.text, tags: entry.tags.map(plain), date: entry.date, time, url: url.href, sections: body.sections };
+        const post = { title: plain(entry.title), description: plain(entry.description), text: body.text, tags: entry.tags.map(plain), date: entry.date, year: entry.date.slice(0, 4), time, url: url.href, sections: body.sections };
         if (!post.title) throw new Error('Empty title');
         return { ...post, titleFold: fold(post.title), descriptionFold: fold(post.description), bodyFold: body.bodyFold, tagsFold: post.tags.map(fold) };
       });
       const tags = [...new Set(posts.flatMap(post => post.tags))].sort((a, b) => a.localeCompare(b));
       tag.replaceChildren(new Option('All tags', ''), ...tags.map(value => new Option(value, value)));
+      // The year as written in the date is the one the archive groups by.
+      const years = [...new Set(posts.map(post => post.year))].sort().reverse();
+      year.replaceChildren(new Option('All years', ''), ...years.map(value => new Option(value, value)));
       // Preserve text being drafted while the first request was in flight.
       const draft = query.value;
       setInputs();
@@ -512,6 +526,7 @@
       if (clear) clear.disabled = false;
       retry.disabled = false;
       tag.disabled = false;
+      year.disabled = false;
       sort.disabled = false;
       if (retryHadFocus && (document.activeElement === retry || document.activeElement === document.body)) {
         (retry.hidden ? query : retry).focus();
@@ -523,6 +538,7 @@
   form.addEventListener('submit', event => { event.preventDefault(); apply(); });
   query.addEventListener('input', syncClear);
   tag.addEventListener('change', apply);
+  year.addEventListener('change', apply);
   sort.addEventListener('change', apply);
   if (clear) clear.addEventListener('click', reset);
   retry.addEventListener('click', load);

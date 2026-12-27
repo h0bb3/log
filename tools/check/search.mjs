@@ -97,13 +97,11 @@ async function checkSorting() {
       ['oldest', 'Oldest first'],
       ['newest', 'Newest first'],
     ]);
-    // Tag and order sit side by side at 390 px.
-    const boxes = await page.evaluate(() => {
-      const tag = document.querySelector('#search-tag').getBoundingClientRect();
-      const sort = document.querySelector('#search-sort').getBoundingClientRect();
-      return { tagTop: tag.top, sortTop: sort.top, tagRight: tag.right, sortLeft: sort.left };
-    });
-    assert(Math.abs(boxes.tagTop - boxes.sortTop) < 2 && boxes.tagRight < boxes.sortLeft, 'sort sits beside tag at 390px');
+    // Tag and Year sit side by side at 390 px, with Order below them.
+    const boxes = await page.evaluate(() => Object.fromEntries(['tag', 'year', 'sort'].map(name =>
+      [name, document.querySelector(`#search-${name}`).getBoundingClientRect().toJSON()])));
+    assert(Math.abs(boxes.tag.top - boxes.year.top) < 2 && boxes.tag.right < boxes.year.left, 'year sits beside tag at 390px');
+    assert(boxes.sort.top >= boxes.tag.bottom, 'order sits below tag and year at 390px');
     // A long tag must show in full on phones and just above the breakpoint, also in a wide font
     // where the fields no longer fit side by side.
     for (const [width, font] of [[544, ''], [390, ''], [360, ''], [390, 'monospace'], [360, 'monospace']]) {
@@ -196,7 +194,7 @@ async function checkSorting() {
     await page.setViewport({ width: 320, height: 844 });
     await bounds(page);
     const controlErrors = await page.evaluate(() => {
-      const ids = ['search-query', 'search-tag', 'search-sort'];
+      const ids = ['search-query', 'search-tag', 'search-year', 'search-sort'];
       const nodes = [...ids.map(id => document.getElementById(id)), document.querySelector('#search-form button[type=submit]')];
       const rects = nodes.map(node => ({ id: node.id || 'submit', rect: node.getBoundingClientRect() }));
       const errors = [];
@@ -232,6 +230,92 @@ async function checkSorting() {
     await test.context.close();
   }
   console.log('PASS sorting: relevance/oldest/newest, same-date URL tie, empty/tag/direct/unknown/history, one fetch and 320px/200% text');
+}
+async function checkYear() {
+  const post = (title, date, tags, text, i) => ({ title, date, tags, text, description: '', url: new URL(`year-${i}.html`, base).pathname });
+  const data = { version: 1, posts: [
+    // The year is the one written in the date, not the one in UTC.
+    post('New Year night', '2021-01-01T00:30:00+01:00', ['project'], 'alpha at midnight', 0),
+    post('Later alpha', '2021-06-01T12:00:00Z', ['other'], 'alpha again', 1),
+    post('Middle', '2020-06-01T12:00:00Z', ['project'], 'alpha in the middle', 2),
+    post('Old', '2019-06-01T12:00:00Z', ['project'], 'beta only', 3),
+  ] };
+  const statusText = page => page.$eval('#search-status', el => el.textContent);
+  const value = (page, id) => page.$eval(`#search-${id}`, el => el.value);
+  const param = (page, name) => new URL(page.url()).searchParams.get(name);
+  for (const width of [390, 1440]) {
+    const test = await open({ width, data });
+    const { page } = test;
+    await page.setViewport({ width, height: width === 390 ? 844 : 900 });
+    await ready(page);
+    assert.deepEqual(await page.$$eval('#search-year option', nodes => nodes.map(o => [o.value, o.textContent])),
+      [['', 'All years'], ['2021', '2021'], ['2020', '2020'], ['2019', '2019']]);
+    await page.select('#search-year', '2021');
+    assert.deepEqual(await titles(page), ['Later alpha', 'New Year night']);
+    assert.equal(await statusText(page), '2 posts from 2021.');
+    assert.equal(param(page, 'year'), '2021');
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), false, 'Clear shown for year-only');
+    await submitQuery(page, 'alpha');
+    await page.select('#search-tag', 'project');
+    assert.deepEqual(await titles(page), ['New Year night']);
+    assert.equal(await statusText(page), '1 post matching “alpha” tagged “project” from 2021.');
+    await page.select('#search-year', '2019');
+    assert.equal(await statusText(page), '0 posts match “alpha” tagged “project” from 2019. Try fewer words or another tag or year.');
+    await page.select('#search-tag', '');
+    assert.equal(await statusText(page), '0 posts match “alpha” from 2019. Try fewer words or another year.');
+    await page.goBack();
+    await page.goBack();
+    assert.equal(await value(page, 'year'), '2021');
+    assert.deepEqual(await titles(page), ['New Year night']);
+    await page.goForward();
+    assert.equal(await value(page, 'year'), '2019');
+    await bounds(page);
+    if (shots) await page.screenshot({ path: `${shots}/year-${width}.png`, fullPage: true });
+    await page.click('#search-clear');
+    assert.equal(await value(page, 'year'), '');
+    assert.equal(new URL(page.url()).search, '');
+    assert.equal((await titles(page)).length, 4);
+    assert.equal(await page.$eval('#search-clear', el => el.hidden), true);
+    assert.equal(test.count(), 1, 'year filtering, history and Clear reuse one index fetch');
+    test.checkRequests();
+    await test.context.close();
+  }
+  for (const [queryString, expected, count, status] of [
+    ['?year=2020', '2020', 1, '1 post from 2020.'],
+    ['?q=alpha&tag=project&year=2020&sort=oldest', '2020', 1, '1 post matching “alpha” tagged “project” from 2020.'],
+    ['?year=1999', '1999', 0, '0 posts from 1999. Choose another year.'],
+    ['?year=abc', '', 4, '4 posts.'],
+  ]) {
+    const test = await open({ width: 1440, data, url: searchURL + queryString });
+    const { page } = test;
+    await ready(page);
+    assert.equal(await value(page, 'year'), expected, queryString);
+    assert.equal((await titles(page)).length, count, queryString);
+    assert.equal(await statusText(page), status);
+    if (expected === '1999') {
+      assert.equal(await page.$eval('#search-year option:checked', el => el.textContent), '1999 (not in archive)');
+      await page.click('#search-clear');
+      assert.equal(await page.$('#search-year [data-unknown]'), null);
+    }
+    await bounds(page);
+    test.checkRequests();
+    await test.context.close();
+  }
+  // The published index: a direct link lists exactly that year, and projects step aside for a year.
+  {
+    const year = actual.posts[0].date.slice(0, 4);
+    const test = await open({ url: `${searchURL}?year=${year}` });
+    const { page } = test;
+    await ready(page);
+    assert.equal((await titles(page)).length, actual.posts.filter(entry => entry.date.startsWith(year)).length);
+    await submitQuery(page, 'dust');
+    assert.equal(await page.$eval('#search-projects', el => el.hidden), true, 'a year hides live projects');
+    await page.select('#search-year', '');
+    assert.equal(await page.$eval('#search-projects', el => el.hidden), false);
+    test.checkRequests();
+    await test.context.close();
+  }
+  console.log('PASS year: options, year-only, words + tag + year, direct/unknown/invalid links, history, Clear, projects, 390/1440px');
 }
 async function checkExcerpts(width) {
   const ring = 'a\u030a';
@@ -1349,7 +1433,7 @@ async function checkHighlightsAndClear() {
         `long tag fits with Clear visible at ${width}px ${font}: ${JSON.stringify(fit)}`);
     }
 
-    // 320px at 200% browser text with Clear visible: all 5 controls stack cleanly with >= 44px height.
+    // 320px at 200% browser text with Clear visible: all 6 controls stack cleanly with >= 44px height.
     const client = await page.createCDPSession();
     await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
     await page.setViewport({ width: 320, height: 844 });
@@ -1358,6 +1442,7 @@ async function checkHighlightsAndClear() {
       const nodes = [
         document.getElementById('search-query'),
         document.getElementById('search-tag'),
+        document.getElementById('search-year'),
         document.getElementById('search-sort'),
         document.querySelector('#search-form button[type=submit]'),
         document.getElementById('search-clear'),
@@ -1368,15 +1453,15 @@ async function checkHighlightsAndClear() {
         if (rect.height < 44) errors.push(`${id} height ${rect.height}`);
         if (rect.left < 0 || rect.right > innerWidth) errors.push(`${id} outside viewport`);
       }
-      if (Math.abs(rects[4].rect.width - rects[3].rect.width) > 1) {
-        errors.push(`search-clear width ${rects[4].rect.width} != submit width ${rects[3].rect.width}`);
+      if (Math.abs(rects[5].rect.width - rects[4].rect.width) > 1) {
+        errors.push(`search-clear width ${rects[5].rect.width} != submit width ${rects[4].rect.width}`);
       }
       for (let i = 1; i < rects.length; i++) {
         if (rects[i].rect.top < rects[i - 1].rect.bottom - 1) errors.push(`${rects[i].id} overlaps ${rects[i - 1].id}`);
       }
       return errors;
     });
-    assert.deepEqual(stacked, [], 'all 5 controls including Clear fit cleanly at 320px/200% text');
+    assert.deepEqual(stacked, [], 'all 6 controls including Clear fit cleanly at 320px/200% text');
     if (shots) await page.screenshot({ path: `${shots}/clear-320-200.png`, fullPage: true });
     await client.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
     await page.setViewport({ width: 390, height: 844 });
@@ -1563,6 +1648,7 @@ try {
   }
   for (const width of [390, 1440]) await checkExcerpts(width);
   await checkSorting();
+  await checkYear();
   await checkTagsSearch();
   await checkSections();
   await checkProjects();

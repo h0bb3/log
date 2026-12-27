@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Search posts
-description: Search the posts in h0bb3's log by words and tag.
+description: Search the posts in h0bb3's log by words, tag and year.
 ---
 <link rel="stylesheet" href="{{ '/assets/css/search.css' | relative_url }}">
 <section class="page-head wrap">
@@ -12,11 +12,15 @@ description: Search the posts in h0bb3's log by words and tag.
   <form id="search-form" action="{{ '/search.html' | relative_url }}" role="search" hidden>
     <label for="search-query">Words</label>
     <input id="search-query" name="q" type="search" maxlength="200" placeholder="Title or words from a post" aria-describedby="search-help">
-    <p id="search-help" class="muted">Use several words and choose a tag to narrow the results.</p>
+    <p id="search-help" class="muted">Use several words and choose a tag or a year to narrow the results.</p>
     <div class="search-controls">
       <div class="search-field">
         <label for="search-tag">Tag</label>
         <select id="search-tag" name="tag"><option value="">All tags</option></select>
+      </div>
+      <div class="search-field">
+        <label for="search-year">Year</label>
+        <select id="search-year" name="year"><option value="">All years</option></select>
       </div>
       <div class="search-field">
         <label for="search-sort">Order</label>
