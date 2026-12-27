@@ -271,6 +271,15 @@ async function checkYear() {
     await page.goForward();
     assert.equal(await value(page, 'year'), '2019');
     await bounds(page);
+    if (width === 1440) {
+      // The three fields stay on one row also in a wider font than this machine's.
+      const tops = await page.evaluate(() => ['tag', 'year', 'sort'].map(name => {
+        const select = document.querySelector(`#search-${name}`);
+        select.style.fontFamily = 'monospace';
+        return select;
+      }).map(select => select.getBoundingClientRect().top));
+      assert(Math.max(...tops) - Math.min(...tops) < 2, `Tag, Year and Order share a row: ${tops}`);
+    }
     if (shots) await page.screenshot({ path: `${shots}/year-${width}.png`, fullPage: true });
     await page.click('#search-clear');
     assert.equal(await value(page, 'year'), '');
@@ -1349,8 +1358,9 @@ async function checkHighlightsAndClear() {
       `${shot}: Clear sits beside Search`);
     if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
     if (width === 1440) {
-      assert(Math.abs(view.clearBottom - view.tagBottom) < 2 && Math.abs(view.clearBottom - view.sortBottom) < 2,
-        `${shot}: Tag, Order, Search and Clear align on one row at 1440px`);
+      // CI's wider system font cannot fit three fields and two buttons on one row, so the buttons have their own.
+      assert(Math.abs(view.tagBottom - view.sortBottom) < 2 && view.clearTop >= view.sortBottom,
+        `${shot}: Tag and Order share a row above Search and Clear at 1440px`);
       // Double-clicking Clear on desktop must not shift Search under the pointer or steal focus.
       if (scheme === 'dark') {
         const before = await page.evaluate(() => {

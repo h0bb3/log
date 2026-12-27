@@ -6,12 +6,12 @@
 .search-page #search-help { margin: .5rem 0 1.1rem; font-size: .9rem; }
 .search-controls { display: flex; flex-wrap: wrap; gap: .8rem; align-items: end; }
 .search-field { flex: 1 1 auto; max-width: 100%; }
-.search-actions { display: flex; gap: .5rem; align-items: stretch; flex: 0 0 auto; }
-.search-actions .btn { flex: 1 1 auto; }
-.search-actions .search-clear { flex: 0 0 auto; }
+.search-actions { display: flex; gap: .5rem; align-items: stretch; flex: 0 0 100%; }
+.search-actions .btn, .search-actions .search-clear { flex: 0 0 auto; }
 @container page (width < 39rem) {
   .search-controls { column-gap: .5rem; }
-  .search-actions { flex-basis: 100%; flex-wrap: wrap; }
+  .search-actions { flex-wrap: wrap; }
+  .search-actions .btn { flex: 1 1 auto; }
 }
 @container page (width < 22.5rem) { .search-field { flex-basis: 100%; min-width: 0; } }
 @container page (width < 16rem) { .search-actions button, .search-actions .search-clear { flex: 1 1 100%; } }
@@ -27,7 +27,7 @@
 }
 .search-page .search-clear[hidden] { display: none; }
 @container page (width >= 39rem) {
-  /* Reserve Clear's slot on the single-row desktop bar so typing or clicking Clear never shifts Search under the pointer. */
+  /* Keep Clear's slot, so that a double click on it lands on the same empty box instead of moving anything. */
   .search-page form:not([hidden]) .search-clear[hidden] { display: inline-flex; visibility: hidden; }
 }
 .search-page button:disabled { opacity: .6; cursor: wait; }
