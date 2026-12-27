@@ -254,6 +254,7 @@ async function checkYear() {
     assert.deepEqual(await titles(page), ['Later alpha', 'New Year night']);
     assert.equal(await statusText(page), '2 posts from 2021.');
     assert.equal(param(page, 'year'), '2021');
+    assert.equal(await page.$$eval('#search-results time', nodes => nodes.at(-1).textContent), 'Jan 1, 2021');
     assert.equal(await page.$eval('#search-clear', el => el.hidden), false, 'Clear shown for year-only');
     await submitQuery(page, 'alpha');
     await page.select('#search-tag', 'project');
@@ -300,6 +301,21 @@ async function checkYear() {
     await bounds(page);
     test.checkRequests();
     await test.context.close();
+  }
+  // A known year is not called missing while the index loads or after it failed; an empty index has no filter to suggest.
+  {
+    const test = await open({ data, fault: 'http', url: searchURL + '?year=2020&tag=project' });
+    const { page } = test;
+    await page.waitForFunction(() => !document.querySelector('#search-retry').hidden);
+    for (const [id, expected] of [['year', '2020'], ['tag', 'project']]) {
+      assert.equal(await page.$eval(`#search-${id} option:checked`, el => el.textContent), expected);
+    }
+    test.checkRequests();
+    await test.context.close();
+    const empty = await open({ data: { version: 1, posts: [] } });
+    await ready(empty.page);
+    assert.equal(await statusText(empty.page), '0 posts.');
+    await empty.context.close();
   }
   // The published index: a direct link lists exactly that year, and projects step aside for a year.
   {

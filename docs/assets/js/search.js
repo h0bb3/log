@@ -155,7 +155,8 @@
     for (const [select, value] of [[tag, state.tag], [year, state.year]]) {
       select.querySelector('[data-unknown]')?.remove();
       if (value && ![...select.options].some(option => option.value === value)) {
-        const option = new Option(value + ' (not in archive)', value);
+        // Until the index has loaded, nothing is known to be missing from it.
+        const option = new Option(posts ? value + ' (not in archive)' : value, value);
         option.dataset.unknown = '';
         select.add(option);
       }
@@ -396,7 +397,8 @@
       meta.className = 'search-meta';
       const time = document.createElement('time');
       time.dateTime = post.date;
-      time.textContent = dateFormat.format(post.time);
+      // The day as written, like the archive and the Year filter.
+      time.textContent = dateFormat.format(Date.parse(post.date.slice(0, 10)));
       meta.append(time, post.tags.length ? ' · ' + post.tags.join(' · ') : '');
       const snippet = document.createElement('p');
       const firstWord = leadEllipsis ? text.match(/^\S+/u)?.[0] || '' : '';
@@ -444,8 +446,8 @@
     const filters = [state.tag && 'tag', state.year && 'year'].filter(Boolean).join(' or ');
     status.textContent = matches.length || projectMatches.length
       ? `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}${projectSummary}${state.q ? ` matching “${state.q}”` : ''}${filtered}.`
-      : `0 posts${state.q ? ` match “${state.q}”` : ''}${filtered}. ${
-        state.q && filters ? `Try fewer words or another ${filters}.` : state.q ? 'Try fewer or different words.' : `Choose another ${filters}.`}`;
+      : `0 posts${state.q ? ` match “${state.q}”` : ''}${filtered}.${
+        state.q && filters ? ` Try fewer words or another ${filters}.` : state.q ? ' Try fewer or different words.' : filters ? ` Choose another ${filters}.` : ''}`;
   }
   function apply() {
     state = {
