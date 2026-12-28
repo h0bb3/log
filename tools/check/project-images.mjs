@@ -42,7 +42,16 @@ try {
       return [r.left, r.top + scrollY, r.width, r.height];
     }));
     const before = await geometry();
-    assert.equal(before.length, 5);
+    if (!baseline) {
+      assert.equal(before.length, 8);
+      // The tiles must fill the grid exactly: no lone tile and no hole in the last row (t1445).
+      const grid = await page.$eval('.bento', el => {
+        const r = el.getBoundingClientRect(), css = getComputedStyle(el);
+        return { width: r.width, height: r.height, gap: parseFloat(css.columnGap), columns: css.gridTemplateColumns.split(' ').length };
+      });
+      const filled = before.reduce((sum, [, , w, h]) => sum + (w + grid.gap) * (h + grid.gap), 0) / ((grid.width + grid.gap) * (grid.height + grid.gap));
+      assert(Math.abs(filled - 1) < .002, `${width}px ${percent}%: ${before.length} tiles fill ${(filled * 100).toFixed(1)}% of the ${grid.columns}-column grid`);
+    }
     if (!baseline) {
       assert.equal(await page.$$eval('.bento a', links => links.filter(link => /cliffwing|wingsuit/i.test(link.href + link.textContent)).length), 0, 'unpublished Cliffwing has no project link');
       const liveStat = await page.$$eval('.hero .stats li', items => {
@@ -115,12 +124,16 @@ try {
     if (!baseline) {
       assert(selected.every(name => name.endsWith('.webp')), `all project tiles should select WebP candidates, got ${selected.join(', ')}`);
       assert.equal(requests.filter(url => url.endsWith('/corecad.jpg')).length, 0, 'CoreCAD tile uses responsive WebP candidates instead of corecad.jpg');
-      const corecadLink = await page.$$eval('.bento .tile', tiles => {
-        const tile = tiles.find(t => t.querySelector('h3')?.textContent.trim() === 'CoreCAD');
-        const link = tile?.querySelector('.actions a.link');
-        return link ? { text: link.textContent.trim(), href: link.href } : null;
-      });
-      assert.deepEqual(corecadLink, { text: 'Read the story', href: new URL('2026/12/03/corecad.html', base).href });
+      const links = await page.$$eval('.bento .tile', tiles => Object.fromEntries(tiles.map(tile => {
+        const link = tile.querySelector('.actions a.link');
+        return [tile.querySelector('h3').textContent.trim(), { url: tile.querySelector('.actions a.btn').href, text: link?.textContent.trim(), href: link?.href }];
+      })));
+      for (const [name, url, post] of [
+        ['CoreCAD', 'https://corecad.vibedit.app/', '2026/12/03/corecad.html'],
+        ['Armada', 'https://h0bb3.github.io/armada/', '2026/12/23/twenty-games-for-a-decided-battle.html'],
+        ['Wreckwright', 'https://h0bb3.github.io/wreckwright/', '2026/12/24/two-games-i-dont-understand.html'],
+        ['T.W.T.P.B.', 'https://h0bb3.github.io/twtpb/', '2026/12/26/the-ending-nobody-found.html'],
+      ]) assert.deepEqual(links[name], { url, text: 'Read the story', href: new URL(post, base).href }, name);
     }
     if (shots && js && ((width === 390 && dpr === 3) || (width === 1440 && dpr === 1))) {
       await (await page.$('.bento')).screenshot({ path: `${shots}/${width}.png` });
