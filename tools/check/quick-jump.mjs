@@ -237,7 +237,20 @@ try {
     assert.equal(page.url(), projects[0][1]);
     await page.close();
   }
-  console.log('PASS Quick jump: modal image viewer guard, published projects match home, project navigation (external response stubbed)');
+  {
+    const { page } = await visit('404.html', { width: 390, height: 844 });
+    await open(page);
+    await page.waitForSelector(option);
+    await filter(page, 'iron tide');
+    assert.match(await page.$eval(option, el => el.innerText), /^Series\s+Iron Tide\s+\d+ posts$/);
+    if (shots) await page.screenshot({ path: join(shots, 'series-390.png') });
+    const count = parseInt(await page.$eval(option + ' small', el => el.textContent));
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.keyboard.press('Enter')]);
+    assert.equal(page.url(), url('search.html?series=iron-tide'));
+    await page.waitForFunction(n => document.querySelectorAll('#search-results li').length === n, {}, count);
+    await page.close();
+  }
+  console.log('PASS Quick jump: series to filtered search, modal image viewer guard, published projects match home, project navigation (external response stubbed)');
 
   for (const path of ['', 'search.html?year=1999']) {
     const gate = Promise.withResolvers();

@@ -39,14 +39,15 @@ end
 
 with tempfile.TemporaryDirectory(prefix='log-site-search-') as temporary:
     source = Path(temporary)
-    for folder in ('_posts', '_drafts', '_includes', '_plugins'):
+    for folder in ('_posts', '_drafts', '_includes', '_plugins', '_data'):
         (source / folder).mkdir()
     (source / '_config.yml').write_text(config + feed)
     (source / 'index.html').write_text('<h1>Home</h1>')
+    (source / '_data/series.yml').write_text('resan:\n  name: Resan\nnameless: {}\n')
     for name, metadata in {
-        '_posts/2020-01-01-first.md': 'permalink: /arkiv/räksmörgås/\ntags: [svenska, smörgås]',
-        '_posts/2020-01-02-older.md': 'tags: motor grafik',
-        '_posts/2020-01-03-a.md': 'tags: a',
+        '_posts/2020-01-01-first.md': 'permalink: /arkiv/räksmörgås/\ntags: [svenska, smörgås]\nseries: resan',
+        '_posts/2020-01-02-older.md': 'tags: motor grafik\nseries: unregistered',
+        '_posts/2020-01-03-a.md': 'tags: a\nseries: nameless',
         '_posts/2020-01-03-b.md': 'tags: b',
         '_posts/2020-01-04-newest.md': 'date: 2020-01-04 18:30:00 +0200\npermalink: /nytt/årets-notis/',
         '_posts/2020-01-05-secret.md': 'published: false',
@@ -68,6 +69,8 @@ with tempfile.TemporaryDirectory(prefix='log-site-search-') as temporary:
     run('same count, one old post replaced', ('duplicate', older), ('missing published post', oldest),
         change='rows[-1] = rows[-2]')
     run('wrong tags', (oldest, 'expected tags', 'smörgås', 'wrong'), change="rows[-1]['tags'] = ['wrong']")
+    run('missing series', (oldest, "expected series 'resan'"), change="rows[-1].delete('series')")
+    run('unregistered series', (older, 'expected series None', 'unregistered'), change="rows[-2]['series'] = 'unregistered'")
     run('wrong date', (older, 'expected date', '2019-01-01'), change="rows[-2]['date'] = '2019-01-01T00:00:00Z'")
     run('non-post target', ('unknown post URL', '/log/search.html'), change="rows[0]['url'] = '/log/search.html'")
     run('unpublished post', ('unknown post URL', '/log/2020/01/05/secret.html'),

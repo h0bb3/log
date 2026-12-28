@@ -281,6 +281,9 @@ def check_search(site, text, posts):
         tags = row.get('tags')
         if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags) or tags != post['tags']:
             site.error(INDEX, f'{label} expected tags {post["tags"]!r}', tags)
+        # Absent, not null, on posts without a registered series.
+        if row.get('series') != post['series'] or ('series' in row and row['series'] is None):
+            site.error(INDEX, f'{label} expected series {post["series"]!r}', row.get('series'))
         rest = site.check_path(INDEX, label, url)
         target = None
         if site.root and rest:

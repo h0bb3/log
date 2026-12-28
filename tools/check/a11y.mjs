@@ -30,6 +30,7 @@ const pages = [
   ['home', ''],
   ['search', 'search.html?q=noatun'],
   ['search-section', 'search.html?q=misattribution'],
+  ['search-series', 'search.html?series=iron-tide'],
   ['not-found', '404.html'],
   ['tags', 'tags.html'],
   ['long-article', '2025/09/15/plasma.html'],         // TOC and seven code blocks

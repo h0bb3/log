@@ -13,12 +13,17 @@ const tags = [
   {% for t in tags %}[{{ t[0] | jsonify }}, {{ t[0] | slugify | jsonify }}],
   {% endfor -%}
 ];
+const series = [
+  {% for s in site.data.series %}{% if s[1].name %}[{{ s[0] | jsonify }}, {{ s[1].name | jsonify }}],
+  {% endif %}{% endfor -%}
+];
 
 {% include search-highlight.js %}
 
 function destinations(posts) {
   const home = new URL(document.querySelector('.site-head .brand').href);
   const tagsURL = document.querySelector('.site-head a[data-key="3"]').href;
+  const seriesURL = new URL(document.querySelector('.site-head a[data-key="4"]').href);
   const items = [];
   function add(kind, label, href, parent = '') {
     if (!label) throw new Error('Empty destination');
@@ -27,6 +32,12 @@ function destinations(posts) {
   for (const [name, href] of projects) {
     const url = new URL(href, home);
     if (['http:', 'https:'].includes(url.protocol)) add('Project', name, url.href);
+  }
+  for (const [key, name] of series) {
+    const count = posts.filter(post => post.series === key).length;
+    if (!count) continue;
+    seriesURL.search = new URLSearchParams({ series: key });
+    add('Series', plain(name), seriesURL.href, count === 1 ? '1 post' : count + ' posts');
   }
   for (const [name, id] of tags) add('Tag', name, tagsURL + '#' + encodeURIComponent(id));
   for (const post of posts) {
@@ -67,7 +78,7 @@ export function setup(dialog) {
   const full = dialog.querySelector('footer a');
   full.before(status);
   input.placeholder = 'Filter…';
-  input.setAttribute('aria-description', 'Find posts, sections, tags and live projects. Use the arrow keys to choose and Enter to open.');
+  input.setAttribute('aria-description', 'Find posts, sections, series, tags and live projects. Use the arrow keys to choose and Enter to open.');
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', list.id);

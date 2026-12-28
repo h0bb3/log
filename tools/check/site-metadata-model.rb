@@ -27,9 +27,11 @@ Dir.mktmpdir('log-site-model-') do |unused|
   # Search covers the full set of published posts, independent of the feed
   # plugin and its posts_limit. site.read already applies publication dates.
   posts = site.posts.docs.reject { |post| post.data['draft'] && !site.show_drafts }
+  registered = (site.data['series'] || {}).select { |_, entry| entry['name'] }
   search_posts = posts.map do |post|
     { url: filters.invoke('relative_url', post.url), path: output_path.(post),
-      date: filters.invoke('date_to_xmlschema', post.date), tags: post.data['tags'] }
+      date: filters.invoke('date_to_xmlschema', post.date), tags: post.data['tags'],
+      series: registered.key?(post.data['series']) ? post.data['series'] : nil }
   end
   sitemap = []
   hidden = []

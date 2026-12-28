@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Search posts
-description: Search the posts in h0bb3's log by words, tag and year.
+description: Search the posts in h0bb3's log by words, tag, series and year.
 ---
 <link rel="stylesheet" href="{{ '/assets/css/search.css' | relative_url }}">
 <section class="page-head wrap">
@@ -12,23 +12,31 @@ description: Search the posts in h0bb3's log by words, tag and year.
   <form id="search-form" action="{{ '/search.html' | relative_url }}" role="search" hidden>
     <label for="search-query">Words</label>
     <input id="search-query" name="q" type="search" maxlength="200" placeholder="Title or words from a post" aria-describedby="search-help">
-    <p id="search-help" class="muted">Use several words and choose a tag or a year to narrow the results.</p>
+    <p id="search-help" class="muted">Use several words and choose a tag, a series or a year to narrow the results.</p>
     <div class="search-controls">
-      <div class="search-field">
-        <label for="search-tag">Tag</label>
-        <select id="search-tag" name="tag"><option value="">All tags</option></select>
+      <div class="search-pair">
+        <div class="search-field">
+          <label for="search-tag">Tag</label>
+          <select id="search-tag" name="tag"><option value="">All tags</option></select>
+        </div>
+        <div class="search-field">
+          <label for="search-series">Series</label>
+          <select id="search-series" name="series"><option value="">All series</option></select>
+        </div>
       </div>
-      <div class="search-field">
-        <label for="search-year">Year</label>
-        <select id="search-year" name="year"><option value="">All years</option></select>
-      </div>
-      <div class="search-field">
-        <label for="search-sort">Order</label>
-        <select id="search-sort" name="sort">
-          <option value="">Relevance</option>
-          <option value="oldest">Oldest first</option>
-          <option value="newest">Newest first</option>
-        </select>
+      <div class="search-pair">
+        <div class="search-field">
+          <label for="search-year">Year</label>
+          <select id="search-year" name="year"><option value="">All years</option></select>
+        </div>
+        <div class="search-field">
+          <label for="search-sort">Order</label>
+          <select id="search-sort" name="sort">
+            <option value="">Relevance</option>
+            <option value="oldest">Oldest first</option>
+            <option value="newest">Newest first</option>
+          </select>
+        </div>
       </div>
       <div class="search-actions">
         <button class="btn" type="submit">Search</button>
@@ -46,6 +54,12 @@ description: Search the posts in h0bb3's log by words, tag and year.
   </section>
   <ol id="search-results" class="search-results" aria-label="Search results"></ol>
 </section>
+{% capture series_json %}[
+{%- for s in site.data.series -%}
+  [{{ s[0] | jsonify }},{{ s[1].name | jsonify }}]{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+]{% endcapture %}
+<script id="search-series-data" type="application/json">{{ series_json | replace: '</', '<\/' }}</script>
 {% assign published_projects = site.data.projects | where_exp: "project", "project.published != false" %}
 {% capture projects_json %}[
 {%- for p in published_projects -%}
@@ -53,4 +67,4 @@ description: Search the posts in h0bb3's log by words, tag and year.
 {%- endfor -%}
 ]{% endcapture %}
 <script id="search-projects-data" type="application/json">{{ projects_json | replace: '</', '<\/' }}</script>
-<script src="{{ '/assets/js/search.js' | relative_url }}?v=2" defer></script>
+<script src="{{ '/assets/js/search.js' | relative_url }}?v=3" defer></script>

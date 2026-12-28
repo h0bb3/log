@@ -8,6 +8,7 @@ sitemap: false
   const form = root.querySelector('form');
   const query = root.querySelector('[name=q]');
   const tag = root.querySelector('[name=tag]');
+  const series = root.querySelector('[name=series]');
   const year = root.querySelector('[name=year]');
   const sort = root.querySelector('[name=sort]');
   const submit = form.querySelector('[type=submit]');
@@ -34,11 +35,15 @@ sitemap: false
   const excerptLimit = 190;
   const normalizeSort = value => value === 'oldest' || value === 'newest' ? value : '';
   const normalizeYear = value => /^\d{4}$/.test(value) ? value : '';
+  // Registered series, key to name. Which of them have posts is known once the index has loaded.
+  const seriesNames = new Map(JSON.parse(document.querySelector('#search-series-data').textContent)
+    .filter(([, name]) => name).map(([key, name]) => [key, plain(name)]));
   const readURL = () => {
     const params = new URLSearchParams(location.search);
     return {
       q: (params.get('q') || '').slice(0, 200),
       tag: params.get('tag') || '',
+      series: params.get('series') || '',
       year: normalizeYear(params.get('year') || ''),
       sort: normalizeSort(params.get('sort') || ''),
     };
@@ -71,7 +76,7 @@ sitemap: false
   }
   const projects = parseProjects();
   function matchProjects(terms) {
-    if (!terms.length || state.tag || state.year || !projects.length) return [];
+    if (!terms.length || state.tag || state.series || state.year || !projects.length) return [];
     const matched = [];
     for (const project of projects) {
       let nameHits = 0, score = 0;
@@ -144,15 +149,16 @@ sitemap: false
     projectsBox.hidden = false;
   }
   function syncClear() {
-    if (clear) clear.hidden = !(state.q || state.tag || state.year || state.sort || query.value);
+    if (clear) clear.hidden = !(state.q || state.tag || state.series || state.year || state.sort || query.value);
   }
   function setInputs() {
     query.value = state.q;
-    for (const [select, value] of [[tag, state.tag], [year, state.year]]) {
+    for (const [select, value] of [[tag, state.tag], [series, state.series], [year, state.year]]) {
       select.querySelector('[data-unknown]')?.remove();
       if (value && ![...select.options].some(option => option.value === value)) {
         // Until the index has loaded, nothing is known to be missing from it.
-        const option = new Option(posts ? value + ' (not in archive)' : value, value);
+        const label = select === series ? seriesNames.get(value) || value : value;
+        const option = new Option(posts ? label + ' (not in archive)' : label, value);
         option.dataset.unknown = '';
         select.add(option);
       }
@@ -296,6 +302,7 @@ sitemap: false
     const matches = [];
     for (const post of posts) {
       if (state.tag && !post.tags.includes(state.tag)) continue;
+      if (state.series && post.series !== state.series) continue;
       if (state.year && post.year !== state.year) continue;
       let score = 0, titleHits = 0;
       for (const term of terms) {
@@ -311,6 +318,9 @@ sitemap: false
       matches.sort((a, b) => a.post.time - b.post.time || a.post.url.localeCompare(b.post.url));
     } else if (state.sort === 'newest') {
       matches.sort((a, b) => b.post.time - a.post.time || a.post.url.localeCompare(b.post.url));
+    } else if (state.series && !terms.length) {
+      // Without words there is no relevance, so list a series in reading order.
+      matches.sort((a, b) => a.post.part - b.post.part);
     } else {
       matches.sort((a, b) => b.titleHits - a.titleHits || b.score - a.score || b.post.time - a.post.time || a.post.url.localeCompare(b.post.url));
     }
@@ -331,7 +341,14 @@ sitemap: false
       time.dateTime = post.date;
       // The day as written, like the archive and the Year filter.
       time.textContent = dateFormat.format(Date.parse(post.date.slice(0, 10)));
-      meta.append(time, post.tags.length ? ' · ' + post.tags.join(' · ') : '');
+      meta.append(time);
+      if (post.series) {
+        const part = document.createElement('span');
+        part.className = 'search-series';
+        part.textContent = `${seriesNames.get(post.series)}, part ${post.part} of ${post.parts}`;
+        meta.append(' · ', part);
+      }
+      meta.append(post.tags.length ? ' · ' + post.tags.join(' · ') : '');
       const snippet = document.createElement('p');
       const firstWord = leadEllipsis ? text.match(/^\S+/u)?.[0] || '' : '';
       if (firstWord) {
@@ -374,8 +391,10 @@ sitemap: false
     const projectSummary = projectMatches.length
       ? ` and ${projectMatches.length} ${projectMatches.length === 1 ? 'live project' : 'live projects'}`
       : '';
-    const filtered = `${state.tag ? ` tagged “${state.tag}”` : ''}${state.year ? ` from ${state.year}` : ''}`;
-    const filters = [state.tag && 'tag', state.year && 'year'].filter(Boolean).join(' or ');
+    const filtered = `${state.tag ? ` tagged “${state.tag}”` : ''}${
+      state.series ? ` in the series “${seriesNames.get(state.series) || state.series}”` : ''}${state.year ? ` from ${state.year}` : ''}`;
+    const filters = [state.tag && 'tag', state.series && 'series', state.year && 'year'].filter(Boolean)
+      .join(', ').replace(/, (?=\w+$)/, ' or ');
     status.textContent = matches.length || projectMatches.length
       ? `${matches.length} ${matches.length === 1 ? 'post' : 'posts'}${projectSummary}${state.q ? ` matching “${state.q}”` : ''}${filtered}.`
       : `0 posts${state.q ? ` match “${state.q}”` : ''}${filtered}.${
@@ -385,11 +404,12 @@ sitemap: false
     state = {
       q: query.value.replace(/\s+/gu, ' ').trim().slice(0, 200),
       tag: tag.value,
+      series: series.value,
       year: normalizeYear(year.value),
       sort: normalizeSort(sort.value),
     };
     const url = new URL(location.href);
-    for (const key of ['q', 'tag', 'year', 'sort']) {
+    for (const key of ['q', 'tag', 'series', 'year', 'sort']) {
       if (state[key]) url.searchParams.set(key, state[key]);
       else url.searchParams.delete(key);
     }
@@ -400,6 +420,7 @@ sitemap: false
   function reset() {
     query.value = '';
     tag.value = '';
+    series.value = '';
     year.value = '';
     sort.value = '';
     apply();
@@ -413,7 +434,7 @@ sitemap: false
   }
   async function loadIndex() {
     const retryHadFocus = document.activeElement === retry;
-    const controls = [submit, clear, retry, tag, year, sort].filter(Boolean);
+    const controls = [submit, clear, retry, tag, series, year, sort].filter(Boolean);
     for (const control of controls) control.disabled = true;
     status.textContent = 'Loading posts…';
     const controller = new AbortController();
@@ -425,16 +446,25 @@ sitemap: false
       if (data.version !== 1 || !Array.isArray(data.posts)) throw new Error('Invalid index');
       posts = data.posts.map(entry => {
         if (!entry || !['title', 'date', 'url', 'description', 'text'].every(key => typeof entry[key] === 'string') ||
-            !Array.isArray(entry.tags) || !entry.tags.every(value => typeof value === 'string')) throw new Error('Invalid post');
+            !Array.isArray(entry.tags) || !entry.tags.every(value => typeof value === 'string') ||
+            !['undefined', 'string'].includes(typeof entry.series)) throw new Error('Invalid post');
         const url = new URL(entry.url, indexURL);
         url.hash = '';
         const time = Date.parse(entry.date);
         if (url.origin !== location.origin || !url.pathname.startsWith(postBase) || !Number.isFinite(time) || !/^\d{4}-/.test(entry.date)) throw new Error('Invalid post target');
         const body = parseBody(entry.text, entry.sections);
-        const post = { title: plain(entry.title), description: plain(entry.description), text: body.text, tags: entry.tags.map(plain), date: entry.date, year: entry.date.slice(0, 4), time, url: url.href, sections: body.sections };
+        const post = { title: plain(entry.title), description: plain(entry.description), text: body.text, tags: entry.tags.map(plain), series: seriesNames.has(entry.series) ? entry.series : '', date: entry.date, year: entry.date.slice(0, 4), time, url: url.href, sections: body.sections };
         if (!post.title) throw new Error('Empty title');
         return { ...post, titleFold: fold(post.title), descriptionFold: fold(post.description), bodyFold: body.bodyFold, tagsFold: post.tags.map(fold) };
       });
+      // Same order as the series box in the article: date, then URL.
+      const used = [...seriesNames].filter(([key]) => {
+        const parts = posts.filter(post => post.series === key)
+          .sort((a, b) => a.time - b.time || (a.url < b.url ? -1 : 1));
+        parts.forEach((post, i) => { post.part = i + 1; post.parts = parts.length; });
+        return parts.length;
+      });
+      series.replaceChildren(new Option('All series', ''), ...used.map(([key, name]) => new Option(name, key)));
       const tags = [...new Set(posts.flatMap(post => post.tags))].sort((a, b) => a.localeCompare(b));
       tag.replaceChildren(new Option('All tags', ''), ...tags.map(value => new Option(value, value)));
       // The year as written in the date is the one the archive groups by.
@@ -447,7 +477,7 @@ sitemap: false
       syncClear();
       retry.hidden = true;
       render();
-      return data.posts.map(({ url, title, sections }) => ({ url, title, sections }));
+      return data.posts.map(({ url, title, series, sections }) => ({ url, title, series, sections }));
     } catch {
       request = null;
       posts = null;
@@ -468,6 +498,7 @@ sitemap: false
   form.addEventListener('submit', event => { event.preventDefault(); apply(); });
   query.addEventListener('input', syncClear);
   tag.addEventListener('change', apply);
+  series.addEventListener('change', apply);
   year.addEventListener('change', apply);
   sort.addEventListener('change', apply);
   if (clear) clear.addEventListener('click', reset);
