@@ -116,7 +116,17 @@ const setText = async (page, percent) => {
 };
 const scheme = (page, value) => page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
 // Colours at both edges of a table's painted background, with its content hidden.
-async function edges(page, table, left) {
+// A capture right after a scroll can show the previous position, so a mismatch is captured again.
+async function edges(page, table, left, expected) {
+  let state;
+  for (let i = 0; i < 6; i++) {
+    state = await capture(page, table, left);
+    if (expected(state)) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  return state;
+}
+async function capture(page, table, left) {
   await table.evaluate((el, left) => { el.scrollLeft = left; el.scrollIntoView({ block: 'center', behavior: 'instant' }); }, left);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const data = await table.screenshot({ encoding: 'base64' });
@@ -152,6 +162,8 @@ try {
       assert.equal(await page.$eval('.post-toc details', el => el.open), false, 'reading never opens the list');
     }
     // Back up at the list, passing the earlier sections: it still shows where the reader was.
+    await scrollToY(page, y[4] - 75);
+    await new Promise(resolve => setTimeout(resolve, 400)); // images coming into view can change the page height
     await scrollToY(page, y[4] - 70);
     for (const i of [3, 2, 1, 0]) { await scrollToY(page, y[i] - 80); assert.equal(await marked(page), ids[i]); }
     await scrollToY(page, 0);
@@ -229,6 +241,33 @@ try {
       const link = document.querySelector('.post-toc a[aria-current]').getBoundingClientRect(), box = document.querySelector('.post-toc').getBoundingClientRect();
       return link.top >= box.top && link.bottom <= box.bottom;
     }), 'marked link in view in the margin list');
+    // Text that is laid out anew can move the chosen heading away; then the mark follows the text.
+    await page.setViewport({ width: 1440, height: 844 });
+    await page.goto(new URL('toc-nested.html#part-10', base).href, { waitUntil: 'networkidle2' });
+    await chosenIs(page, 'part-10', 'chosen by the address');
+    await page.evaluate(() => {
+      document.documentElement.style.overflowAnchor = 'none';
+      document.querySelectorAll('.prose p').forEach(p => { p.style.minHeight = '40px'; });
+      dispatchEvent(new Event('resize'));
+    });
+    assert(await page.$eval('#part-10', el => el.getBoundingClientRect().bottom < 0), 'the chosen heading left the window');
+    assert.notEqual(await marked(page), 'part-10', 'no mark on a section that is out of view');
+    // The browser keeping the text in place after a layout change is not reading.
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(new URL('toc-nested.html', base).href, { waitUntil: 'networkidle2' });
+    await page.click('.post-toc summary');
+    await page.click('.post-toc a[href="#part-10"]');
+    await chosenIs(page, 'part-10', 'chosen');
+    await page.evaluate(() => {
+      document.documentElement.style.overflowAnchor = 'none';
+      document.querySelector('.prose').style.paddingBottom = '61px';
+      scrollBy({ top: document.getElementById('sub-10').getBoundingClientRect().top - 60, behavior: 'instant' });
+    });
+    assert.equal(await marked(page), 'sub-10');
+    await scrollToY(page, 0);
+    assert.equal(await marked(page), 'part-10', 'a layout adjustment is not remembered as reading');
+    await page.setViewport({ width: 1440, height: 844 });
+    await page.goto(new URL('toc-nested.html#part-25', base).href, { waitUntil: 'networkidle2' });
     // In the margin the line is 30% of the height: a lower window moves it past the subsection.
     await page.evaluate(() => scrollBy({ top: document.getElementById('sub-20').getBoundingClientRect().top - 200, behavior: 'instant' }));
     assert.equal(await marked(page), 'sub-20');
@@ -308,15 +347,15 @@ try {
           const run = `${width}px ${percent}% ${value}, ${extra}px hidden`;
           const wanted = await table.evaluate(el => el.dataset.extra);
           if (wanted) assert(Math.abs(extra - wanted) <= 1, `${run}: fixture wanted ${wanted}`);
-          const start = await edges(page, table, 0);
+          const start = await edges(page, table, 0, state => state.left <= 1 && (extra <= 1 ? state.right <= 1 : state.right >= 8));
           assert(start.left <= 1, `${run}: no shadow at the start ${JSON.stringify(start)}`);
           if (extra <= 1) { assert(start.right <= 1, `${run}: a table that fits has no shadow ${JSON.stringify(start)}`); fits++; continue; }
           assert(start.right >= 8, `${run}: shadow towards more columns ${JSON.stringify(start)}`);
           // Each cover hides its 12px shadow until the table has moved that far from the end.
           const least = extra >= 24 ? 8 : 2;
-          const middle = await edges(page, table, extra / 2);
+          const middle = await edges(page, table, extra / 2, state => extra < 12 || (state.left >= least && state.right >= least));
           assert(extra < 12 || (middle.left >= least && middle.right >= least), `${run}: shadows on both sides ${JSON.stringify(middle)}`);
-          const end = await edges(page, table, extra);
+          const end = await edges(page, table, extra, state => state.right <= 1 && state.left >= 8);
           assert(end.right <= 1 && end.left >= 8, `${run}: shadow only back towards the start ${JSON.stringify(end)}`);
           wide++;
         }

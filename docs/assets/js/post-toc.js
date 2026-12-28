@@ -70,7 +70,7 @@
   // that it stays a compact closed details above the text, so it is only in view
   // before the first section. There it keeps marking the section the reader last
   // moved down in; the way back up to the list does not count as reading.
-  let current = null, lastRead = null, lastY = 0, queued = false, resized = false;
+  let current = null, lastRead = null, lastY = 0, lastHeight = 0, movedAt = 0, queued = false, resized = false;
   // A heading that was jumped to is the marked one from when the scroll has settled until the reader moves on.
   let chosen = null, chosenY = null, settling;
   function mark() {
@@ -84,11 +84,15 @@
       if (entry.heading.getBoundingClientRect().top <= line) active = entry; else break;
     }
     // On a tall screen the last headings cannot reach the line.
-    if (scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2) active = entries.at(-1);
-    if (chosenY !== null && Math.abs(scrollY - chosenY) > 2) chosen = chosenY = null;
+    const height = document.documentElement.scrollHeight;
+    if (scrollY > 0 && scrollY + innerHeight >= height - 2) active = entries.at(-1);
+    if (chosenY !== null && (Math.abs(scrollY - chosenY) > 2 || (resized && !inView(chosen)))) chosen = chosenY = null;
     if (chosenY !== null) active = lastRead = chosen;
-    if (active && scrollY > lastY && !resized) lastRead = active;
+    // The browser also moves the page itself just after its layout changes; that is not reading.
+    if (resized || height !== lastHeight) movedAt = performance.now();
+    if (active && (!lastRead || (scrollY > lastY && performance.now() - movedAt > 300))) lastRead = active;
     lastY = scrollY;
+    lastHeight = height;
     resized = false;
     if (!wide.matches) active ??= lastRead;
     if (active === current) return;
@@ -104,6 +108,10 @@
     if (link.top < box.top || link.bottom > box.bottom) host.scrollTop += link.top - box.top - box.height / 3;
   }
   function queue() { if (!queued) { queued = true; requestAnimationFrame(mark); } }
+  function inView(entry) {
+    const top = entry.heading.getBoundingClientRect().top;
+    return top >= 0 && top < innerHeight;
+  }
   function choose(heading) {
     chosen = entries.find(entry => entry.heading === heading) ?? null;
     chosenY = null;
@@ -112,8 +120,7 @@
   function settle() {
     clearTimeout(settling);
     settling = setTimeout(() => {
-      const top = chosen?.heading.getBoundingClientRect().top;
-      if (top >= 0 && top < innerHeight) chosenY = scrollY;
+      if (chosen && inView(chosen)) chosenY = scrollY;
       else chosen = null; // the jump was interrupted
       queue();
     }, 200);
@@ -124,10 +131,15 @@
   addEventListener('scroll', () => { queue(); if (chosen && chosenY === null) settle(); }, { passive: true });
   addEventListener('resize', () => { resized = true; queue(); });
 
+  function addressed() {
+    try { return headings.find(heading => heading.id === decodeURIComponent(location.hash.slice(1))); } catch { return; }
+  }
+  // Links in the text, and Back and Forward.
+  addEventListener('hashchange', () => { const heading = addressed(); if (heading) choose(heading); });
+
   // Newly assigned IDs must also work on the very first fragment navigation.
-  let fragment;
-  try { fragment = decodeURIComponent(location.hash.slice(1)); } catch { return; }
-  const target = headings.find(heading => heading.id === fragment);
-  if (target) choose(target);
-  if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: 'instant', block: 'start' }));
+  const target = addressed();
+  if (!target) return;
+  choose(target);
+  requestAnimationFrame(() => target.scrollIntoView({ behavior: 'instant', block: 'start' }));
 })();
