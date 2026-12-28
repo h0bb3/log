@@ -3,7 +3,7 @@
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
-# Suites: search (with tags and quick-jump) post-code (with post-anchors and post-copy-link)
+# Suites: search (with tags, archive-filter and quick-jump) post-code (with post-anchors and post-copy-link)
 # post-images-viewer (with project-images and media-budget) post-toc post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
@@ -86,7 +86,9 @@ run() {
       python3 "$check_dir/search-index.py" --output "$out/search-fixture.json" &&
       SEARCH_FIXTURE_INDEX="$out/search-fixture.json" SEARCH_SCREENSHOT_DIR="$out" node_suite search.mjs "$base" &&
       TAGS_SCREENSHOT_DIR="$out/tags" node_suite tags.mjs "$base" &&
+      ARCHIVE_SCREENSHOT_DIR="$out/archive-filter" node_suite archive-filter.mjs "$base" &&
       JUMP_SCREENSHOT_DIR="$out/quick-jump" node_suite quick-jump.mjs "$base" ;;
+    archive-filter) ARCHIVE_SCREENSHOT_DIR="$out" node_suite archive-filter.mjs "$base" ;;
     quick-jump) JUMP_SCREENSHOT_DIR="$out" node_suite quick-jump.mjs "$base" ;;
     tags) TAGS_SCREENSHOT_DIR="$out" node_suite tags.mjs "$base" ;;
     post-code)  # also section links (t343) and article Copy link (t1284): article tools that copy

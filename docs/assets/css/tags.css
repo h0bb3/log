@@ -33,3 +33,13 @@ body { min-height: 100dvh; }
 @container page (width < 23rem) {
   .tag-controls { grid-template-columns: minmax(0, 1fr); }
 }
+/* Reset .year's extra 5rem scroll-margin so tag-cloud jumps use only html's 5rem scroll-padding (t977). */
+.tag-group { grid-template-columns: 1fr; gap: .35rem 0; scroll-margin-top: 0; }
+.tag-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; }
+.tag-head h2 { margin: 0; }
+.tag-search { position: relative; font: .8rem/1.5 var(--mono); color: var(--muted); text-decoration: none; }
+.tag-search:hover { color: var(--accent); text-decoration: underline; }
+/* Expand the coarse-pointer hit area into the .35rem gaps without moving text, covering h2/first post or widening the focus ring (t976). */
+@media (pointer: coarse) {
+  .tag-search::after { content: ""; position: absolute; inset: -.3rem -.45rem; }
+}
