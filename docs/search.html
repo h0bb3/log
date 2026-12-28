@@ -53,4 +53,4 @@ description: Search the posts in h0bb3's log by words, tag and year.
 {%- endfor -%}
 ]{% endcapture %}
 <script id="search-projects-data" type="application/json">{{ projects_json | replace: '</', '<\/' }}</script>
-<script src="{{ '/assets/js/search.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/js/search.js' | relative_url }}?v=2" defer></script>

@@ -1,0 +1,51 @@
+.quick-jump {
+  width: min(41rem, 94vw); max-height: min(35rem, 90dvh);
+  /* Keep the field still as filtering shortens the list. */
+  margin-block: max(5dvh, 50dvh - 17.5rem) auto; padding-bottom: 0;
+}
+.quick-jump[open] { display: flex; flex-direction: column; }
+.quick-jump header { position: static; flex: none; border: 0; padding-block: .65rem; }
+.quick-jump h2::before { content: "❯ " / ""; color: var(--green); }
+.quick-jump input {
+  flex: none; min-height: 44px; margin: 0 0 .75rem; padding: .6rem .75rem;
+  font: 1rem/1.35 var(--mono); color: var(--fg); background: var(--bg);
+  border: 1px solid var(--muted); border-radius: 6px;
+}
+.quick-jump input::placeholder { color: var(--muted); opacity: 1; }
+.quick-jump [role=listbox] {
+  min-height: min(3rem, 25dvh); overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin;
+}
+.quick-jump [role=option] {
+  display: grid; grid-template-columns: 5rem 1fr; gap: .25rem;
+  align-items: baseline; padding: .65rem .75rem; min-height: 44px;
+  cursor: pointer; border-inline-start: 3px solid transparent; border-radius: 5px;
+}
+.quick-jump [role=option] > span {
+  font: 600 .8rem/1.5 var(--mono); color: var(--muted);
+}
+.quick-jump small { display: block; color: var(--muted); font-size: .85rem; }
+.quick-jump [aria-selected=true] { border-color: var(--blue); background: var(--bg); }
+.quick-jump [aria-selected=true] > span { color: var(--blue); }
+.quick-jump mark { background: light-dark(#f3d98b, #47391c); color: light-dark(#1f2437, #f7df9e); }
+@media (hover: hover) {
+  .quick-jump [role=option]:hover { text-decoration: underline; text-underline-offset: .2em; }
+}
+.quick-jump > button { align-self: start; }
+.quick-jump footer {
+  flex: none; display: flex; flex-wrap: wrap; gap: .25rem .75rem;
+  align-items: center; margin-top: .6rem; padding: .3rem 0; border-top: 1px solid var(--line);
+  font: .85rem/1.4 var(--mono);
+}
+.quick-jump footer p { margin: 0; }
+.quick-jump footer a { margin-left: auto; padding-block: .6rem; color: var(--blue); }
+@media (width < 27rem) {
+  .quick-jump [role=option] { grid-template-columns: 1fr; gap: 0; padding: .5rem; }
+}
+@media (width < 18rem), (height < 20rem) {
+  .quick-jump header { padding-block: .3rem; }
+  .quick-jump h2::before { content: none; }
+  .quick-jump input { margin-bottom: .35rem; padding: .3rem; }
+  .quick-jump footer { margin-top: .25rem; font-size: .8rem; }
+  .quick-jump footer a { padding-block: .25rem; }
+}

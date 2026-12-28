@@ -26,7 +26,7 @@
 </script>
 <link rel="canonical" href="{{ page.url | absolute_url }}">
 <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
-<link rel="stylesheet" href="{{ '/assets/css/log.css' | relative_url }}?v=3">
+<link rel="stylesheet" href="{{ '/assets/css/log.css' | relative_url }}?v=4">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%237aa2f7'/%3E%3Cstop offset='1' stop-color='%23bb9af7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='21.5' font-family='Consolas,Menlo,monospace' font-weight='800' font-size='15' letter-spacing='-1' text-anchor='middle' fill='%2316161e'%3Eh0%3C/text%3E%3C/svg%3E">
 <meta property="og:title" content="{{ page.title | default: site.title | escape }}">
 <meta property="og:description" content="{{ desc | escape }}">
@@ -110,7 +110,7 @@ tick(); setInterval(tick, 15000);
   addEventListener('pageshow', e => { if (e.persisted) { const v = read(); if (v !== null) apply(v, false); } });
 })();
 </script>
-<script src="{{ '/assets/js/site-keys.js' | relative_url }}?v=3" defer></script>
+<script src="{{ '/assets/js/site-keys.js' | relative_url }}?v=4" defer></script>
 <script src="{{ '/assets/js/back-to-top.js' | relative_url }}" defer></script>
 </body>
 </html>

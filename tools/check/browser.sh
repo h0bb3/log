@@ -3,7 +3,8 @@
 #
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
-# Suites: search (with tags) post-code (with post-anchors and post-copy-link) post-images-viewer (with project-images) post-toc post-series (with
+# Suites: search (with tags and quick-jump) post-code (with post-anchors and post-copy-link)
+# post-images-viewer (with project-images and media-budget) post-toc post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
@@ -73,6 +74,10 @@ node_suite() {  # node_suite SCRIPT [ARGS...]: one browser run, bounded by the t
   timeout --kill-after=15 "$limit" node "$check_dir/$1" "${@:2}"
 }
 
+media_budget() {
+  node_suite media-network.mjs "$base" --budget "$check_dir/media-budget.json" > "$1/media-budget.json"
+}
+
 run() {
   local name=$1 out="$artifacts/$1"
   mkdir -p "$out"
@@ -80,7 +85,9 @@ run() {
     search)
       python3 "$check_dir/search-index.py" --output "$out/search-fixture.json" &&
       SEARCH_FIXTURE_INDEX="$out/search-fixture.json" SEARCH_SCREENSHOT_DIR="$out" node_suite search.mjs "$base" &&
-      TAGS_SCREENSHOT_DIR="$out/tags" node_suite tags.mjs "$base" ;;
+      TAGS_SCREENSHOT_DIR="$out/tags" node_suite tags.mjs "$base" &&
+      JUMP_SCREENSHOT_DIR="$out/quick-jump" node_suite quick-jump.mjs "$base" ;;
+    quick-jump) JUMP_SCREENSHOT_DIR="$out" node_suite quick-jump.mjs "$base" ;;
     tags) TAGS_SCREENSHOT_DIR="$out" node_suite tags.mjs "$base" ;;
     post-code)  # also section links (t343) and article Copy link (t1284): article tools that copy
       CODE_SCREENSHOT_DIR="$out" node_suite post-code.mjs "$base" &&
@@ -90,7 +97,9 @@ run() {
     post-copy-link) COPY_LINK_SCREENSHOT_DIR="$out" node_suite post-copy-link.mjs "$base" ;;
     post-images-viewer)  # also the homepage's project tiles (t958): both check lazy image delivery and geometry
       VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" &&
-      PROJECT_SCREENSHOT_DIR="$out/projects" node_suite project-images.mjs "$base" ;;
+      PROJECT_SCREENSHOT_DIR="$out/projects" node_suite project-images.mjs "$base" &&
+      media_budget "$out" ;;
+    media-budget) media_budget "$out" ;;
     project-images) PROJECT_SCREENSHOT_DIR="$out" node_suite project-images.mjs "$base" ;;
     post-toc) TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" ;;
     post-series)  # also Read next: both are the article footer's navigation

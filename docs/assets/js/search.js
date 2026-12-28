@@ -1,3 +1,7 @@
+---
+layout: null
+sitemap: false
+---
 (() => {
   const root = document.querySelector('[data-search]');
   if (!root) return;
@@ -17,13 +21,7 @@
   const retry = root.querySelector('#search-retry');
   const indexURL = new URL(root.dataset.index, location.href);
   const postBase = indexURL.pathname.slice(0, indexURL.pathname.lastIndexOf('/') + 1);
-  const decoder = document.createElement('textarea');
-  const decodeEntities = value => {
-    decoder.innerHTML = value;
-    return decoder.value;
-  };
-  const plain = value => decodeEntities(value).replace(/\s+/gu, ' ').trim();
-  const fold = value => value.normalize('NFKC').toLowerCase();
+{% include search-highlight.js %}
   const endsWord = /[\p{L}\p{N}]$/u;
   function hasWordPrefix(text, term) {
     let at = text.indexOf(term);
@@ -33,9 +31,7 @@
     }
     return false;
   }
-  const graphemes = Intl.Segmenter && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const excerptLimit = 190;
-  const decomposedLength = value => value.normalize('NFKD').length;
   const normalizeSort = value => value === 'oldest' || value === 'newest' ? value : '';
   const normalizeYear = value => /^\d{4}$/.test(value) ? value : '';
   const readURL = () => {
@@ -47,7 +43,7 @@
       sort: normalizeSort(params.get('sort') || ''),
     };
   };
-  let state = readURL(), posts = null, loading = false;
+  let state = readURL(), posts = null;
   function parseProjects() {
     if (!projectsData) return [];
     try {
@@ -253,70 +249,6 @@
     }
     return best ? { hit: best.hit, section: best.section } : { hit: null, section: null };
   }
-  function appendHighlighted(container, text, terms) {
-    if (!text) return;
-    if (!terms.length) {
-      container.append(text);
-      return;
-    }
-    const folded = fold(text);
-    const raw = [];
-    for (const term of terms) {
-      let at = folded.indexOf(term);
-      while (at >= 0) {
-        raw.push([at, at + term.length]);
-        at = folded.indexOf(term, at + 1);
-      }
-    }
-    if (!raw.length) {
-      container.append(text);
-      return;
-    }
-    raw.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const ranges = [];
-    for (const [start, end] of raw) {
-      const prev = ranges[ranges.length - 1];
-      if (prev && start <= prev[1]) {
-        if (end > prev[1]) prev[1] = end;
-      } else {
-        ranges.push([start, end]);
-      }
-    }
-    const decomposed = ranges.map(([start, end]) => [
-      decomposedLength(folded.slice(0, start)),
-      decomposedLength(folded.slice(0, end)),
-    ]);
-    let offset = 0, rangeIndex = 0, marked = false, buffer = '';
-    const flush = () => {
-      if (!buffer) return;
-      if (marked) {
-        const mark = document.createElement('mark');
-        mark.textContent = buffer;
-        container.append(mark);
-      } else {
-        container.append(buffer);
-      }
-      buffer = '';
-    };
-    for (const part of graphemes?.segment(text) ?? text) {
-      const segment = part.segment ?? part;
-      const len = decomposedLength(fold(segment));
-      const segEnd = offset + len;
-      while (rangeIndex < decomposed.length && decomposed[rangeIndex][1] <= offset) {
-        rangeIndex++;
-      }
-      const hit = rangeIndex < decomposed.length && (len > 0
-        ? decomposed[rangeIndex][0] < segEnd && decomposed[rangeIndex][1] > offset
-        : decomposed[rangeIndex][0] < offset && decomposed[rangeIndex][1] > offset);
-      if (hit !== marked) {
-        flush();
-        marked = hit;
-      }
-      buffer += segment;
-      offset = segEnd;
-    }
-    flush();
-  }
   function excerpt(post, terms, titleHits = 0) {
     const { hit, section } = pickHit(post, terms, titleHits);
     const text = hit ? post.text : post.description || post.text;
@@ -473,20 +405,16 @@
     apply();
     query.focus();
   }
+  // Share in-flight requests with Quick jump and Random post.
+  let request;
+  root.loadPosts = load;
   function load() {
-    if (loading) return;
-    // Let the r shortcut share this request, including while it is still in flight.
-    root.postURLs = loadIndex().then(() => posts?.map(post => post.url) || []);
+    return request ??= loadIndex();
   }
   async function loadIndex() {
     const retryHadFocus = document.activeElement === retry;
-    loading = true;
-    submit.disabled = true;
-    if (clear) clear.disabled = true;
-    retry.disabled = true;
-    tag.disabled = true;
-    year.disabled = true;
-    sort.disabled = true;
+    const controls = [submit, clear, retry, tag, year, sort].filter(Boolean);
+    for (const control of controls) control.disabled = true;
     status.textContent = 'Loading posts…';
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -519,7 +447,9 @@
       syncClear();
       retry.hidden = true;
       render();
+      return data.posts.map(({ url, title, sections }) => ({ url, title, sections }));
     } catch {
+      request = null;
       posts = null;
       results.replaceChildren();
       renderProjects([]);
@@ -527,13 +457,7 @@
       retry.hidden = false;
     } finally {
       clearTimeout(timeout);
-      loading = false;
-      submit.disabled = false;
-      if (clear) clear.disabled = false;
-      retry.disabled = false;
-      tag.disabled = false;
-      year.disabled = false;
-      sort.disabled = false;
+      for (const control of controls) control.disabled = false;
       if (retryHadFocus && (document.activeElement === retry || document.activeElement === document.body)) {
         (retry.hidden ? query : retry).focus();
       }

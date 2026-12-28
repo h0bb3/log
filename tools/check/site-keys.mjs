@@ -78,10 +78,11 @@ async function navInfo(page) {
 const between = [['Newer post', 'n'], ['Older post', 'p']];
 
 async function checkHelp(page, label, viewer, neighbours = []) {
+  const chord = await page.evaluate(() => /Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl+K');
   const rows = await page.$eval(help, d => [...d.querySelectorAll('dt')].map(dt =>
     [dt.innerText, [...dt.nextElementSibling.querySelectorAll('kbd')].map(k => k.innerText).join('')]));
   assert.deepEqual(rows, [
-    ['Focus search', '/'], ['Random post', 'r'], ...neighbours, ['Show or hide this list', '?'],
+    ['Quick jump', chord], ['Focus search', '/'], ['Random post', 'r'], ...neighbours, ['Show or hide this list', '?'],
     ['Projects', '1'], ['Archive', '2'], ['Tags', '3'], ['Search posts', '4'], ['Atom feed', '5'], ['GitHub', '6'],
     ...(viewer === 'multiple' ? [
       ['Browse images in Fit', '←→'], ['First / last image in Fit', 'HomeEnd'],
