@@ -97,13 +97,11 @@ async function checkSorting() {
       ['oldest', 'Oldest first'],
       ['newest', 'Newest first'],
     ]);
-    // Two rows of two at 390 px: Tag and Series, then Year and Order.
+    // At 390 px Tag and Series have a row each, then Year and Order share one.
     const boxes = await page.evaluate(() => Object.fromEntries(['tag', 'series', 'year', 'sort'].map(name =>
       [name, document.querySelector(`#search-${name}`).getBoundingClientRect().toJSON()])));
-    for (const [left, right] of [['tag', 'series'], ['year', 'sort']]) {
-      assert(Math.abs(boxes[left].top - boxes[right].top) < 2 && boxes[left].right < boxes[right].left, `${right} sits beside ${left} at 390px`);
-    }
-    assert(boxes.year.top >= boxes.tag.bottom, 'year and order sit below tag and series at 390px');
+    assert(boxes.series.top >= boxes.tag.bottom && boxes.year.top >= boxes.series.bottom, 'tag, series and year are stacked at 390px');
+    assert(Math.abs(boxes.year.top - boxes.sort.top) < 2 && boxes.year.right < boxes.sort.left, 'order sits beside year at 390px');
     // A long tag must show in full on phones and just above the breakpoint, also in a wide font
     // where the fields no longer fit side by side.
     for (const [width, font] of [[544, ''], [390, ''], [360, ''], [390, 'monospace'], [360, 'monospace']]) {
@@ -346,6 +344,34 @@ async function checkYear() {
 }
 // Registered series in _data/series.yml, in the order of the Series select.
 const registeredSeries = [['iron-tide', 'Iron Tide'], ['noatun-neural', 'Noatun Neural'], ['ai-avatar', 'Building an AI Avatar'], ['armada-games', 'Games inside Armada']];
+// The published index fills Tag, Series and Year; the form keeps its height and rows when it arrives.
+async function checkSteadyForm() {
+  for (const width of [360, 390, 600, 768, 1440]) {
+    const page = await browser.newPage();
+    await page.setViewport({ width, height: 900 });
+    await page.setRequestInterception(true);
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    page.on('request', async request => {
+      if (request.url().includes('search-index.json')) await held;
+      request.continue();
+    });
+    const measure = () => page.evaluate(() => ({
+      tops: ['tag', 'series', 'year', 'sort'].map(name => Math.round(document.querySelector(`#search-${name}`).getBoundingClientRect().top)),
+      height: Math.round(document.querySelector('#search-form').getBoundingClientRect().height),
+    }));
+    await page.goto(searchURL, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !document.querySelector('#search-form').hidden);
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.$$eval('#search-series option', nodes => nodes.length), 1);
+    const before = await measure();
+    release();
+    await page.waitForFunction(() => document.querySelectorAll('#search-series option').length > 1);
+    assert.deepEqual(await measure(), before, `the form keeps its rows when the index arrives at ${width}px`);
+    await page.close();
+  }
+  console.log('PASS steady form: rows and height unchanged when the published index arrives, 360/390/600/768/1440px');
+}
 async function checkSeries() {
   const post = (title, date, series, tags, text, i) => ({ title, date, tags, text, description: '', url: new URL(`series-${i}.html`, base).pathname, ...(series && { series }) });
   const data = { version: 1, posts: [
@@ -364,7 +390,7 @@ async function checkSeries() {
     const { page } = test;
     await ready(page);
     assert.deepEqual(await page.$$eval('#search-series option', nodes => nodes.map(o => [o.value, o.textContent])),
-      [['', 'All series'], ...registeredSeries]);
+      [['', 'All series'], ['iron-tide', 'Iron Tide']], 'a registered series without posts in the index is not offered');
     assert.deepEqual(await labels(page), ['', '', part(3), part(2), part(1)]);
     await page.select('#search-series', 'iron-tide');
     assert.equal(new URL(page.url()).search, '?series=iron-tide');
@@ -431,6 +457,7 @@ async function checkSeries() {
     await ready(page);
     const found = await page.$$eval('#search-results li', nodes => nodes.map(li =>
       [li.querySelector('h2 a').href, li.querySelector('.search-series').textContent]));
+    assert.deepEqual(await page.$$eval('#search-series option', nodes => nodes.map(o => [o.value, o.textContent])), [['', 'All series'], ...registeredSeries]);
     await submitQuery(page, 'iron');
     assert.equal(await page.$eval('#search-projects', el => el.hidden), true);
     test.checkRequests();
@@ -1458,9 +1485,8 @@ async function checkHighlightsAndClear() {
       `${shot}: Clear sits beside Search`);
     if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
     if (width === 1440) {
-      // CI's wider system font cannot fit three fields and two buttons on one row, so the buttons have their own.
-      assert(Math.abs(view.tagBottom - view.sortBottom) < 2 && view.clearTop >= view.sortBottom,
-        `${shot}: Tag and Order share a row above Search and Clear at 1440px`);
+      assert(view.sortBottom > view.tagBottom && view.clearTop >= view.sortBottom,
+        `${shot}: Tag and Series, Year and Order, then Search and Clear at 1440px`);
       // Double-clicking Clear on desktop must not shift Search under the pointer or steal focus.
       if (scheme === 'dark') {
         const before = await page.evaluate(() => {
@@ -1776,6 +1802,7 @@ try {
   for (const width of [390, 1440]) await checkExcerpts(width);
   await checkSorting();
   await checkYear();
+  await checkSteadyForm();
   await checkSeries();
   await checkTagsSearch();
   await checkSections();

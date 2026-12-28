@@ -71,7 +71,7 @@ try {
   await page.$eval('.post-series [rel="next"]', el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
   await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('.post-series [rel="next"]')]);
   assert.equal(page.url(), new URL(chain[1], base).href);
-  assert.match(await page.$eval('.series-heading', el => el.textContent), /Part 2 of 9/);
+  assert.match(await page.$eval('.series-heading', el => el.textContent), new RegExp(`Part 2 of ${chain.length}`));
   await page.goto(new URL('2026/11/24/image-forge.html', base).href, { waitUntil: 'domcontentloaded' });
   assert.equal((await page.$$('.post-series')).length, 0);
   console.log('PASS 320px no-JS native details and following Next; unrelated article has no series');

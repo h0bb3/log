@@ -5,8 +5,8 @@
 .search-page select { text-overflow: ellipsis; }
 .search-page #search-help { margin: .5rem 0 1.1rem; font-size: .9rem; }
 .search-controls { display: flex; flex-wrap: wrap; gap: .8rem; align-items: end; }
-/* One row of four fields, or two even rows of two. */
-.search-pair { display: flex; flex-wrap: wrap; gap: inherit; flex: 1 1 auto; max-width: 100%; }
+/* Two rows of two from the start, so nothing moves when the options arrive with the index. */
+.search-pair { display: flex; flex-wrap: wrap; gap: inherit; flex: 1 1 100%; max-width: 100%; }
 .search-field { flex: 1 1 auto; max-width: 100%; }
 .search-actions { display: flex; gap: .5rem; align-items: stretch; flex: 0 0 100%; }
 .search-actions .btn, .search-actions .search-clear { flex: 0 0 auto; }
@@ -15,6 +15,8 @@
   .search-actions { flex-wrap: wrap; }
   .search-actions .btn { flex: 1 1 auto; }
 }
+/* The longest tag and series names do not fit side by side here. */
+@container page (width < 32rem) { .search-pair:first-child .search-field { flex-basis: 100%; } }
 @container page (width < 22.5rem) { .search-pair, .search-field { flex-basis: 100%; min-width: 0; } }
 @container page (width < 16rem) { .search-actions button, .search-actions .search-clear { flex: 1 1 100%; } }
 .search-page button { min-height: 44px; justify-content: center; border: 0; cursor: pointer; }

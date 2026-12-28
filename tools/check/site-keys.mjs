@@ -76,6 +76,8 @@ async function navInfo(page) {
 }
 
 const between = [['Newer post', 'n'], ['Older post', 'p']];
+// The articles used for the image viewer are both the last part of a series.
+const lastPart = [['Newer post', 'n'], ['Previous part in series', 'p']];
 
 async function checkHelp(page, label, viewer, neighbours = []) {
   const chord = await page.evaluate(() => /Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl+K');
@@ -656,7 +658,7 @@ try {
       await page.goto(postURL);
       await page.focus('.brand');
       await page.keyboard.press('?');
-      await checkHelp(page, 'shortcuts-viewer-' + run, 'multiple', between);
+      await checkHelp(page, 'shortcuts-viewer-' + run, 'multiple', lastPart);
       if (width === 320) {
         assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '32px');
         await page.keyboard.press('End');
@@ -688,7 +690,7 @@ try {
     await page.goto(new URL('2026/12/24/two-games-i-dont-understand.html', base).href);
     assert.equal((await page.$$('.post-image-open')).length, 1);
     await page.keyboard.press('?');
-    await checkHelp(page, 'shortcuts-single', 'single', between);
+    await checkHelp(page, 'shortcuts-single', 'single', lastPart);
     await page.keyboard.press('Escape');
     await page.goto(new URL('2024/07/31/python-and-solana.html', base).href);
     await page.keyboard.press('?');
@@ -720,6 +722,9 @@ try {
       ['2026/07/19/one-week-at-full-sail.html', [nextPart, older], '2026/07/20/the-long-watch.html', '2026/05/11/the-ghost-grows-up.html'],
       ['2026/07/21/the-deep-end.html', [nextPart, previousPart], '2026/07/22/the-shallows.html', '2026/07/20/the-long-watch.html'],
       ['2026/08/15/the-sea-gets-its-close-up.html', [newer, previousPart], '2026/11/07/the-editor-retires.html', '2026/07/29/the-wind-has-an-opinion.html'],
+      // Two series side by side on the same day: p leaves the first part for the other series' last.
+      ['2026/12/23/twenty-games-for-a-decided-battle.html', [nextPart, older], '2026/12/24/two-games-i-dont-understand.html', '2026/12/23/sir-avatar.html'],
+      ['2026/12/23/sir-avatar.html', [newer, previousPart], '2026/12/23/twenty-games-for-a-decided-battle.html', '2026/12/20/local-open-source-ai-avatar.html'],
       // Both in the pager, then both only as Read next cards (also with an embedded demo).
       ['2026/11/07/the-editor-retires.html', between, '2026/11/22/noatun-sunken-gardens.html', '2026/08/15/the-sea-gets-its-close-up.html'],
       ['2025/09/15/plasma.html', between, '2025/11/15/interference.html', '2025/09/12/random-noise-wasm.html'],
