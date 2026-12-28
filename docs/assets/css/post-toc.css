@@ -1,11 +1,18 @@
 .post-toc { margin-block: .5rem 1.8rem; font: .9rem/1.5 var(--mono); }
 .post-toc details { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
 .post-toc summary { cursor: pointer; padding: .75rem 1rem; font-weight: 600; }
+.post-toc-count { color: var(--muted); font-weight: 400; }
 .post-toc nav { padding: 0 1rem .75rem; }
 .post-toc ul { margin: 0; padding-left: 1.2rem; }
 .post-toc li::marker { color: var(--muted); }
 .post-toc a { display: block; padding-block: .35rem; overflow-wrap: anywhere; }
 .post .prose :is(h2, h3) { scroll-margin-top: .5rem; }
+
+/* The bar takes its width from the padding, so marking a section moves nothing. */
+@media not all and (min-width: 87.5rem) {
+  .post-toc a { padding-left: .6rem; }
+  .post-toc a[aria-current] { padding-left: calc(.6rem - 3px); border-left: 3px solid var(--accent); color: var(--fg); font-weight: 700; }
+}
 
 /* Wide screens: the contents sit open in the left margin, clear of the
    58rem wide images, and follow the reader. */
@@ -26,6 +33,7 @@
   .post-toc details { border: 0; background: none; }
   .post-toc summary { padding: 0 0 .7rem; font: 600 .78rem/1.4 var(--mono); color: var(--muted); list-style: none; }
   .post-toc summary::-webkit-details-marker { display: none; }
+  .post-toc-count { display: none; } /* the whole list is in view */
   .post-toc summary::before { content: "❯ "; color: var(--green); }
   .post-toc nav { padding: 0; border-left: 1px solid var(--line); }
   .post-toc ul { padding-left: 0; list-style: none; }

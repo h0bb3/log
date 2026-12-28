@@ -13,7 +13,10 @@
   const used = new Set([...document.querySelectorAll('[id]')].map(el => el.id));
   const details = document.createElement('details');
   const summary = document.createElement('summary');
-  summary.textContent = 'On this page';
+  const count = document.createElement('span');
+  count.className = 'post-toc-count';
+  count.textContent = ` · ${headings.length} sections`;
+  summary.append('On this page', count);
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'On this page');
   const list = document.createElement('ul');
@@ -62,23 +65,30 @@
   host.append(details);
   host.hidden = false;
 
-  // Wide screens show the list open in the margin (CSS makes it sticky) and
-  // mark the section being read; phones keep the compact closed details.
-  let current = null, queued = false;
+  // Wide screens show the list open in the margin (CSS makes it sticky). Below
+  // that it stays a compact closed details above the text, so it is only in view
+  // before the first section. There it keeps marking the section the reader last
+  // moved down in; the way back up to the list does not count as reading.
+  let current = null, lastRead = null, lastY = 0, queued = false;
   function mark() {
     queued = false;
+    // A heading that was jumped to counts, also in a short window or with large text.
+    const landing = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) +
+      (parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0) + 2;
+    const line = Math.max(innerHeight * .3, landing);
     let active = null;
-    if (wide.matches) {
-      const line = innerHeight * .3;
-      for (const entry of entries) {
-        if (entry.heading.getBoundingClientRect().top <= line) active = entry; else break;
-      }
+    for (const entry of entries) {
+      if (entry.heading.getBoundingClientRect().top <= line) active = entry; else break;
     }
+    if (active && scrollY > lastY) lastRead = active;
+    lastY = scrollY;
+    if (!wide.matches) active ??= lastRead;
     if (active === current) return;
     current?.link.removeAttribute('aria-current');
     current = active;
     if (!active) return;
     active.link.setAttribute('aria-current', 'location');
+    if (!wide.matches) return; // The list scrolls only in the margin; never move the page.
     const link = active.link.getBoundingClientRect(), box = host.getBoundingClientRect();
     if (link.top < box.top || link.bottom > box.bottom) host.scrollTop += link.top - box.top - box.height / 3;
   }

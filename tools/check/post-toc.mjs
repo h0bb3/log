@@ -87,7 +87,143 @@ async function checkLastLine(page, selector) {
   const end = await page.$eval(selector, el => scrollY + el.getBoundingClientRect().bottom - innerHeight);
   checkLine(await scrollToY(page, Math.ceil(end)), 1);
 }
+// The marked section's ID, after pending scroll events and animation frames.
+async function marked(page) {
+  return page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const links = document.querySelectorAll('.post-toc a[aria-current]');
+    if (links.length > 1 || (links[0] && links[0].getAttribute('aria-current') !== 'location')) return 'invalid marking';
+    return links[0] ? decodeURIComponent(links[0].hash.slice(1)) : null;
+  });
+}
+const setText = async (page, percent) => {
+  const client = await page.createCDPSession();
+  await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
+};
+const scheme = (page, value) => page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
+// Colours at both edges of a table's painted background, with its content hidden.
+async function edges(page, table, left) {
+  await table.evaluate((el, left) => { el.scrollLeft = left; el.scrollIntoView({ block: 'center', behavior: 'instant' }); }, left);
+  const data = await table.screenshot({ encoding: 'base64' });
+  return page.evaluate(async data => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + data;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
+    const y = Math.floor(image.height / 2);
+    // Most a channel differs from the page background, over the shadow's 12px.
+    const differs = from => Math.max(...Array.from({ length: 12 }, (_, i) => {
+      const pixel = context.getImageData(from + i, y, 1, 1).data;
+      return Math.max(...bg.map((value, channel) => Math.abs(value - pixel[channel])));
+    }));
+    return { left: differs(1), right: differs(image.width - 13) };
+  }, data);
+}
 try {
+  for (const width of [390, 768, 1280]) {
+    const { page, errors } = await newPage(width, true, true);
+    await page.goto(real, { waitUntil: 'networkidle2' });
+    const ids = await page.$$eval('.post-toc a', links => links.map(a => decodeURIComponent(a.hash.slice(1))));
+    assert.equal(await page.$eval('.post-toc summary', el => el.textContent), `On this page · ${ids.length} sections`);
+    assert.equal(await marked(page), null, 'nothing is marked before the first section');
+    const y = await page.$$eval('.post-toc a', links => links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))).getBoundingClientRect().top + scrollY));
+    for (const i of [0, 2, 4, 3]) {
+      await scrollToY(page, y[i] - 100);
+      assert.equal(await marked(page), ids[i], `${width}px section ${i}`);
+      assert.equal(await page.$eval('.post-toc details', el => el.open), false, 'reading never opens the list');
+    }
+    // Back up at the list, passing the earlier sections: it still shows where the reader was.
+    await scrollToY(page, y[4] - 90);
+    for (const i of [3, 2, 1, 0]) { await scrollToY(page, y[i] - 100); assert.equal(await marked(page), ids[i]); }
+    await scrollToY(page, 0);
+    assert.equal(await marked(page), ids[4], 'last read section at the list');
+    await page.click('.post-toc summary');
+    for (const value of ['light', 'dark']) {
+      await scheme(page, value);
+      const look = await page.evaluate(async () => {
+        const link = document.querySelector('.post-toc a[aria-current]'), other = document.querySelector('.post-toc a:not([aria-current])');
+        await Promise.all(link.getAnimations().map(animation => animation.finished));
+        const luminance = color => {
+          const c = color.match(/[\d.]+/g).slice(0, 3).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+          return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+        };
+        const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + .05) / (lo + .05); };
+        const style = getComputedStyle(link), card = getComputedStyle(document.querySelector('.post-toc details')).backgroundColor;
+        const rect = link.getBoundingClientRect();
+        return { text: contrast(style.color, card), bar: contrast(style.borderLeftColor, card), width: style.borderLeftWidth,
+          weight: +style.fontWeight, otherWeight: +getComputedStyle(other).fontWeight, otherWidth: getComputedStyle(other).borderLeftWidth,
+          visible: rect.height > 0 && rect.left >= 0 && rect.right <= innerWidth };
+      });
+      assert(look.text >= 4.5 && look.bar >= 3 && look.width === '3px' && look.otherWidth === '0px' && look.weight > look.otherWeight && look.visible, `${value} marking: ${JSON.stringify(look)}`);
+      if (shots) await page.screenshot({ path: `${shots}/${width}-marked-${value}.png` });
+    }
+    // Moving the marking must not move the page or the open list's links.
+    const boxes = () => page.$$eval('.post-toc details, .post-toc a', els => els.map(el => { const r = el.getBoundingClientRect(); return [r.top + scrollY, r.height]; }));
+    const before = await boxes();
+    const now = await page.$$eval('.post-toc a', links => links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))).getBoundingClientRect().top + scrollY));
+    const top = (await scrollToY(page, now[1] - 100)).y;
+    assert.equal(await marked(page), ids[1]);
+    assert.equal(await page.evaluate(() => scrollY), top, 'marking does not scroll the page');
+    assert.deepEqual(await boxes(), before, 'marking does not move the list');
+    await scrollToY(page, 0);
+    await page.click(`.post-toc a[href="#${encodeURIComponent(ids[3])}"]`);
+    assert.equal(await page.$eval('.post-toc details', el => el.open), false);
+    await checkTarget(page, ids[3]);
+    assert.equal(await marked(page), ids[3], 'a chosen section is marked');
+    assert.deepEqual(errors, []);
+    console.log(`PASS ${width}px active section below 87.5rem: follows reading, kept at the list, contrast, no shift, count`);
+    await page.close();
+  }
+  {
+    // Large text in a short window: the heading lands below 30% of the height and still counts.
+    const { page, errors } = await newPage(844, true, true);
+    await setText(page, 200);
+    await page.setViewport({ width: 844, height: 390 });
+    const id = 'warm-starting-three-new-worlds-in-1800-steps-each';
+    await page.goto(real + '#' + id, { waitUntil: 'networkidle2' });
+    assert(await page.evaluate(id => document.getElementById(id).getBoundingClientRect().top > innerHeight * .3, id), 'case reaches the short-window limit');
+    assert.equal(await marked(page), id);
+    assert.deepEqual(errors, []);
+    console.log('PASS 844x390px at 200% text: a linked section is marked');
+    await page.close();
+  }
+  for (const [width, percent] of [[390, 100], [320, 100], [390, 200], [320, 200], [768, 100], [1440, 100]]) {
+    // Tables that scroll sideways have a shadow only where more columns wait.
+    const { page, errors } = await newPage(width, true, true);
+    if (percent !== 100) await setText(page, percent);
+    let wide = 0, fits = 0;
+    for (const path of [real, new URL('2026/12/23/sir-avatar.html', base).href]) {
+      await page.goto(path, { waitUntil: 'networkidle2' });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no sideways page scroll');
+      await page.addStyleTag({ content: '.prose table * { visibility: hidden !important; border-color: transparent !important; } .site-head, .back-to-top { visibility: hidden !important; }' });
+      for (const value of ['light', 'dark']) {
+        await scheme(page, value);
+        for (const table of await page.$$('.prose table')) {
+          const extra = await table.evaluate(el => el.scrollWidth - el.clientWidth);
+          const run = `${width}px ${percent}% ${value}, ${extra}px hidden`;
+          const start = await edges(page, table, 0);
+          assert(start.left <= 1, `${run}: no shadow at the start ${JSON.stringify(start)}`);
+          if (extra <= 1) { assert(start.right <= 1, `${run}: a table that fits has no shadow ${JSON.stringify(start)}`); fits++; continue; }
+          assert(extra > 45, `${run}: the case has room to scroll clear of the covers`);
+          assert(start.right >= 8, `${run}: shadow towards more columns ${JSON.stringify(start)}`);
+          const middle = await edges(page, table, extra / 2);
+          // The covers are 2.5rem and fade: only a longer scroll clears them on both sides.
+          if (extra >= 80 * percent / 100) assert(middle.left >= 5 && middle.right >= 5, `${run}: shadows on both sides ${JSON.stringify(middle)}`);
+          const end = await edges(page, table, extra);
+          assert(end.right <= 1 && end.left >= 8, `${run}: shadow only back towards the start ${JSON.stringify(end)}`);
+          wide++;
+        }
+      }
+    }
+    assert(width >= 768 ? fits : wide, 'expected table cases');
+    assert.deepEqual(errors, []);
+    console.log(`PASS ${width}px ${percent}% text: table edges, ${wide} scrolling and ${fits} fitting views, light and dark`);
+    await page.close();
+  }
   for (const width of [390, 1440]) {
     const { page, errors } = await newPage(width);
     await page.goto(new URL('toc-fixture.html', base).href, { waitUntil: 'networkidle2' });
@@ -230,6 +366,7 @@ try {
         right: toc.getBoundingClientRect().right, media: Math.min(prose.getBoundingClientRect().left, ...figures) };
     });
     assert.equal(layout.open, true);
+    assert.equal(await page.$eval('.post-toc-count', el => getComputedStyle(el).display), 'none', 'no count beside the open list');
     assert.equal(layout.position, 'sticky');
     assert(layout.right <= layout.media, `contents clear of wide media: ${JSON.stringify(layout)}`);
     const target = await page.evaluate(() => { const h = document.querySelectorAll('.prose h2')[2]; scrollTo(0, h.getBoundingClientRect().top + scrollY - 120); return h.id; });
@@ -244,9 +381,10 @@ try {
     await checkTarget(page, clickedId);
     if (shots) await page.screenshot({ path: `${shots}/1440-sidebar.png` });
     await page.setViewport({ width: 1280, height: 844 });
-    await page.waitForFunction(() => !document.querySelector('.post-toc details').open && !document.querySelector('.post-toc a[aria-current]'));
+    await page.waitForFunction(() => !document.querySelector('.post-toc details').open);
+    assert.equal(await marked(page), clickedId, 'the section stays marked in the narrow layout');
     assert.deepEqual(errors, []);
-    console.log('PASS 1440px sticky open contents in the margin, stays open on click, active section; collapses again at 1280px');
+    console.log('PASS 1440px sticky open contents in the margin, stays open on click, active section; collapses again at 1280px, still marked');
     await page.close();
   }
   for (const [id, reduced] of [['old-anchor', false], ['section-最後の節', true], ['section-räksmörgås-3', false]]) {
