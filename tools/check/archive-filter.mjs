@@ -252,6 +252,12 @@ try {
   await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await checkAnchor(reader, 'year-2021');
   await checkRows(reader, all);
+  await reader.emulateMediaType('print');
+  assert(await reader.$$eval('#archive .year', years => years.every(el => {
+    const style = getComputedStyle(el);
+    return style.animationName === 'none' && style.opacity === '1';
+  })), 'offscreen years must print even when screen animations are enabled');
+  await reader.emulateMediaType('screen');
 
   // The field keeps focus when the reader scrolls away. Returning from a tab or
   // a keyboard dialog must not pull the reader back to the filter.
