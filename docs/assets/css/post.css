@@ -23,14 +23,16 @@
 .prose th, .prose td { text-align: left; padding: .55em .8em; border-bottom: 1px solid var(--line); vertical-align: top; }
 .prose th { font: 600 .74rem var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
 /* A shadow at the edge where more columns wait. The first two layers follow the content and
-   cover the shadow at either end, so a table that fits shows none. */
+   cover the shadow at either end, so a table that fits shows none. They end where the shadow
+   does, in px at any text size: wider covers would hide it on a table with only a few
+   pixels to scroll. */
 .prose table {
   --shade: light-dark(#343b5840, #000000a6);
   background:
-    linear-gradient(to right, var(--bg) 1rem, transparent) left / 2.5rem 100%,
-    linear-gradient(to left, var(--bg) 1rem, transparent) right / 2.5rem 100%,
-    linear-gradient(to right, var(--shade), transparent) left / .75rem 100%,
-    linear-gradient(to left, var(--shade), transparent) right / .75rem 100%;
+    linear-gradient(to right, var(--bg) 12px, transparent) left / 16px 100%,
+    linear-gradient(to left, var(--bg) 12px, transparent) right / 16px 100%,
+    linear-gradient(to right, var(--shade), transparent) left / 12px 100%,
+    linear-gradient(to left, var(--shade), transparent) right / 12px 100%;
   background-repeat: no-repeat;
   background-attachment: local, local, scroll, scroll;
 }

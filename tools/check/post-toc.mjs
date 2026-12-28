@@ -13,7 +13,13 @@ const fixture = `<div id="section-räksmörgås"></div>
 <h2>最後の節</h2><p>Last section.</p><p style="min-height:900px">Tail.</p>
 <aside><h2>Aside excluded</h2></aside><h2 hidden>Hidden excluded</h2>
 <ul><li>First item.</li><li>Last line.</li></ul><script></script>`;
+// Fixed widths, because the overflow of a real table depends on the installed fonts.
+const tables = [0, 14, 300].map(extra => `<table data-extra="${extra}"><tbody><tr><td style="padding:0"><div style="width:calc(var(--box) + ${extra}px);height:80px">x</div></td></tr></tbody></table>`).join('') +
+  '<script>const fit = () => document.querySelectorAll("table").forEach(t => t.style.setProperty("--box", t.clientWidth + "px")); fit(); addEventListener("resize", fit);</script>';
+// Subsections close below their section, and enough entries to scroll the margin list.
+const nested = Array.from({ length: 30 }, (_, i) => `<h2 id="part-${i}">Part ${i}</h2><p>One line.</p><h3 id="sub-${i}">Subsection ${i}</h3><p style="min-height:500px">Text.</p>`).join('');
 const short = '<h2 id="short-anchor">Short article</h2><p>Text.</p><h3>Only two headings</h3>';
+const bodies = { 'toc-fixture': fixture, 'toc-short': short, 'toc-tables': tables, 'toc-nested': nested };
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
 const shots = process.env.TOC_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
@@ -32,8 +38,9 @@ async function newPage(width, js = true, reduced = false) {
       const body = url.pathname === '/search/issues' ? { items: [], total_count: 0, incomplete_results: false } : [];
       return request.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
     }
-    if (url.pathname.endsWith('/toc-fixture.html') || url.pathname.endsWith('/toc-short.html')) {
-      const body = url.pathname.endsWith('/toc-short.html') ? short : fixture;
+    const name = url.pathname.match(/\/(toc-\w+)\.html$/)?.[1];
+    if (name in bodies) {
+      const body = bodies[name];
       return request.respond({ status: 200, contentType: 'text/html', body: template.replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + body) });
     }
     request.continue();
@@ -132,13 +139,13 @@ try {
     assert.equal(await marked(page), null, 'nothing is marked before the first section');
     const y = await page.$$eval('.post-toc a', links => links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))).getBoundingClientRect().top + scrollY));
     for (const i of [0, 2, 4, 3]) {
-      await scrollToY(page, y[i] - 100);
+      await scrollToY(page, y[i] - 80);
       assert.equal(await marked(page), ids[i], `${width}px section ${i}`);
       assert.equal(await page.$eval('.post-toc details', el => el.open), false, 'reading never opens the list');
     }
     // Back up at the list, passing the earlier sections: it still shows where the reader was.
-    await scrollToY(page, y[4] - 90);
-    for (const i of [3, 2, 1, 0]) { await scrollToY(page, y[i] - 100); assert.equal(await marked(page), ids[i]); }
+    await scrollToY(page, y[4] - 70);
+    for (const i of [3, 2, 1, 0]) { await scrollToY(page, y[i] - 80); assert.equal(await marked(page), ids[i]); }
     await scrollToY(page, 0);
     assert.equal(await marked(page), ids[4], 'last read section at the list');
     await page.click('.post-toc summary');
@@ -165,7 +172,7 @@ try {
     const boxes = () => page.$$eval('.post-toc details, .post-toc a', els => els.map(el => { const r = el.getBoundingClientRect(); return [r.top + scrollY, r.height]; }));
     const before = await boxes();
     const now = await page.$$eval('.post-toc a', links => links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))).getBoundingClientRect().top + scrollY));
-    const top = (await scrollToY(page, now[1] - 100)).y;
+    const top = (await scrollToY(page, now[1] - 80)).y;
     assert.equal(await marked(page), ids[1]);
     assert.equal(await page.evaluate(() => scrollY), top, 'marking does not scroll the page');
     assert.deepEqual(await boxes(), before, 'marking does not move the list');
@@ -191,12 +198,56 @@ try {
     console.log('PASS 844x390px at 200% text: a linked section is marked');
     await page.close();
   }
+  {
+    // A chosen section is marked even with a subsection just below, and a resize updates the marking.
+    const { page, errors } = await newPage(390, true, true);
+    await page.goto(new URL('toc-nested.html', base).href, { waitUntil: 'networkidle2' });
+    await page.click('.post-toc summary');
+    await page.click('.post-toc a[href="#part-3"]');
+    await checkTarget(page, 'part-3');
+    assert(await page.evaluate(() => document.getElementById('sub-3').getBoundingClientRect().top < innerHeight * .3), 'the subsection is close');
+    assert.equal(await marked(page), 'part-3');
+    await scrollToY(page, 0);
+    assert.equal(await marked(page), 'part-3', 'the chosen section is kept at the list');
+    // Entering the wide layout brings the marked link into the margin list, also when the section is the same.
+    await page.setViewport({ width: 1280, height: 844 });
+    await page.goto(new URL('toc-nested.html#part-25', base).href, { waitUntil: 'networkidle2' });
+    await checkTarget(page, 'part-25');
+    assert.equal(await marked(page), 'part-25');
+    await page.setViewport({ width: 1440, height: 844 });
+    await page.waitForFunction(() => document.querySelector('.post-toc details').open);
+    await marked(page);
+    assert(await page.evaluate(() => {
+      const link = document.querySelector('.post-toc a[aria-current]').getBoundingClientRect(), box = document.querySelector('.post-toc').getBoundingClientRect();
+      return link.top >= box.top && link.bottom <= box.bottom;
+    }), 'marked link in view in the margin list');
+    // In the margin the line is 30% of the height: a lower window moves it past the subsection.
+    await page.evaluate(() => scrollBy({ top: document.getElementById('sub-20').getBoundingClientRect().top - 200, behavior: 'instant' }));
+    assert.equal(await marked(page), 'sub-20');
+    await page.setViewport({ width: 1440, height: 450 });
+    await page.waitForFunction(() => decodeURIComponent(document.querySelector('.post-toc a[aria-current]').hash) === '#part-20', { timeout: 5000 });
+    assert.deepEqual(errors, []);
+    console.log('PASS nested sections: chosen section, entering the wide layout, height-only resize');
+    await page.close();
+  }
+  for (const [width, percent] of [[320, 100], [360, 100], [390, 100], [390, 125], [320, 200]]) {
+    // The count never makes the box taller than the heading alone.
+    const { page, errors } = await newPage(width, true, true);
+    if (percent !== 100) await setText(page, percent);
+    await page.goto(new URL('toc-nested.html', base).href, { waitUntil: 'networkidle2' });
+    const height = () => page.$eval('.post-toc', el => el.getBoundingClientRect().height);
+    const withCount = await height();
+    await page.addStyleTag({ content: '.post-toc-count { display: none !important; }' });
+    assert.equal(withCount, await height(), `${width}px ${percent}%: count on the same line`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
   for (const [width, percent] of [[390, 100], [320, 100], [390, 200], [320, 200], [768, 100], [1440, 100]]) {
     // Tables that scroll sideways have a shadow only where more columns wait.
     const { page, errors } = await newPage(width, true, true);
     if (percent !== 100) await setText(page, percent);
     let wide = 0, fits = 0;
-    for (const path of [real, new URL('2026/12/23/sir-avatar.html', base).href]) {
+    for (const path of [real, new URL('2026/12/23/sir-avatar.html', base).href, new URL('toc-tables.html', base).href]) {
       await page.goto(path, { waitUntil: 'networkidle2' });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no sideways page scroll');
       await page.addStyleTag({ content: '.prose table * { visibility: hidden !important; border-color: transparent !important; } .site-head, .back-to-top { visibility: hidden !important; }' });
@@ -205,21 +256,23 @@ try {
         for (const table of await page.$$('.prose table')) {
           const extra = await table.evaluate(el => el.scrollWidth - el.clientWidth);
           const run = `${width}px ${percent}% ${value}, ${extra}px hidden`;
+          const wanted = await table.evaluate(el => el.dataset.extra);
+          if (wanted) assert(Math.abs(extra - wanted) <= 1, `${run}: fixture wanted ${wanted}`);
           const start = await edges(page, table, 0);
           assert(start.left <= 1, `${run}: no shadow at the start ${JSON.stringify(start)}`);
           if (extra <= 1) { assert(start.right <= 1, `${run}: a table that fits has no shadow ${JSON.stringify(start)}`); fits++; continue; }
-          assert(extra > 45, `${run}: the case has room to scroll clear of the covers`);
           assert(start.right >= 8, `${run}: shadow towards more columns ${JSON.stringify(start)}`);
+          // Each cover hides its 12px shadow until the table has moved that far from the end.
+          const least = extra >= 24 ? 8 : 2;
           const middle = await edges(page, table, extra / 2);
-          // The covers are 2.5rem and fade: only a longer scroll clears them on both sides.
-          if (extra >= 80 * percent / 100) assert(middle.left >= 5 && middle.right >= 5, `${run}: shadows on both sides ${JSON.stringify(middle)}`);
+          assert(extra < 12 || (middle.left >= least && middle.right >= least), `${run}: shadows on both sides ${JSON.stringify(middle)}`);
           const end = await edges(page, table, extra);
           assert(end.right <= 1 && end.left >= 8, `${run}: shadow only back towards the start ${JSON.stringify(end)}`);
           wide++;
         }
       }
     }
-    assert(width >= 768 ? fits : wide, 'expected table cases');
+    assert(fits >= 2 && wide >= 4, 'at least the fixture tables');
     assert.deepEqual(errors, []);
     console.log(`PASS ${width}px ${percent}% text: table edges, ${wide} scrolling and ${fits} fitting views, light and dark`);
     await page.close();
@@ -382,7 +435,8 @@ try {
     if (shots) await page.screenshot({ path: `${shots}/1440-sidebar.png` });
     await page.setViewport({ width: 1280, height: 844 });
     await page.waitForFunction(() => !document.querySelector('.post-toc details').open);
-    assert.equal(await marked(page), clickedId, 'the section stays marked in the narrow layout');
+    // The new width moves the text, so which section it is can differ.
+    assert((await page.$$eval('.post-toc a', links => links.map(a => decodeURIComponent(a.hash.slice(1))))).includes(await marked(page)), 'a section is marked in the narrow layout');
     assert.deepEqual(errors, []);
     console.log('PASS 1440px sticky open contents in the margin, stays open on click, active section; collapses again at 1280px, still marked');
     await page.close();

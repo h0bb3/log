@@ -69,33 +69,39 @@
   // that it stays a compact closed details above the text, so it is only in view
   // before the first section. There it keeps marking the section the reader last
   // moved down in; the way back up to the list does not count as reading.
-  let current = null, lastRead = null, lastY = 0, queued = false;
+  let current = null, lastRead = null, lastY = 0, queued = false, resized = false;
   function mark() {
     queued = false;
-    // A heading that was jumped to counts, also in a short window or with large text.
+    // Where a heading lands after a jump: a chosen section is always the marked one.
     const landing = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) +
       (parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0) + 2;
-    const line = Math.max(innerHeight * .3, landing);
+    const line = wide.matches ? Math.max(innerHeight * .3, landing) : landing;
     let active = null;
     for (const entry of entries) {
       if (entry.heading.getBoundingClientRect().top <= line) active = entry; else break;
     }
-    if (active && scrollY > lastY) lastRead = active;
+    if (active && scrollY > lastY && !resized) lastRead = active;
     lastY = scrollY;
+    resized = false;
     if (!wide.matches) active ??= lastRead;
     if (active === current) return;
     current?.link.removeAttribute('aria-current');
     current = active;
-    if (!active) return;
-    active.link.setAttribute('aria-current', 'location');
-    if (!wide.matches) return; // The list scrolls only in the margin; never move the page.
-    const link = active.link.getBoundingClientRect(), box = host.getBoundingClientRect();
+    current?.link.setAttribute('aria-current', 'location');
+    reveal();
+  }
+  // Only the margin list scrolls by itself; below 87.5rem nothing may move the page.
+  function reveal() {
+    if (!wide.matches || !current) return;
+    const link = current.link.getBoundingClientRect(), box = host.getBoundingClientRect();
     if (link.top < box.top || link.bottom > box.bottom) host.scrollTop += link.top - box.top - box.height / 3;
   }
-  function layout() { details.open = wide.matches; mark(); }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(mark); } }
+  function layout() { details.open = wide.matches; mark(); reveal(); }
   layout();
   wide.addEventListener?.('change', layout);
-  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', () => { resized = true; queue(); });
 
   // Newly assigned IDs must also work on the very first fragment navigation.
   let fragment;

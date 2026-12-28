@@ -8,6 +8,9 @@
 .post-toc a { display: block; padding-block: .35rem; overflow-wrap: anywhere; }
 .post .prose :is(h2, h3) { scroll-margin-top: .5rem; }
 
+/* On the narrowest screens and with large text the count would wrap to a second line. */
+@media (max-width: 21rem) { .post-toc-count { display: none; } }
+
 /* The bar takes its width from the padding, so marking a section moves nothing. */
 @media not all and (min-width: 87.5rem) {
   .post-toc a { padding-left: .6rem; }
