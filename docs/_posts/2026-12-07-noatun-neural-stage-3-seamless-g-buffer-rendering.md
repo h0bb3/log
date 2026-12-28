@@ -5,6 +5,7 @@ description: "Eliminating the 6.7-second window rock-swap with overlapping Multi
 date: 2026-12-07 10:00:00 +0100
 image: assets/img/noatun-g3-c6-neural.jpg
 tags: [ai, neural-rendering, diffusion, gamedev, rust, bevy, research]
+series: noatun-neural
 ---
 
 Watching back the 15-second shark clip from [Gate 2](/log/2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html) on YouTube, one bug kept catching my eye right around the **6.7-second mark**. It wasn't catastrophic — the shark stayed locked, the reef silhouette held — yet for a split second the background rocks quietly *swapped* into slightly different rocks. Once you see it, you can't unsee it.

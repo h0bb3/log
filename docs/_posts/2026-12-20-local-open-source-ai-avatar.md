@@ -4,6 +4,7 @@ title: "How we built a local open-source AI avatar"
 description: "A fully local picture-in-picture narrator built from Chatterbox, Whisper, Ditto, MediaPipe and FFmpeg — no cloud voice or video APIs, every weird failure along the way, and the five lessons that actually mattered."
 date: 2026-12-20 22:30:00 +0100
 tags: [ai, open-source, python, audio, video, ffmpeg, tools]
+series: ai-avatar
 image: assets/img/avatar-narrator-hero.jpg
 ---
 

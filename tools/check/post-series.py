@@ -34,21 +34,27 @@ cases = [
     ('2020-01-01-unrelated', {'date': '2020-01-01 12:00:00 +0000'}),
     ('2020-01-02-zulu', {'series': 'sample', 'date': '2020-01-02 12:00:00 +0000'}),
     ('2020-01-02-alpha', {'series': 'sample', 'date': '2020-01-02 12:00:00 +0000'}),
+    ('2020-01-02-between', {'series': 'other', 'date': '2020-01-02 12:00:00 +0000'}),
     ('2020-01-03-last', {'series': 'sample'}),
+    ('2020-01-03-other-last', {'series': 'other'}),
     ('2020-01-04-single', {'series': 'single'}),
     ('2020-01-05-unknown', {'series': 'unknown'}),
     ('2020-01-06-empty', {'series': ''}),
     ('2020-01-07-unpublished', {'series': 'sample', 'published': False}),
     ('2099-01-01-future', {'series': 'sample'}),
 ]
-chain = ['2020/01/01/first.html', '2020/01/02/alpha.html', '2020/01/02/zulu.html', '2020/01/03/last.html']
+# Two series whose parts alternate, also at the very same time: neither may leak into the other.
+chains = {
+    'Sample & series': ['2020/01/01/first.html', '2020/01/02/alpha.html', '2020/01/02/zulu.html', '2020/01/03/last.html'],
+    'Other': ['2020/01/02/between.html', '2020/01/03/other-last.html'],
+}
 with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
     source = Path(temporary) / 'source'
     source.mkdir()
     for folder in ['_includes', '_layouts']:
         shutil.copytree(repo / 'docs' / folder, source / folder)
     (source / '_data').mkdir()
-    (source / '_data/series.yml').write_text('sample:\n  name: "Sample & series"\nsingle:\n  name: Singleton\n')
+    (source / '_data/series.yml').write_text('sample:\n  name: "Sample & series"\nother:\n  name: Other\nsingle:\n  name: Singleton\n')
     (source / '_config.yml').write_text('url: https://h0bb3.github.io\nbaseurl: /log\ntitle: Fixture\n')
     (source / '_posts').mkdir()
     (source / '_drafts').mkdir()
@@ -60,20 +66,21 @@ with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
     for flags in [[], ['--drafts', '--future', '--unpublished']]:
         output = Path(temporary) / ('preview' if flags else 'published')
         subprocess.run([str(repo / 'tools/check/jekyll.sh'), 'build', '--source', str(source), '--destination', str(output), '--baseurl', '/log', '--disable-disk-cache', *flags], check=True)
-        for index, route in enumerate(chain):
-            page = Series()
-            page.feed((output / route).read_text())
-            assert page.present and page.details == 1, route
-            assert 'Sample & series' in page.text
-            assert f'Part {index + 1} of 4' in page.text
-            assert [link['href'] for link in page.links if 'rel' not in link] == ['/log/' + route for route in chain]
-            assert [link['href'] for link in page.links if link.get('aria-current') == 'page'] == ['/log/' + route]
-            for rel, target in [('prev', chain[index - 1] if index else None), ('next', chain[index + 1] if index + 1 < len(chain) else None)]:
-                assert [link['href'] for link in page.links if link.get('rel') == rel] == (['/log/' + target] if target else [])
-            for link in page.links:
-                assert (output / link['href'].removeprefix('/log/')).is_file(), link
+        for name, chain in chains.items():
+            for index, route in enumerate(chain):
+                page = Series()
+                page.feed((output / route).read_text())
+                assert page.present and page.details == 1, route
+                assert name in page.text
+                assert f'Part {index + 1} of {len(chain)}' in page.text
+                assert [link['href'] for link in page.links if 'rel' not in link] == ['/log/' + route for route in chain]
+                assert [link['href'] for link in page.links if link.get('aria-current') == 'page'] == ['/log/' + route]
+                for rel, target in [('prev', chain[index - 1] if index else None), ('next', chain[index + 1] if index + 1 < len(chain) else None)]:
+                    assert [link['href'] for link in page.links if link.get('rel') == rel] == (['/log/' + target] if target else [])
+                for link in page.links:
+                    assert (output / link['href'].removeprefix('/log/')).is_file(), link
         for name in ['2020/01/01/unrelated.html', '2020/01/05/unknown.html', '2020/01/06/empty.html']:
             page = Series(); page.feed((output / name).read_text()); assert not page.present
         page = Series(); page.feed((output / '2020/01/04/single.html').read_text())
         assert page.present and page.details == 0 and not page.links and 'Part 1 of 1' in page.text
-        print('PASS: chronological chain, URL ties, unrelated post, singleton, missing/unknown/empty series, baseurl, links; ' + ('draft/future/unpublished preview' if flags else 'normal publication'))
+        print('PASS: chronological chains of two interleaved series, URL ties, unrelated post, singleton, missing/unknown/empty series, baseurl, links; ' + ('draft/future/unpublished preview' if flags else 'normal publication'))

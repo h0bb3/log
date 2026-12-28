@@ -4,6 +4,7 @@ title: "Twenty games for a battle that is already decided"
 description: "Four AI models pitched five game concepts each for my space battle engine. Three models judged them with the names removed. The winners, the scores, and the reasons not to trust the scores too much."
 date: 2026-12-23 23:15:00 +0100
 tags: [ai, agents, gamedev, aigamedev, webgl]
+series: armada-games
 image: assets/img/armada-pitch-hero.jpg
 thumbnail: assets/img/armada-pitch-thumb.webp
 ---

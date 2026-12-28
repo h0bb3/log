@@ -344,6 +344,8 @@ async function checkYear() {
   }
   console.log('PASS year: options, year-only, words + tag + year, direct/unknown/invalid links, history, Clear, projects, 390/1440px');
 }
+// Registered series in _data/series.yml, in the order of the Series select.
+const registeredSeries = [['iron-tide', 'Iron Tide'], ['noatun-neural', 'Noatun Neural'], ['ai-avatar', 'Building an AI Avatar'], ['armada-games', 'Games inside Armada']];
 async function checkSeries() {
   const post = (title, date, series, tags, text, i) => ({ title, date, tags, text, description: '', url: new URL(`series-${i}.html`, base).pathname, ...(series && { series }) });
   const data = { version: 1, posts: [
@@ -362,7 +364,7 @@ async function checkSeries() {
     const { page } = test;
     await ready(page);
     assert.deepEqual(await page.$$eval('#search-series option', nodes => nodes.map(o => [o.value, o.textContent])),
-      [['', 'All series'], ['iron-tide', 'Iron Tide']]);
+      [['', 'All series'], ...registeredSeries]);
     assert.deepEqual(await labels(page), ['', '', part(3), part(2), part(1)]);
     await page.select('#search-series', 'iron-tide');
     assert.equal(new URL(page.url()).search, '?series=iron-tide');
@@ -422,9 +424,9 @@ async function checkSeries() {
     assert.equal((await titles(page)).length, 3);
     await test.context.close();
   }
-  // The published series matches the box in one of its articles, link by link and number by number.
-  {
-    const test = await open({ url: searchURL + '?series=iron-tide', width: 1440 });
+  // Each published series matches the box in one of its articles, link by link and number by number.
+  for (const [key, name] of registeredSeries) {
+    const test = await open({ url: searchURL + '?series=' + key, width: 1440 });
     const { page } = test;
     await ready(page);
     const found = await page.$$eval('#search-results li', nodes => nodes.map(li =>
@@ -435,7 +437,7 @@ async function checkSeries() {
     await page.goto(found[0][0], { waitUntil: 'domcontentloaded' });
     const box = await page.$$eval('#post-series li a', links => links.map(a => a.href));
     assert(box.length > 1);
-    assert.deepEqual(found, box.map((href, i) => [href, `Iron Tide, part ${i + 1} of ${box.length}`]));
+    assert.deepEqual(found, box.map((href, i) => [href, `${name}, part ${i + 1} of ${box.length}`]));
     await test.context.close();
   }
   console.log('PASS series: options, reading order, part numbers, words + tag + series + year + order, unknown/failed, history, Clear, article parity, 390/1440px');

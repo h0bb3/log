@@ -5,6 +5,7 @@ description: "Exporting five raw, unlit geometry buffers from a deterministic Ru
 date: 2026-12-10 15:30:00 +0100
 image: assets/img/noatun-g4-hero-split.jpg
 tags: [ai, neural-rendering, diffusion, gamedev, rust, bevy, research]
+series: noatun-neural
 ---
 
 What if a game engine stopped rendering light altogether — and swapping a single weight file completely changed the art style?

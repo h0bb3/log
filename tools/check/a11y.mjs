@@ -36,6 +36,7 @@ const pages = [
   ['long-article', '2025/09/15/plasma.html'],         // TOC and seven code blocks
   ['python-code', '2024/07/31/python-and-solana.html'], // Python Rouge blocks (.ow, inline code)
   ['iron-tide', '2026/07/21/the-deep-end.html'],      // series part
+  ['ai-avatar', '2026/12/20/local-open-source-ai-avatar.html'], // first of two parts, long series name
   ['comparison', '2026/12/10/one-engine-four-worlds.html'],  // image comparison
 ];
 const views = [[320, 100], [390, 100], [1440, 100], [320, 150], [390, 150], [320, 200], [390, 200]];

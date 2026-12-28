@@ -14,6 +14,7 @@ const shots = process.env.READ_NEXT_SCREENSHOT_DIR;
 const articles = [
   ['four-worlds', '2026/12/10/one-engine-four-worlds.html'],
   ['deep-end', '2026/07/21/the-deep-end.html'],  // Iron Tide part: its series is excluded
+  ['two-games', '2026/12/24/two-games-i-dont-understand.html'],  // its series neighbour shares every tag
   ['plasma', '2025/09/15/plasma.html'],
 ];
 const untagged = '2026/01/24/ralph-wiggum-loops.html';

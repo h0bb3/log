@@ -4,6 +4,7 @@ title: "Sir Avatar: thirty versions of my own head"
 description: "How a 3D head with my cloned voice came to life in a browser tab in 51 hours: thirty versions, most of them about the mouth, four attempts at a voice, and the question of who should be allowed to use it."
 date: 2026-12-23 15:30:00 +0100
 tags: [ai, avatar, 3d, webgpu, voice, agents, tools]
+series: ai-avatar
 image: assets/img/sir-avatar-hero.jpg
 thumbnail: assets/img/sir-avatar-thumb.webp
 ---

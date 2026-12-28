@@ -4,6 +4,7 @@ title: "I don't understand these two games my AI created. Do you?"
 description: "AI agents pitched twenty games, judged them, built two and tested them. Then I tried to play. What went wrong in the first minute, and what changed when the testers knew nothing."
 date: 2026-12-24 15:00:00 +0100
 tags: [ai, agents, gamedev, aigamedev, webgl]
+series: armada-games
 image: assets/img/two-games-hero.jpg
 thumbnail: assets/img/two-games-thumb.webp
 ---

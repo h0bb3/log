@@ -237,16 +237,16 @@ try {
     assert.equal(page.url(), projects[0][1]);
     await page.close();
   }
-  {
+  for (const [key, name] of [['iron-tide', 'Iron Tide'], ['noatun-neural', 'Noatun Neural'], ['ai-avatar', 'Building an AI Avatar'], ['armada-games', 'Games inside Armada']]) {
     const { page } = await visit('404.html', { width: 390, height: 844 });
     await open(page);
     await page.waitForSelector(option);
-    await filter(page, 'iron tide');
-    assert.match(await page.$eval(option, el => el.innerText), /^Series\s+Iron Tide\s+\d+ posts$/);
-    if (shots) await page.screenshot({ path: join(shots, 'series-390.png') });
+    await filter(page, name.toLowerCase());
+    assert.match(await page.$eval(option, el => el.innerText), new RegExp(`^Series\\s+${name}\\s+\\d+ posts$`));
+    if (shots && key === 'iron-tide') await page.screenshot({ path: join(shots, 'series-390.png') });
     const count = parseInt(await page.$eval(option + ' small', el => el.textContent));
     await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.keyboard.press('Enter')]);
-    assert.equal(page.url(), url('search.html?series=iron-tide'));
+    assert.equal(page.url(), url('search.html?series=' + key));
     await page.waitForFunction(n => document.querySelectorAll('#search-results li').length === n, {}, count);
     await page.close();
   }

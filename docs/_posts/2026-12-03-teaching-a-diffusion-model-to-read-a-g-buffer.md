@@ -3,6 +3,7 @@ layout: post
 title: "Teaching a Diffusion Model to Read a G-Buffer"
 date: 2026-12-03 10:00:00 +0100
 tags: [ai, neural-rendering, diffusion, gamedev, rust, bevy, research]
+series: noatun-neural
 ---
 
 If you've read [Noatun: six days under water](/log/2026/11/22/noatun-sunken-gardens.html) or the earlier ocean posts on this log, you already know how much blood goes into making water look believable the classical way. Spectral wave cascades, inverse FFTs, history-buffered foam, hand-tuned refraction, caustic projections, fog curves, lens-edge shading hacks — hundreds of shader passes fighting over the last twenty percent of how light behaves underwater. Every time you want a slightly richer surface, a deeper shaft of light, or a softer caustic dance across sand, you pay for it in shader complexity, art time, and frame budget.
