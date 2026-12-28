@@ -71,7 +71,8 @@
   // before the first section. There it keeps marking the section the reader last
   // moved down in; the way back up to the list does not count as reading.
   let current = null, lastRead = null, lastY = 0, queued = false, resized = false;
-  let chosen = null, chosenY = null; // a heading jumped to, until it is reached or left
+  // A heading that was jumped to is the marked one from when the scroll has settled until the reader moves on.
+  let chosen = null, chosenY = null, settling;
   function mark() {
     queued = false;
     // Where a heading lands after a jump: a chosen section is always the marked one.
@@ -82,14 +83,10 @@
     for (const entry of entries) {
       if (entry.heading.getBoundingClientRect().top <= line) active = entry; else break;
     }
-    // The last headings may not reach the line on a tall screen: at the end of the page the
-    // chosen one counts, else the last.
-    const end = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
-    if (chosen && chosen.heading.getBoundingClientRect().top <= line) chosen = null;
-    if (chosen && chosenY !== null && Math.abs(scrollY - chosenY) > 2) chosen = null;
-    if (chosen && end) chosenY ??= scrollY;
-    if (chosen && chosenY !== null) active = chosen;
-    else if (end) active = entries.at(-1);
+    // On a tall screen the last headings cannot reach the line.
+    if (scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2) active = entries.at(-1);
+    if (chosenY !== null && Math.abs(scrollY - chosenY) > 2) chosen = chosenY = null;
+    if (chosenY !== null) active = lastRead = chosen;
     if (active && scrollY > lastY && !resized) lastRead = active;
     lastY = scrollY;
     resized = false;
@@ -110,12 +107,21 @@
   function choose(heading) {
     chosen = entries.find(entry => entry.heading === heading) ?? null;
     chosenY = null;
-    queue();
+    settle();
+  }
+  function settle() {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      const top = chosen?.heading.getBoundingClientRect().top;
+      if (top >= 0 && top < innerHeight) chosenY = scrollY;
+      else chosen = null; // the jump was interrupted
+      queue();
+    }, 200);
   }
   function layout() { details.open = wide.matches; mark(); reveal(); }
   layout();
   wide.addEventListener?.('change', layout);
-  addEventListener('scroll', queue, { passive: true });
+  addEventListener('scroll', () => { queue(); if (chosen && chosenY === null) settle(); }, { passive: true });
   addEventListener('resize', () => { resized = true; queue(); });
 
   // Newly assigned IDs must also work on the very first fragment navigation.

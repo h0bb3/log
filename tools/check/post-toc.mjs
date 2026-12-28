@@ -104,6 +104,12 @@ async function marked(page) {
     return links[0] ? decodeURIComponent(links[0].hash.slice(1)) : null;
   });
 }
+// A chosen section is marked when the scroll has settled, and then stays.
+async function chosenIs(page, id, message) {
+  await new Promise(resolve => setTimeout(resolve, 350));
+  await page.waitForFunction(id => decodeURIComponent(document.querySelector('.post-toc a[aria-current]')?.hash.slice(1) || '') === id, { timeout: 5000 }, id)
+    .catch(async () => assert.equal(await marked(page), id, message));
+}
 const setText = async (page, percent) => {
   const client = await page.createCDPSession();
   await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
@@ -112,6 +118,7 @@ const scheme = (page, value) => page.emulateMediaFeatures([{ name: 'prefers-colo
 // Colours at both edges of a table's painted background, with its content hidden.
 async function edges(page, table, left) {
   await table.evaluate((el, left) => { el.scrollLeft = left; el.scrollIntoView({ block: 'center', behavior: 'instant' }); }, left);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const data = await table.screenshot({ encoding: 'base64' });
   return page.evaluate(async data => {
     const image = new Image();
@@ -241,13 +248,34 @@ try {
       await scrollToY(page, 0);
       await page.click('.post-toc summary');
       await page.click(`.post-toc a[href="#${id}"]`);
-      assert.equal(await marked(page), id, 'an unreachable chosen section');
+      await chosenIs(page, id, 'an unreachable chosen section');
+      // Comments that load make the page longer without moving the text.
+      await page.$eval('.prose', el => { el.style.paddingBottom = '300px'; });
+      await new Promise(resolve => setTimeout(resolve, 100));
+      assert.equal(await marked(page), id, 'a longer page keeps it');
+      await page.$eval('.prose', el => { el.style.paddingBottom = ''; });
       assert(await page.evaluate(id => document.getElementById(id).getBoundingClientRect().top > innerHeight * .3, id), 'the case is unreachable');
       await scrollToY(page, 0);
       assert.equal(await marked(page), id, 'kept at the list');
     }
+    // An interrupted jump is forgotten.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    await page.click('.post-toc summary');
+    await page.click('.post-toc a[href="#end-2"]');
+    await new Promise(resolve => setTimeout(resolve, 60));
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => scrollY === 0, { timeout: 5000 });
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.equal(await page.evaluate(() => scrollY), 0, 'the jump was interrupted');
     await scrollToY(page, await page.evaluate(() => document.documentElement.scrollHeight));
+    await new Promise(resolve => setTimeout(resolve, 400));
     assert.equal(await marked(page), 'end-3', 'reading to the end marks the last section');
+    // In the margin list a choice goes before the end of the page too.
+    await page.setViewport({ width: 1440, height: 1800 });
+    for (const id of ['end-1', 'end-2', 'end-3']) {
+      await page.click(`.post-toc a[href="#${id}"]`);
+      await chosenIs(page, id, 'chosen in the margin list');
+    }
     assert.deepEqual(errors, []);
     console.log('PASS 1024x1366px: sections too near the end of the page to reach the reading line');
     await page.close();
