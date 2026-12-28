@@ -40,10 +40,10 @@ global pager can omit links that the series already offers.
       {%- if series_parts.size > 1 -%}
   <div class="series-links">
         {%- if series_prev_url -%}
-    <a rel="prev" href="{{ previous_part.url | relative_url }}"><small>Previous in series</small>{{ previous_part.title | escape }}</a>
+    <a rel="prev" data-nav="prev" href="{{ previous_part.url | relative_url }}"><small>Previous in series</small>{{ previous_part.title | escape }}</a>
         {%- endif -%}
         {%- if series_next_url -%}
-    <a rel="next" href="{{ next_part.url | relative_url }}"><small>Next in series</small>{{ next_part.title | escape }}</a>
+    <a rel="next" data-nav="next" href="{{ next_part.url | relative_url }}"><small>Next in series</small>{{ next_part.title | escape }}</a>
         {%- endif -%}
   </div>
   <details>

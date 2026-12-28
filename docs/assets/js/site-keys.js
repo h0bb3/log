@@ -1,4 +1,5 @@
-// Site-wide keyboard shortcuts: / for search, r for a random post, 1-6 for navigation, ? for help.
+// Site-wide keyboard shortcuts: / for search, r for a random post, n/p for the next or
+// previous post, 1-6 for navigation, ? for help.
 (() => {
   const focusKey = 'log-focus-search';
   const focusWindowMs = 10_000;
@@ -39,6 +40,9 @@
   }
 
   const demo = document.querySelector('.render-mode-controls');
+  // The footer's own links, series first: it precedes Read next and the pager.
+  const nextLink = document.querySelector('.post-foot a[data-nav="next"]');
+  const prevLink = document.querySelector('.post-foot a[data-nav="prev"]');
   const shortcuts = setupShortcuts();
   const randomButton = document.querySelector('#archive .random-post');
   if (randomButton) {
@@ -97,6 +101,7 @@
 
     // The viewer is installed first, and only on posts with eligible images.
     const viewer = document.querySelector('dialog.post-image-viewer');
+    const inSeries = link => link.closest('.post-series');
     const dialog = document.createElement('dialog');
     dialog.className = 'shortcuts';
     dialog.setAttribute('aria-labelledby', 'shortcuts-title');
@@ -107,6 +112,8 @@
     <dl>
       <dt>Focus search</dt><dd><kbd>/</kbd></dd>
       <dt>Random post</dt><dd><kbd>r</kbd></dd>
+      ${nextLink ? `<dt>${inSeries(nextLink) ? 'Next part in series' : 'Newer post'}</dt><dd><kbd>n</kbd></dd>` : ''}
+      ${prevLink ? `<dt>${inSeries(prevLink) ? 'Previous part in series' : 'Older post'}</dt><dd><kbd>p</kbd></dd>` : ''}
       <dt>Show or hide this list</dt><dd><kbd>?</kbd></dd>
     </dl>
     <h3>Navigation</h3>
@@ -179,6 +186,12 @@
     if (!event.shiftKey && key.toLowerCase() === 'r') {
       event.preventDefault();
       randomPost();
+      return;
+    }
+    const neighbour = !event.shiftKey && { n: nextLink, p: prevLink }[key.toLowerCase()];
+    if (neighbour) {
+      event.preventDefault();
+      neighbour.click();
       return;
     }
     if (key === '?' && shortcuts) {

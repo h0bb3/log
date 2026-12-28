@@ -60,7 +60,7 @@ would repeat a card.
       {%- endunless -%}
     {%- endif -%}
     {%- capture card_image %}{% include post-image.html image=preview_image content=post.content %}{% endcapture %}
-    <a class="card" href="{{ post.url | relative_url }}">
+    <a class="card"{% if post.url == page.next.url %} data-nav="next"{% elsif post.url == page.previous.url %} data-nav="prev"{% endif %} href="{{ post.url | relative_url }}">
       <div class="thumb">{% if card_image != '' %}<img src="{{ card_image | escape }}" alt="" loading="lazy" decoding="async">{% else %}<span>h0</span>{% endif %}</div>
       <div class="card-body">
         <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>

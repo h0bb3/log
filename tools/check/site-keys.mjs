@@ -75,11 +75,13 @@ async function navInfo(page) {
   }));
 }
 
-async function checkHelp(page, label, viewer) {
+const between = [['Newer post', 'n'], ['Older post', 'p']];
+
+async function checkHelp(page, label, viewer, neighbours = []) {
   const rows = await page.$eval(help, d => [...d.querySelectorAll('dt')].map(dt =>
     [dt.innerText, [...dt.nextElementSibling.querySelectorAll('kbd')].map(k => k.innerText).join('')]));
   assert.deepEqual(rows, [
-    ['Focus search', '/'], ['Random post', 'r'], ['Show or hide this list', '?'],
+    ['Focus search', '/'], ['Random post', 'r'], ...neighbours, ['Show or hide this list', '?'],
     ['Projects', '1'], ['Archive', '2'], ['Tags', '3'], ['Search posts', '4'], ['Atom feed', '5'], ['GitHub', '6'],
     ...(viewer === 'multiple' ? [
       ['Browse images in Fit', '←→'], ['First / last image in Fit', 'HomeEnd'],
@@ -368,7 +370,7 @@ try {
     // Silent when focus is on any search filter.
     for (const sel of ['#search-tag', '#search-year', '#search-sort']) {
       await page.focus(sel);
-      for (const k of ['1', '2', '3', '4', '/', '?', 'r']) await page.keyboard.press(k);
+      for (const k of ['1', '2', '3', '4', '/', '?', 'r', 'n', 'p']) await page.keyboard.press(k);
       assert.equal(page.url(), new URL('search.html?q=noatun', base).href, `shortcuts silent in ${sel}`);
       assert.equal(await page.evaluate(s => document.activeElement?.matches(s), sel), true, `focus stays in ${sel}`);
     }
@@ -509,7 +511,7 @@ try {
     assert.equal(enteredFs, true, 'fullscreen API available');
     await page.click('#fs-test-btn');
     await page.waitForFunction(() => Boolean(document.fullscreenElement), { timeout: 5000 });
-    for (const k of ['1', '2', '3', '4', '5', '6', '/', '?', 'r']) await page.keyboard.press(k);
+    for (const k of ['1', '2', '3', '4', '5', '6', '/', '?', 'r', 'n', 'p']) await page.keyboard.press(k);
     assert.equal(await page.$eval(help, d => d.open), false, 'no help in fullscreen');
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), postURL, 'shortcuts stay silent in fullscreen');
@@ -535,7 +537,7 @@ try {
     assert.equal(page.url(), postURL, 'key 1 in open image viewer stays on article');
     assert.notEqual(await page.$eval('.post-image-status', el => el.textContent), fitStatus, 'key 1 zoomed viewer to 100%');
     // Keys 2-6 and / must stay silent while dialog is open.
-    for (const k of ['2', '3', '4', '5', '6', '/', '?', 'r']) await page.keyboard.press(k);
+    for (const k of ['2', '3', '4', '5', '6', '/', '?', 'r', 'n', 'p']) await page.keyboard.press(k);
     assert.equal(await page.$eval(help, d => d.open), false, 'no help over image viewer');
     await new Promise(r => setTimeout(r, 100));
     assert.equal(page.url(), postURL, 'keys 2-6 and / stay silent while image viewer is open');
@@ -625,7 +627,7 @@ try {
       await page.keyboard.down('?'); // holding the key must not immediately close help
       await page.keyboard.up('?');
       await checkHelp(page, 'shortcuts-' + run, false);
-      for (const k of ['/', '1', '2', '3', '4', '5', '6', 'r']) await page.keyboard.press(k);
+      for (const k of ['/', '1', '2', '3', '4', '5', '6', 'r', 'n', 'p']) await page.keyboard.press(k);
       assert.equal(page.url(), base.href, 'no navigation while reading help');
       await page.keyboard.press('?');
       await checkClosed(page, '.brand');
@@ -653,7 +655,7 @@ try {
       await page.goto(postURL);
       await page.focus('.brand');
       await page.keyboard.press('?');
-      await checkHelp(page, 'shortcuts-viewer-' + run, 'multiple');
+      await checkHelp(page, 'shortcuts-viewer-' + run, 'multiple', between);
       if (width === 320) {
         assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '32px');
         await page.keyboard.press('End');
@@ -685,7 +687,7 @@ try {
     await page.goto(new URL('2026/12/24/two-games-i-dont-understand.html', base).href);
     assert.equal((await page.$$('.post-image-open')).length, 1);
     await page.keyboard.press('?');
-    await checkHelp(page, 'shortcuts-single', 'single');
+    await checkHelp(page, 'shortcuts-single', 'single', between);
     await page.keyboard.press('Escape');
     await page.goto(new URL('2024/07/31/python-and-solana.html', base).href);
     await page.keyboard.press('?');
@@ -701,6 +703,91 @@ try {
     await page.close();
   }
   console.log('PASS single-image and text-only help, missing native dialog support and no-JS footer');
+
+  // 10. n/p follow the footer's own links: series first, then the pager or its Read next card.
+  {
+    const { page, errors } = await setupPage(browser, { width: 390, height: 844 });
+    const url = path => new URL(path, base).href;
+    const rows = () => page.$eval(help, d => [...d.querySelectorAll('dt')]
+      .map(dt => [dt.innerText, dt.nextElementSibling.innerText]).filter(([, key]) => key === 'n' || key === 'p'));
+    const nextPart = ['Next part in series', 'n'], previousPart = ['Previous part in series', 'p'];
+    const [newer, older] = between;
+    await page.goto(base.href);
+    const archive = await page.$$eval('#archive .list a', links => links.map(a => a.href));
+    const cases = [
+      // The first and last parts fall back to the global neighbour in the free direction.
+      ['2026/07/19/one-week-at-full-sail.html', [nextPart, older], '2026/07/20/the-long-watch.html', '2026/05/11/the-ghost-grows-up.html'],
+      ['2026/07/21/the-deep-end.html', [nextPart, previousPart], '2026/07/22/the-shallows.html', '2026/07/20/the-long-watch.html'],
+      ['2026/08/15/the-sea-gets-its-close-up.html', [newer, previousPart], '2026/11/07/the-editor-retires.html', '2026/07/29/the-wind-has-an-opinion.html'],
+      // Both in the pager, then both only as Read next cards (also with an embedded demo).
+      ['2026/11/07/the-editor-retires.html', between, '2026/11/22/noatun-sunken-gardens.html', '2026/08/15/the-sea-gets-its-close-up.html'],
+      ['2025/09/15/plasma.html', between, '2025/11/15/interference.html', '2025/09/12/random-noise-wasm.html'],
+      [archive[0], [older], null, archive[1]],
+      [archive.at(-1), [newer], archive.at(-2), null],
+    ];
+    for (const [path, expected, next, prev] of cases) {
+      const start = url(path);
+      for (const [key, target] of [['n', next], ['p', prev]]) {
+        await page.goto(start);
+        await page.keyboard.press('?');
+        assert.deepEqual(await rows(), expected, `help on ${path}`);
+        for (const k of ['n', 'p']) await page.keyboard.press(k);
+        await page.keyboard.press('Escape');
+        assert.equal(page.url(), start, `n/p silent while help is open on ${path}`);
+        if (target) {
+          await Promise.all([page.waitForNavigation(), page.keyboard.press(key)]);
+          assert.equal(page.url(), url(target), `${key} on ${path}`);
+        } else {
+          assert(await page.evaluate(k => document.dispatchEvent(
+            new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), key), `${key} unbound at the end of the archive`);
+          await new Promise(r => setTimeout(r, 100));
+          assert.equal(page.url(), start);
+        }
+      }
+    }
+
+    // Caps Lock works; modifiers, Shift, repeat, IME, handled events and editors do not.
+    await page.goto(postURL);
+    assert.equal(await page.evaluate(() => {
+      const send = (target, init) => target.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+      const extras = [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true },
+        { repeat: true }, { isComposing: true }, { keyCode: 229 }];
+      for (const key of ['n', 'p']) for (const extra of extras) if (!send(document, { key, ...extra })) return false;
+      for (const tag of ['input', 'textarea', 'select', 'div']) {
+        const el = document.createElement(tag);
+        if (tag === 'div') el.contentEditable = 'true';
+        document.body.append(el);
+        el.focus();
+        for (const key of ['n', 'p']) if (!send(el, { key })) return false;
+        el.remove();
+      }
+      const stop = event => event.preventDefault();
+      window.addEventListener('keydown', stop, true);
+      for (const key of ['n', 'p']) send(document, { key });
+      window.removeEventListener('keydown', stop, true);
+      return true;
+    }), true, 'guards leave n/p alone');
+    await new Promise(r => setTimeout(r, 100));
+    assert.equal(page.url(), postURL, 'guarded n/p stay on the article');
+    await Promise.all([
+      page.waitForNavigation(),
+      page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'N', bubbles: true, cancelable: true }))),
+    ]);
+    assert.equal(page.url(), url('2026/12/14/dust-protocol-afterlight.html'), 'Caps Lock n');
+
+    // Elsewhere neither key is listed or bound.
+    for (const path of ['', 'search.html', 'tags.html', '404.html']) {
+      await page.goto(url(path));
+      for (const k of ['n', 'p']) await page.keyboard.press(k);
+      await new Promise(r => setTimeout(r, 100));
+      assert.equal(page.url(), url(path), `n/p unbound on ${path || 'home'}`);
+      await page.keyboard.press('?');
+      assert.deepEqual(await rows(), [], `n/p not listed on ${path || 'home'}`);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log('PASS n/p: series, pager and Read next neighbours, archive ends, help labels and guards');
 } finally {
   await browser.close();
 }

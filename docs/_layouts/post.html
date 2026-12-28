@@ -44,8 +44,8 @@ layout: default
     {%- if pager_next -%}{%- capture pager_key %} {{ pager_next.url }} {% endcapture -%}{%- if read_next_urls contains pager_key -%}{%- assign pager_next = nil -%}{%- endif -%}{%- endif -%}
     {%- if pager_prev or pager_next %}
     <nav class="pager" aria-label="More posts">
-      {% if pager_prev %}<a class="prev" href="{{ pager_prev.url | relative_url }}"><small>Older</small>{{ pager_prev.title }}</a>{% else %}<span></span>{% endif %}
-      {% if pager_next %}<a class="next" href="{{ pager_next.url | relative_url }}"><small>Newer</small>{{ pager_next.title }}</a>{% endif %}
+      {% if pager_prev %}<a class="prev" data-nav="prev" href="{{ pager_prev.url | relative_url }}"><small>Older</small>{{ pager_prev.title }}</a>{% else %}<span></span>{% endif %}
+      {% if pager_next %}<a class="next" data-nav="next" href="{{ pager_next.url | relative_url }}"><small>Newer</small>{{ pager_next.title }}</a>{% endif %}
     </nav>
     {%- endif %}
   </footer>
