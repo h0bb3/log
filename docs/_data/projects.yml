@@ -87,7 +87,7 @@
 
 - name: Wreckwright
   kind: Game · browser
-  blurb: Smash ships and weld their parts onto yours. A card builder where every card is a spaceship you put together yourself, for a phone or a computer.
+  blurb: Smash ships and weld their parts onto yours. A card builder where every card is a spaceship you rebuild with salvaged parts, on a phone or a computer.
   url: https://h0bb3.github.io/wreckwright/
   post: /2026/12/24/two-games-i-dont-understand.html
   image: /assets/img/wreckwright-break.jpg

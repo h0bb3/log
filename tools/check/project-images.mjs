@@ -47,10 +47,15 @@ try {
       // The tiles must fill the grid exactly: no lone tile and no hole in the last row (t1445).
       const grid = await page.$eval('.bento', el => {
         const r = el.getBoundingClientRect(), css = getComputedStyle(el);
-        return { width: r.width, height: r.height, gap: parseFloat(css.columnGap), columns: css.gridTemplateColumns.split(' ').length };
+        return { left: r.left, top: r.top + scrollY, width: r.width, height: r.height, gap: parseFloat(css.columnGap), columns: css.gridTemplateColumns.split(' ').length };
       });
       const filled = before.reduce((sum, [, , w, h]) => sum + (w + grid.gap) * (h + grid.gap), 0) / ((grid.width + grid.gap) * (grid.height + grid.gap));
       assert(Math.abs(filled - 1) < .002, `${width}px ${percent}%: ${before.length} tiles fill ${(filled * 100).toFixed(1)}% of the ${grid.columns}-column grid`);
+      // The area alone would count two tiles in one cell as filling two.
+      before.forEach(([x, y, w, h], i) => {
+        assert(x >= grid.left - 1 && y >= grid.top - 1 && x + w <= grid.left + grid.width + 1 && y + h <= grid.top + grid.height + 1, `${width}px ${percent}%: tile ${i + 1} lies inside the grid`);
+        before.slice(0, i).forEach(([x2, y2, w2, h2], j) => assert(x >= x2 + w2 - 1 || x2 >= x + w - 1 || y >= y2 + h2 - 1 || y2 >= y + h - 1, `${width}px ${percent}%: tiles ${j + 1} and ${i + 1} overlap`));
+      });
     }
     if (!baseline) {
       assert.equal(await page.$$eval('.bento a', links => links.filter(link => /cliffwing|wingsuit/i.test(link.href + link.textContent)).length), 0, 'unpublished Cliffwing has no project link');

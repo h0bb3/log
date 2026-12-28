@@ -154,7 +154,7 @@ try {
     const page = await open(...size, scheme);
     await page.goto(archive);
     // Finish the page's own lazy images first: a project tile near Chromium's lazy distance
-    // would otherwise load when filtering moves the page, and look like the filter's request (t1445).
+    // would otherwise load when filtering or print layout moves the page, and look like the filter's request (t1445).
     await page.$$eval('img[loading=lazy]', images => Promise.all(images.map(img => { img.loading = 'eager'; return img.decode(); })));
     await page.waitForNetworkIdle({ idleTime: 150 });
     const start = requests.length;
