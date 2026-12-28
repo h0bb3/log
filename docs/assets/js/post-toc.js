@@ -40,6 +40,7 @@
     link.href = '#' + encodeURIComponent(heading.id);
     link.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      choose(heading);
       if (!wide.matches && details.open) {
         // Collapse first so layout settles before jumping to the heading (t1168).
         event.preventDefault();
@@ -70,6 +71,7 @@
   // before the first section. There it keeps marking the section the reader last
   // moved down in; the way back up to the list does not count as reading.
   let current = null, lastRead = null, lastY = 0, queued = false, resized = false;
+  let chosen = null, chosenY = null; // a heading jumped to, until it is reached or left
   function mark() {
     queued = false;
     // Where a heading lands after a jump: a chosen section is always the marked one.
@@ -80,6 +82,14 @@
     for (const entry of entries) {
       if (entry.heading.getBoundingClientRect().top <= line) active = entry; else break;
     }
+    // The last headings may not reach the line on a tall screen: at the end of the page the
+    // chosen one counts, else the last.
+    const end = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+    if (chosen && chosen.heading.getBoundingClientRect().top <= line) chosen = null;
+    if (chosen && chosenY !== null && Math.abs(scrollY - chosenY) > 2) chosen = null;
+    if (chosen && end) chosenY ??= scrollY;
+    if (chosen && chosenY !== null) active = chosen;
+    else if (end) active = entries.at(-1);
     if (active && scrollY > lastY && !resized) lastRead = active;
     lastY = scrollY;
     resized = false;
@@ -97,6 +107,11 @@
     if (link.top < box.top || link.bottom > box.bottom) host.scrollTop += link.top - box.top - box.height / 3;
   }
   function queue() { if (!queued) { queued = true; requestAnimationFrame(mark); } }
+  function choose(heading) {
+    chosen = entries.find(entry => entry.heading === heading) ?? null;
+    chosenY = null;
+    queue();
+  }
   function layout() { details.open = wide.matches; mark(); reveal(); }
   layout();
   wide.addEventListener?.('change', layout);
@@ -107,5 +122,6 @@
   let fragment;
   try { fragment = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   const target = headings.find(heading => heading.id === fragment);
+  if (target) choose(target);
   if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: 'instant', block: 'start' }));
 })();

@@ -19,7 +19,8 @@ const tables = [0, 14, 300].map(extra => `<table data-extra="${extra}"><tbody><t
 // Subsections close below their section, and enough entries to scroll the margin list.
 const nested = Array.from({ length: 30 }, (_, i) => `<h2 id="part-${i}">Part ${i}</h2><p>One line.</p><h3 id="sub-${i}">Subsection ${i}</h3><p style="min-height:500px">Text.</p>`).join('');
 const short = '<h2 id="short-anchor">Short article</h2><p>Text.</p><h3>Only two headings</h3>';
-const bodies = { 'toc-fixture': fixture, 'toc-short': short, 'toc-tables': tables, 'toc-nested': nested };
+const ending = '<h2 id="end-0">Start</h2><p style="min-height:2500px">Text.</p>' + [1, 2, 3].map(i => `<h2 id="end-${i}">End ${i}</h2><p>Short.</p>`).join('');
+const bodies = { 'toc-end': ending, 'toc-fixture': fixture, 'toc-short': short, 'toc-tables': tables, 'toc-nested': nested };
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });
 const shots = process.env.TOC_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
@@ -228,6 +229,27 @@ try {
     await page.waitForFunction(() => decodeURIComponent(document.querySelector('.post-toc a[aria-current]').hash) === '#part-20', { timeout: 5000 });
     assert.deepEqual(errors, []);
     console.log('PASS nested sections: chosen section, entering the wide layout, height-only resize');
+    await page.close();
+  }
+  {
+    // A tall screen cannot bring the last headings to the reading line. The chosen one is still marked.
+    const { page, errors } = await newPage(1024, true, true);
+    await page.setViewport({ width: 1024, height: 1366 });
+    await page.goto(new URL('toc-end.html', base).href, { waitUntil: 'networkidle2' });
+    await page.addStyleTag({ content: '.post-foot, .site-foot { display: none !important; }' });
+    for (const id of ['end-2', 'end-3', 'end-1']) {
+      await scrollToY(page, 0);
+      await page.click('.post-toc summary');
+      await page.click(`.post-toc a[href="#${id}"]`);
+      assert.equal(await marked(page), id, 'an unreachable chosen section');
+      assert(await page.evaluate(id => document.getElementById(id).getBoundingClientRect().top > innerHeight * .3, id), 'the case is unreachable');
+      await scrollToY(page, 0);
+      assert.equal(await marked(page), id, 'kept at the list');
+    }
+    await scrollToY(page, await page.evaluate(() => document.documentElement.scrollHeight));
+    assert.equal(await marked(page), 'end-3', 'reading to the end marks the last section');
+    assert.deepEqual(errors, []);
+    console.log('PASS 1024x1366px: sections too near the end of the page to reach the reading line');
     await page.close();
   }
   for (const [width, percent] of [[320, 100], [360, 100], [390, 100], [390, 125], [320, 200]]) {
