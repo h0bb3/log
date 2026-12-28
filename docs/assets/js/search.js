@@ -457,10 +457,10 @@ sitemap: false
         if (!post.title) throw new Error('Empty title');
         return { ...post, titleFold: fold(post.title), descriptionFold: fold(post.description), bodyFold: body.bodyFold, tagsFold: post.tags.map(fold) };
       });
-      // Same order as the series box in the article: date, then URL.
+      // Same order as the series box in the article: date, then unescaped URL.
       const used = [...seriesNames].filter(([key]) => {
         const parts = posts.filter(post => post.series === key)
-          .sort((a, b) => a.time - b.time || (a.url < b.url ? -1 : 1));
+          .sort((a, b) => a.time - b.time || (decodeURIComponent(a.url) < decodeURIComponent(b.url) ? -1 : 1));
         parts.forEach((post, i) => { post.part = i + 1; post.parts = parts.length; });
         return parts.length;
       });

@@ -349,9 +349,9 @@ async function checkSeries() {
   const data = { version: 1, posts: [
     post('Outside', '2021-03-01T12:00:00Z', '', ['project'], 'alpha outside', 9),
     post('Unregistered', '2021-02-01T12:00:00Z', 'no-such', ['project'], 'alpha', 8),
-    // Equal dates are numbered by URL, as in the article's series box.
-    post('Tie B', '2020-12-31T12:00:00Z', 'iron-tide', ['other'], 'alpha', 2),
-    post('Alpha tie A', '2020-12-31T12:00:00Z', 'iron-tide', ['project'], 'words', 1),
+    // Equal dates are numbered by unescaped URL (z before ä), as in the article's series box.
+    post('Tie B', '2020-12-31T12:00:00Z', 'iron-tide', ['other'], 'alpha', 'ä'),
+    post('Alpha tie A', '2020-12-31T12:00:00Z', 'iron-tide', ['project'], 'words', 'z'),
     post('Finale', '2021-01-01T12:00:00Z', 'iron-tide', ['project'], 'alpha at last', 0),
   ] };
   const statusText = page => page.$eval('#search-status', el => el.textContent);
@@ -363,7 +363,7 @@ async function checkSeries() {
     await ready(page);
     assert.deepEqual(await page.$$eval('#search-series option', nodes => nodes.map(o => [o.value, o.textContent])),
       [['', 'All series'], ['iron-tide', 'Iron Tide']]);
-    assert.deepEqual(await labels(page), ['', '', part(3), part(1), part(2)]);
+    assert.deepEqual(await labels(page), ['', '', part(3), part(2), part(1)]);
     await page.select('#search-series', 'iron-tide');
     assert.equal(new URL(page.url()).search, '?series=iron-tide');
     assert.deepEqual(await titles(page), ['Alpha tie A', 'Tie B', 'Finale'], 'a series alone is listed in reading order');
@@ -373,10 +373,10 @@ async function checkSeries() {
     await bounds(page);
     if (shots) await page.screenshot({ path: `${shots}/series-${width}.png`, fullPage: true });
     await page.select('#search-sort', 'newest');
-    assert.deepEqual(await titles(page), ['Finale', 'Alpha tie A', 'Tie B']);
-    assert.deepEqual(await labels(page), [part(3), part(1), part(2)]);
+    assert.deepEqual(await titles(page), ['Finale', 'Tie B', 'Alpha tie A']);
+    assert.deepEqual(await labels(page), [part(3), part(2), part(1)]);
     await page.select('#search-sort', 'oldest');
-    assert.deepEqual(await titles(page), ['Alpha tie A', 'Tie B', 'Finale']);
+    assert.deepEqual(await titles(page), ['Tie B', 'Alpha tie A', 'Finale']);
     await page.select('#search-sort', '');
     await submitQuery(page, 'alpha');
     assert.deepEqual(await titles(page), ['Alpha tie A', 'Finale', 'Tie B'], 'words sort by relevance');
