@@ -346,7 +346,7 @@ async function checkYear() {
 const registeredSeries = [['iron-tide', 'Iron Tide'], ['noatun-neural', 'Noatun Neural'], ['ai-avatar', 'Building an AI Avatar'], ['armada-games', 'Games inside Armada']];
 // The published index fills Tag, Series and Year; the form keeps its height and rows when it arrives.
 async function checkSteadyForm() {
-  for (const width of [360, 390, 600, 768, 1440]) {
+  for (const [width, font] of [[360, ''], [390, ''], [515, ''], [575, ''], [576, ''], [768, ''], [1440, ''], [390, 'monospace'], [515, 'monospace'], [576, 'monospace'], [1440, 'monospace']]) {
     const page = await browser.newPage();
     await page.setViewport({ width, height: 900 });
     await page.setRequestInterception(true);
@@ -362,15 +362,16 @@ async function checkSteadyForm() {
     }));
     await page.goto(searchURL, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !document.querySelector('#search-form').hidden);
+    if (font) await page.addStyleTag({ content: `.search-page select { font-family: ${font} !important; }` });
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.$$eval('#search-series option', nodes => nodes.length), 1);
     const before = await measure();
     release();
     await page.waitForFunction(() => document.querySelectorAll('#search-series option').length > 1);
-    assert.deepEqual(await measure(), before, `the form keeps its rows when the index arrives at ${width}px`);
+    assert.deepEqual(await measure(), before, `the form keeps its rows when the index arrives at ${width}px ${font}`);
     await page.close();
   }
-  console.log('PASS steady form: rows and height unchanged when the published index arrives, 360/390/600/768/1440px');
+  console.log('PASS steady form: rows and height unchanged when the published index arrives, 360-1440px, also in a wide font');
 }
 async function checkSeries() {
   const post = (title, date, series, tags, text, i) => ({ title, date, tags, text, description: '', url: new URL(`series-${i}.html`, base).pathname, ...(series && { series }) });
@@ -1441,6 +1442,7 @@ async function checkHighlightsAndClear() {
       const submit = document.querySelector('#search-form button[type=submit]');
       const tag = document.querySelector('#search-tag');
       const sort = document.querySelector('#search-sort');
+      const bottom = name => document.querySelector(`#search-${name}`).getBoundingClientRect().bottom;
       const markStyle = marks[0] ? getComputedStyle(marks[0]) : null;
       const clearStyle = getComputedStyle(clear);
       const markBg = markStyle ? parseRgb(markStyle.backgroundColor) : null;
@@ -1465,6 +1467,8 @@ async function checkHighlightsAndClear() {
         submitRight: sr.right,
         clearLeft: cr.left,
         tagBottom: tr.bottom,
+        seriesBottom: bottom('series'),
+        yearBottom: bottom('year'),
         sortBottom: or.bottom,
         clearBottom: cr.bottom,
         overflow: document.documentElement.scrollWidth > innerWidth,
@@ -1485,7 +1489,8 @@ async function checkHighlightsAndClear() {
       `${shot}: Clear sits beside Search`);
     if (shots) await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: width < 1000 });
     if (width === 1440) {
-      assert(view.sortBottom > view.tagBottom && view.clearTop >= view.sortBottom,
+      assert(Math.abs(view.tagBottom - view.seriesBottom) < 2 && Math.abs(view.yearBottom - view.sortBottom) < 2 &&
+        view.sortBottom > view.tagBottom && view.clearTop >= view.sortBottom,
         `${shot}: Tag and Series, Year and Order, then Search and Clear at 1440px`);
       // Double-clicking Clear on desktop must not shift Search under the pointer or steal focus.
       if (scheme === 'dark') {

@@ -15,8 +15,8 @@
   .search-actions { flex-wrap: wrap; }
   .search-actions .btn { flex: 1 1 auto; }
 }
-/* The longest tag and series names do not fit side by side here. */
-@container page (width < 32rem) { .search-pair:first-child .search-field { flex-basis: 100%; } }
+/* The longest tag and series names do not fit side by side here, up to 518px in a wide font. */
+@container page (width < 36rem) { .search-pair:first-child .search-field { flex-basis: 100%; } }
 @container page (width < 22.5rem) { .search-pair, .search-field { flex-basis: 100%; min-width: 0; } }
 @container page (width < 16rem) { .search-actions button, .search-actions .search-clear { flex: 1 1 100%; } }
 .search-page button { min-height: 44px; justify-content: center; border: 0; cursor: pointer; }
