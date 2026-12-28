@@ -72,7 +72,9 @@ async function checkAnchor(page, id) {
   await page.waitForFunction(id => {
     const target = document.getElementById(id);
     const rect = target.getBoundingClientRect();
-    return location.hash === '#' + id && rect.top >= document.querySelector('.site-head').getBoundingClientRect().bottom + 5 &&
+    // A visible year can receive native focus before hashchange restores the complete list.
+    return location.hash === '#' + id && !document.getElementById('archive-filter').value &&
+      rect.top >= document.querySelector('.site-head').getBoundingClientRect().bottom + 5 &&
       rect.bottom <= innerHeight && document.activeElement === target;
   }, { timeout: 5000 }, id);
 }
@@ -236,33 +238,39 @@ try {
   dest.searchParams.set('q', special);
   await Promise.all([page.waitForNavigation(), page.tap(link)]);
   assert.equal(page.url(), dest.href);
-  await page.waitForSelector('#search-query:enabled');
+  await page.waitForFunction(() => /^\d+ posts?\b/.test(document.getElementById('search-status').textContent));
   assert.equal(await page.$eval('#search-query', el => el.value), special);
   assert.equal(await page.$('script[src*="archive-filter.js"]'), null);
   assert.equal(requests.filter(path => path.endsWith('/search-index.json')).length, 1);
   await page.close();
   console.log('PASS direct/repeated year, full text query round trip, index only on Search');
 
-  const reader = await open(...sizes[0], 'dark');
-  await reader.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
-  await reader.goto(archive);
-  await fill(reader, 'Solana');
-  await reader.evaluate(() => { location.hash = 'year-2021'; });
-  await checkAnchor(reader, 'year-2021');
-  await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await checkAnchor(reader, 'year-2021');
-  await checkRows(reader, all);
-  await reader.emulateMediaType('print');
-  assert(await reader.$$eval('#archive .year', years => years.every(el => {
+  const animated = await open(...sizes[0], 'dark');
+  await animated.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await animated.goto(archive);
+  await fill(animated, 'Solana');
+  await animated.evaluate(() => { location.hash = 'year-2021'; });
+  await checkAnchor(animated, 'year-2021');
+  await animated.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await checkAnchor(animated, 'year-2021');
+  await checkRows(animated, all);
+  await animated.emulateMediaType('print');
+  assert(await animated.$$eval('#archive .year', years => years.every(el => {
     const style = getComputedStyle(el);
     return style.animationName === 'none' && style.opacity === '1';
   })), 'offscreen years must print even when screen animations are enabled');
-  await reader.emulateMediaType('screen');
+  await animated.close();
 
-  // The field keeps focus when the reader scrolls away. Returning from a tab or
-  // a keyboard dialog must not pull the reader back to the filter.
+  // Use a fresh view so a pending scroll after print emulation cannot change
+  // the measured reading position when focus returns from a tab or a dialog.
+  const reader = await open(...sizes[0], 'dark');
+  await reader.goto(archive);
+  await reader.focus(input);
   const position = await reader.$eval(input, el => {
-    el.focus({ preventScroll: true });
+    el.value = '20';
+    el.dispatchEvent(new Event('input'));
+    el.setSelectionRange(0, 1, 'backward');
+    document.getElementById('year-2021').scrollIntoView({ behavior: 'instant' });
     if (el.getBoundingClientRect().bottom >= 0) throw new Error('filter still in view');
     return scrollY;
   });
@@ -277,10 +285,13 @@ try {
   await reader.keyboard.down('Control');
   await reader.keyboard.press('k');
   await reader.keyboard.up('Control');
-  await reader.waitForSelector('dialog.quick-jump[open]');
+  await reader.waitForSelector('dialog.quick-jump[open] [role=option]');
   await reader.keyboard.press('Escape');
+  await reader.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert(await focused(reader));
   assert.equal(await reader.evaluate(() => scrollY), position, 'Quick jump return');
+  assert.deepEqual(await reader.$eval(input, el => [el.value, el.selectionStart, el.selectionEnd, el.selectionDirection]),
+    ['20', 0, 1, 'backward']);
   assert.deepEqual(errors, []);
   console.log('PASS animated year jump and reading position on tab and Quick jump return');
 } finally {

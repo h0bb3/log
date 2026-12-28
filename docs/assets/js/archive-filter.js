@@ -45,19 +45,23 @@
     input.focus();
   }
 
-  input.addEventListener('input', () => {
-    // Make room for Clear and the link on first input, never on tab or dialog return.
+  input.onblur = event => {
+    if (!event.relatedTarget?.closest('dialog')) return;
+    const range = [input.selectionStart, input.selectionEnd, input.selectionDirection];
+    input.addEventListener('focus', () => input.setSelectionRange(...range), { once: true });
+  };
+  input.oninput = () => {
     if (clear.hidden && input.value) bar.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     if (location.hash.startsWith('#year-')) history.replaceState(history.state, '', '#archive');
     render();
-  });
-  input.addEventListener('keydown', event => {
+  };
+  input.onkeydown = event => {
     if (event.key === 'Escape' && !event.isComposing && input.value) {
       event.preventDefault();
       reset();
     }
-  });
-  clear.addEventListener('click', reset);
+  };
+  clear.onclick = reset;
   window.addEventListener('hashchange', () => {
     const target = document.querySelector('#archive h3:target');
     if (!target || !input.value) return;
