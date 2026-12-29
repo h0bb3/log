@@ -1,5 +1,5 @@
 {
-  "commit": "d1d160872e839f7f603d6d2e657db1ff7c1544a4",
+  "commit": "fa017a61efb648f317aae00fb8f83918449ccef2",
   "base": "http://127.0.0.1:18792/log/",
   "profile": {
     "viewport": "390x844",
@@ -180,8 +180,8 @@
       "pass": ".prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 250734,
-          "budgetBytes": 255749,
+          "baselineBytes": 250930,
+          "budgetBytes": 255949,
           "media": [
             "/log/assets/img/sir-avatar-timeline-1440.webp",
             "/log/assets/img/sir-avatar-video-poster.jpg"
@@ -189,8 +189,8 @@
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 713521,
-          "budgetBytes": 727792,
+          "baselineBytes": 713717,
+          "budgetBytes": 727992,
           "media": [
             "/log/assets/img/sir-avatar-app-1080.webp",
             "/log/assets/img/sir-avatar-bugs-1080.webp",
@@ -201,6 +201,253 @@
             "/log/assets/img/sir-avatar-timeline-1440.webp",
             "/log/assets/img/sir-avatar-versions-1080.webp",
             "/log/assets/img/sir-avatar-video-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/07/19/one-week-at-full-sail.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 267446,
+          "budgetBytes": 272795,
+          "media": [
+            "/log/assets/img/irontide-daynight-poster.jpg",
+            "/log/assets/img/irontide-sailing-final-poster.jpg",
+            "/log/assets/img/irontide-shipbuilder-poster.jpg",
+            "/log/assets/img/irontide-v0-steaming-poster.jpg",
+            "/log/assets/img/irontide-voxel-orbit-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 3223154,
+          "budgetBytes": 3287618,
+          "media": [
+            "/log/assets/img/irontide-altv2-island.jpg",
+            "/log/assets/img/irontide-crew-roster.png",
+            "/log/assets/img/irontide-day1-pair.jpg",
+            "/log/assets/img/irontide-daynight-poster.jpg",
+            "/log/assets/img/irontide-dusk-lighthouse.jpg",
+            "/log/assets/img/irontide-hero-lighthouse.jpg",
+            "/log/assets/img/irontide-p12-combat.jpg",
+            "/log/assets/img/irontide-p12-sailing.jpg",
+            "/log/assets/img/irontide-port-parchment.jpg",
+            "/log/assets/img/irontide-sailing-final-poster.jpg",
+            "/log/assets/img/irontide-sailing-spray.jpg",
+            "/log/assets/img/irontide-sea-cave.jpg",
+            "/log/assets/img/irontide-shipbuilder-poster.jpg",
+            "/log/assets/img/irontide-start-menu.jpg",
+            "/log/assets/img/irontide-storm-lighthouses.jpg",
+            "/log/assets/img/irontide-sunset-underway.jpg",
+            "/log/assets/img/irontide-v0-lighthouse.jpg",
+            "/log/assets/img/irontide-v0-steaming-poster.jpg",
+            "/log/assets/img/irontide-voxel-orbit-poster.jpg",
+            "/log/assets/img/noatun-g3-c6-neural.jpg",
+            "/log/assets/img/noatun-g4-hero-split.jpg",
+            "/log/assets/img/noatun-whale.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/07/22/the-shallows.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 350974,
+          "budgetBytes": 357994,
+          "media": [
+            "/log/assets/img/irontide-w4-approach-poster.jpg",
+            "/log/assets/img/irontide-w4-steaming-poster.jpg",
+            "/log/assets/img/irontide-w4-storm-poster.jpg",
+            "/log/assets/img/irontide-w4-wake-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 684600,
+          "budgetBytes": 698292,
+          "media": [
+            "/log/assets/img/irontide-w4-approach-poster.jpg",
+            "/log/assets/img/irontide-w4-cliff.jpg",
+            "/log/assets/img/irontide-w4-shallows.jpg",
+            "/log/assets/img/irontide-w4-steaming-poster.jpg",
+            "/log/assets/img/irontide-w4-storm-poster.jpg",
+            "/log/assets/img/irontide-w4-wake-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/07/24/the-glass-falls.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 179345,
+          "budgetBytes": 182932,
+          "media": [
+            "/log/assets/img/irontide-w5-storm-video-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 537190,
+          "budgetBytes": 547934,
+          "media": [
+            "/log/assets/img/irontide-w5-foam.jpg",
+            "/log/assets/img/irontide-w5-fog.jpg",
+            "/log/assets/img/irontide-w5-lightning.jpg",
+            "/log/assets/img/irontide-w5-storm-video-poster.jpg",
+            "/log/assets/img/irontide-w5-storm.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/07/27/the-engine-room.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 478265,
+          "budgetBytes": 487831,
+          "media": [
+            "/log/assets/img/irontide-w6-approach-poster.jpg",
+            "/log/assets/img/irontide-w6-dusk-poster.jpg",
+            "/log/assets/img/irontide-w6-water.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 1170387,
+          "budgetBytes": 1193795,
+          "media": [
+            "/log/assets/img/irontide-w5-foam.jpg",
+            "/log/assets/img/irontide-w5-fog.jpg",
+            "/log/assets/img/irontide-w5-storm.jpg",
+            "/log/assets/img/irontide-w6-approach-poster.jpg",
+            "/log/assets/img/irontide-w6-clouds.jpg",
+            "/log/assets/img/irontide-w6-dusk-poster.jpg",
+            "/log/assets/img/irontide-w6-island.jpg",
+            "/log/assets/img/irontide-w6-tropical.jpg",
+            "/log/assets/img/irontide-w6-water.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/07/28/the-agent-points-the-camera.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 265186,
+          "budgetBytes": 270490,
+          "media": [
+            "/log/assets/img/irontide-trailer-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 265186,
+          "budgetBytes": 270490,
+          "media": [
+            "/log/assets/img/irontide-trailer-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/07/29/the-wind-has-an-opinion.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 316484,
+          "budgetBytes": 322814,
+          "media": [
+            "/log/assets/img/irontide-sailing-poster.jpg",
+            "/log/assets/img/irontide-sailing-vertical-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 316484,
+          "budgetBytes": 322814,
+          "media": [
+            "/log/assets/img/irontide-sailing-poster.jpg",
+            "/log/assets/img/irontide-sailing-vertical-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/08/15/the-sea-gets-its-close-up.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 495664,
+          "budgetBytes": 505578,
+          "media": [
+            "/log/assets/img/irontide-ocean-reel-poster.jpg",
+            "/log/assets/img/irontide-ocean-reel-vertical-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 884942,
+          "budgetBytes": 902641,
+          "media": [
+            "/log/assets/img/irontide-harpoon-rope.jpg",
+            "/log/assets/img/irontide-ocean-reel-poster.jpg",
+            "/log/assets/img/irontide-ocean-reel-vertical-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/14/dust-protocol-afterlight.html",
+      "scroll": ".prose video",
+      "pass": ".prose video, .prose img:not(.print-poster)",
+      "phases": {
+        "top": {
+          "baselineBytes": 505760,
+          "budgetBytes": 515876,
+          "media": [
+            "/log/assets/img/dust-title.jpg",
+            "/log/assets/img/dust-trailer-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "films-visible": {
+          "baselineBytes": 1836367,
+          "budgetBytes": 1873095,
+          "media": [
+            "/log/assets/img/armada-pitch-thumb.webp",
+            "/log/assets/img/dust-drive.jpg",
+            "/log/assets/img/dust-garage.jpg",
+            "/log/assets/img/dust-map.jpg",
+            "/log/assets/img/dust-night.jpg",
+            "/log/assets/img/dust-sundown.jpg",
+            "/log/assets/img/dust-title.jpg",
+            "/log/assets/img/dust-trailer-poster.jpg",
+            "/log/assets/img/dust-workshop.jpg",
+            "/log/assets/img/image-forge-3d.jpg",
+            "/log/assets/img/two-games-thumb.webp"
           ],
           "youtubeRequests": 0
         }
