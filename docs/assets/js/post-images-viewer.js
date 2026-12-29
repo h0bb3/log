@@ -174,31 +174,29 @@
     ready = false;
     updatePanState();
     document.documentElement.style.overflow = savedOverflow;
-    place = { focus: back, x: savedScroll.x, y: savedScroll.y };
     opener = null;
-    restore();
+    settle({ focus: back, x: savedScroll.x, y: savedScroll.y });
     if (traversed) return;
     // Closed by its own button or Escape: leave the entry that open() added, once.
     if (!leaving && entry()) {
       leaving = true;
       history.back();
       lost = setTimeout(recover, 1000);
-    } else if (!leaving) place = null;
+    }
   }
   // The open viewer is an entry of its own in the tab's history, so the phone's Back closes it
   // and the reader stays in the article. The entry holds two numbers: the image that opened the
   // viewer, where focus returns, and the image shown, which Forward opens again.
-  let place, back, lost, leaving = false;
+  let back, lost, leaving = false;
   const mark = (how, pair) => history[how]({ ...history.state, postImageViewer: pair }, '');
   function entry() {
     const at = history.state?.postImageViewer;
     return Array.isArray(at) && at.length === 2 && at.every(n => Number.isInteger(n) && images[n]) ? at : null;
   }
-  function restore() {
-    if (opener || !place) return;
-    if (place.focus?.isConnected && place.focus !== document.body) place.focus.focus({ preventScroll: true });
+  function settle(at) {
+    if (at.focus?.isConnected && at.focus !== document.body) at.focus.focus({ preventScroll: true });
     else document.activeElement?.blur(); // nothing had focus, and the browser may have given it to a heading
-    window.scrollTo({ left: place.x, top: place.y, behavior: 'instant' });
+    window.scrollTo({ left: at.x, top: at.y, behavior: 'instant' });
   }
   // The Back of a close never arrived: a frame in the page (a film, a player) had added a step
   // of its own and took it. No second Back, which could leave the article. The entry is made
@@ -206,7 +204,6 @@
   function recover() {
     if (!leaving) return;
     leaving = false;
-    place = null;
     if (opener) mark(entry() ? 'replaceState' : 'pushState', [images.indexOf(opener), index]);
     else if (entry()) unmark();
   }
@@ -230,16 +227,17 @@
     } else {
       if (dialog.open) dialog.close();
       cleanup(true);
-      // Two entries with one address are the viewer's own, also the one a reload or a late Back
-      // left behind: a step between them never moves the reader.
-      if (!place && same) place = { focus: document.activeElement, x: scrollX, y: scrollY };
     }
     // When the address has a fragment, the browser goes on to that heading and focuses it
-    // after this event. Put the reader back where the image is.
+    // after this event, also on a step between two entries of the same address. Those are
+    // always the viewer's own (also one that a reload or a late Back left behind), so such a
+    // step never moves the reader: what holds now is put back in the next frame. Now, not when
+    // the viewer closed, since the reader may have scrolled on while the Back was on its way.
+    if (!same) return;
+    const now = { focus: document.activeElement, x: scrollX, y: scrollY };
     requestAnimationFrame(() => {
       if (opener) window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
-      else restore();
-      place = null;
+      else settle(now);
     });
   });
   // Loaded anew on the viewer's entry (a reload): the viewer is closed, so the entry becomes an
@@ -373,7 +371,6 @@
     // Entered again by Forward, the reader may be elsewhere in the article by now: focus returns
     // to where it was, not to an image screens away.
     back = show === undefined ? opener : document.activeElement;
-    place = null;
     savedScroll = { x: scrollX, y: scrollY };
     savedOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';

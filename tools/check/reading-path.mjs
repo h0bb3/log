@@ -538,6 +538,20 @@ try {
       assert(await page.evaluate(() => document.activeElement === [...document.querySelectorAll('.prose a[href]')].at(-1)),
         `${name}: Forward and Escape after reading on return focus to where it was`);
 
+      // The Back of a close arrives a moment later. A reader who has scrolled on by then stays there.
+      await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await sleep(fragment ? 400 : 0);
+      await tap(images[0]);
+      await opened();
+      const onward = await page.evaluate(() => {
+        document.querySelector('dialog.post-image-viewer [data-action="close"]').click();
+        window.scrollBy({ top: 600, behavior: 'instant' });
+        return Math.round(scrollY);
+      });
+      await closed();
+      now = await settled();
+      assert.equal(now.y, onward, `${name}: scrolling on right after Close is not pulled back`);
+
       // A frame in the page can take the Back of a close (a film that added a step of its own).
       // The entry is then put right without a second Back, and the next image gets its own again.
       await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
