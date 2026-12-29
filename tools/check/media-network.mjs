@@ -55,6 +55,8 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass = '.
     await page.setCacheEnabled(false);
     await page.emulateNetworkConditions({ download: profile.download, upload: profile.upload, latency: profile.latency });
     await page.emulateCPUThrottling(profile.cpuSlowdown);
+    // Not the machine's own setting: reduced motion would hide a film that starts by itself.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
     const url = new URL(path, base).href;
     const origin = new URL(url).origin;
     const requests = [];
