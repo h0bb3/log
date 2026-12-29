@@ -54,6 +54,16 @@ async function open(path, { width, height, dpr, text = 100 }, { js = true, fail 
   return { page, errors, requests, broken, close: () => context.close() };
 }
 
+// naturalWidth of an image with srcset follows the descriptor, not the file: decode the file alone.
+const pixels = (page, url) => page.evaluate(async url => {
+  const image = new Image(); image.src = url; await image.decode();
+  return [image.naturalWidth, image.naturalHeight];
+}, url);
+function checkPixels([width, height], expected, [fullWidth, fullHeight], label) {
+  assert.equal(width, expected, `${label}: real width of the copy`);
+  assert(Math.abs(height - expected * fullHeight / fullWidth) < 1, `${label}: ratio of the copy, ${width}×${height}`);
+}
+
 async function checkImages({ path, images, share }, view) {
   const label = `${path} ${view.width}px DPR ${view.dpr} text ${view.text || 100}%`;
   const { page, errors, requests, close } = await open(path, view);
@@ -87,6 +97,7 @@ async function checkImages({ path, images, share }, view) {
     assert(name(data.used) === copy(file, wanted), `${label}: ${file} needs ${needed}px, got ${name(data.used)}`);
     // A copy's height is a whole pixel, so its ratio can differ from the original's by a fraction of one.
     assert(data.box.every((side, i) => Math.abs(side - reserved[i]) < .5), `${label}: ${file} moved from ${reserved} to ${data.box}`);
+    checkPixels(await pixels(page, data.used), wanted, data.declared, `${label}: ${file}`);
     assert.equal(data.lazy, 'lazy', file);
   }
   assert.deepEqual(requests.filter(file => file in images), [], `${label}: no original is fetched for the page itself`);
@@ -146,6 +157,7 @@ async function checkChoices(view) {
     const choice = await page.$eval(`.cmp button[data-key="${key}"]`, ({ dataset }) => ({ ...dataset }));
     assert.deepEqual({ ...now, used: name(now.used) }, { src: now.src, used: copy(name(choice.src), width), alt: choice.alt,
       label: choice.label, pressed: key, state: 'ready', box: first.box }, label);
+    checkPixels(await pixels(page, now.used), width, [1080, 720], `${label}: ${key}`);
     assert.equal(name(now.src), name(choice.src), label);
   }
   assert(!requests.some(file => /-face-.*\.jpg$/.test(file)), `${label}: only copies are fetched`);
