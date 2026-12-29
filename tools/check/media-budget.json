@@ -1,6 +1,6 @@
 {
-  "commit": "90262f286e996aae80cc268a244f5475c956ddc9",
-  "base": "http://127.0.0.1:18812/log/",
+  "commit": "ae4a4ab9ab369b1f5055b36b59840bc6d4f61920",
+  "base": "http://127.0.0.1:18790/log/",
   "profile": {
     "viewport": "390x844",
     "deviceScaleFactor": 3,
@@ -18,8 +18,8 @@
       "scroll": ".latest",
       "phases": {
         "top": {
-          "baselineBytes": 502503,
-          "budgetBytes": 512554,
+          "baselineBytes": 504467,
+          "budgetBytes": 514557,
           "media": [
             "/log/assets/img/projects/butterfly-hero-1440.webp",
             "/log/assets/img/projects/corecad-1368.webp",
@@ -30,8 +30,8 @@
           "youtubeRequests": 0
         },
         "cards-visible": {
-          "baselineBytes": 923330,
-          "budgetBytes": 941797,
+          "baselineBytes": 925294,
+          "budgetBytes": 943800,
           "media": [
             "/log/assets/img/projects/armada-1280.webp",
             "/log/assets/img/projects/armada-fleet-1280.webp",
@@ -58,8 +58,8 @@
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 1068221,
-          "budgetBytes": 1089586,
+          "baselineBytes": 1077555,
+          "budgetBytes": 1099107,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
@@ -72,8 +72,8 @@
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 1312967,
-          "budgetBytes": 1339227,
+          "baselineBytes": 1322301,
+          "budgetBytes": 1348748,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
@@ -94,16 +94,16 @@
       "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 189636,
-          "budgetBytes": 193429,
+          "baselineBytes": 198625,
+          "budgetBytes": 202598,
           "media": [
             "/log/assets/img/corecad-start-1080.webp"
           ],
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 222782,
-          "budgetBytes": 227238,
+          "baselineBytes": 231771,
+          "budgetBytes": 236407,
           "media": [
             "/log/assets/img/corecad-agent-at-work-1080.webp",
             "/log/assets/img/corecad-start-1080.webp"
@@ -118,16 +118,16 @@
       "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 300067,
-          "budgetBytes": 306069,
+          "baselineBytes": 309056,
+          "budgetBytes": 315238,
           "media": [
             "/log/assets/img/noatun-neural-quad-c5-1088.webp"
           ],
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 635247,
-          "budgetBytes": 647952,
+          "baselineBytes": 644236,
+          "budgetBytes": 657121,
           "media": [
             "/log/assets/img/noatun-neural-ablation-c4-1088.webp",
             "/log/assets/img/noatun-neural-cfg-c3-1088.webp",
@@ -144,16 +144,16 @@
       "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 275564,
-          "budgetBytes": 281076,
+          "baselineBytes": 284898,
+          "budgetBytes": 290596,
           "media": [
             "/log/assets/img/noatun-g3-c6-neural-1080.webp"
           ],
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 1310809,
-          "budgetBytes": 1337026,
+          "baselineBytes": 1320143,
+          "budgetBytes": 1346546,
           "media": [
             "/log/assets/img/noatun-g3-c3-gate2-1080.webp",
             "/log/assets/img/noatun-g3-c3-gate3-1080.webp",
@@ -176,16 +176,16 @@
       "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 237993,
-          "budgetBytes": 242753,
+          "baselineBytes": 246982,
+          "budgetBytes": 251922,
           "media": [
             "/log/assets/img/avatar-narrator-hero-1080.webp"
           ],
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 522017,
-          "budgetBytes": 532458,
+          "baselineBytes": 531006,
+          "budgetBytes": 541627,
           "media": [
             "/log/assets/img/avatar-bass-horn-1080.webp",
             "/log/assets/img/avatar-ditto-vs-latentsync-1080.webp",
@@ -204,8 +204,8 @@
       "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 253659,
-          "budgetBytes": 258733,
+          "baselineBytes": 262993,
+          "budgetBytes": 268253,
           "media": [
             "/log/assets/img/sir-avatar-timeline-1440.webp",
             "/log/assets/img/sir-avatar-video-poster.jpg"
@@ -213,8 +213,8 @@
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 716446,
-          "budgetBytes": 730775,
+          "baselineBytes": 725780,
+          "budgetBytes": 740296,
           "media": [
             "/log/assets/img/sir-avatar-app-1080.webp",
             "/log/assets/img/sir-avatar-bugs-1080.webp",
@@ -236,14 +236,14 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 166335,
-          "budgetBytes": 169662,
+          "baselineBytes": 175324,
+          "budgetBytes": 178831,
           "media": [],
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 1342055,
-          "budgetBytes": 1368897,
+          "baselineBytes": 1351044,
+          "budgetBytes": 1378065,
           "media": [
             "/log/assets/img/irontide-altv2-island-1080.webp",
             "/log/assets/img/irontide-crew-roster-780.webp",
@@ -275,8 +275,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 353141,
-          "budgetBytes": 360204,
+          "baselineBytes": 362130,
+          "budgetBytes": 369373,
           "media": [
             "/log/assets/img/irontide-w4-approach-poster.jpg",
             "/log/assets/img/irontide-w4-steaming-poster.jpg",
@@ -286,8 +286,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 686767,
-          "budgetBytes": 700503,
+          "baselineBytes": 695756,
+          "budgetBytes": 709672,
           "media": [
             "/log/assets/img/irontide-w4-approach-poster.jpg",
             "/log/assets/img/irontide-w4-cliff.jpg",
@@ -306,16 +306,16 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 181512,
-          "budgetBytes": 185143,
+          "baselineBytes": 190501,
+          "budgetBytes": 194312,
           "media": [
             "/log/assets/img/irontide-w5-storm-video-poster.jpg"
           ],
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 539357,
-          "budgetBytes": 550145,
+          "baselineBytes": 548346,
+          "budgetBytes": 559313,
           "media": [
             "/log/assets/img/irontide-w5-foam.jpg",
             "/log/assets/img/irontide-w5-fog.jpg",
@@ -333,8 +333,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 480432,
-          "budgetBytes": 490041,
+          "baselineBytes": 489326,
+          "budgetBytes": 499113,
           "media": [
             "/log/assets/img/irontide-w6-approach-poster.jpg",
             "/log/assets/img/irontide-w6-dusk-poster.jpg",
@@ -343,8 +343,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 1172554,
-          "budgetBytes": 1196006,
+          "baselineBytes": 1181448,
+          "budgetBytes": 1205077,
           "media": [
             "/log/assets/img/irontide-w5-foam.jpg",
             "/log/assets/img/irontide-w5-fog.jpg",
@@ -366,16 +366,16 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 267353,
-          "budgetBytes": 272701,
+          "baselineBytes": 276342,
+          "budgetBytes": 281869,
           "media": [
             "/log/assets/img/irontide-trailer-poster.jpg"
           ],
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 267353,
-          "budgetBytes": 272701,
+          "baselineBytes": 276342,
+          "budgetBytes": 281869,
           "media": [
             "/log/assets/img/irontide-trailer-poster.jpg"
           ],
@@ -389,8 +389,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 318651,
-          "budgetBytes": 325025,
+          "baselineBytes": 327640,
+          "budgetBytes": 334193,
           "media": [
             "/log/assets/img/irontide-sailing-poster.jpg",
             "/log/assets/img/irontide-sailing-vertical-poster.jpg"
@@ -398,8 +398,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 318651,
-          "budgetBytes": 325025,
+          "baselineBytes": 327640,
+          "budgetBytes": 334193,
           "media": [
             "/log/assets/img/irontide-sailing-poster.jpg",
             "/log/assets/img/irontide-sailing-vertical-poster.jpg"
@@ -414,8 +414,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 497831,
-          "budgetBytes": 507788,
+          "baselineBytes": 506820,
+          "budgetBytes": 516957,
           "media": [
             "/log/assets/img/irontide-ocean-reel-poster.jpg",
             "/log/assets/img/irontide-ocean-reel-vertical-poster.jpg"
@@ -423,8 +423,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 887109,
-          "budgetBytes": 904852,
+          "baselineBytes": 896098,
+          "budgetBytes": 914020,
           "media": [
             "/log/assets/img/irontide-harpoon-rope.jpg",
             "/log/assets/img/irontide-ocean-reel-poster.jpg",
@@ -440,8 +440,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 507927,
-          "budgetBytes": 518086,
+          "baselineBytes": 516916,
+          "budgetBytes": 527255,
           "media": [
             "/log/assets/img/dust-title.jpg",
             "/log/assets/img/dust-trailer-poster.jpg"
@@ -449,8 +449,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 1685496,
-          "budgetBytes": 1719206,
+          "baselineBytes": 1694485,
+          "budgetBytes": 1728375,
           "media": [
             "/log/assets/img/dust-drive.jpg",
             "/log/assets/img/dust-garage.jpg",
