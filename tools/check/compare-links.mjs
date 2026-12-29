@@ -202,6 +202,28 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
           await page.waitForFunction(index => document.querySelectorAll('.cmp-link-status')[index].textContent === 'link copied ✓', {}, index);
           assert(await page.$$eval('.cmp-link-manual', all => all.every(label => label.hidden)), 'no manual field after success');
           if (screenshots && pct === positions[0]) await page.screenshot({ path: resolve(screenshots, `copied-${type}-${viewport.width}.png`) });
+          if (viewport.hasTouch && pct === positions[0]) {
+            const button = (await page.$$('.cmp-link'))[index];
+            assert.equal(await button.evaluate(async link => {
+              await Promise.all(link.getAnimations().map(animation => animation.finished));
+              return getComputedStyle(link).borderTopColor;
+            }), 'rgba(0, 0, 0, 0)', 'no lingering hover border on touchscreens');
+            await button.evaluate(link => link.scrollIntoView({ block: 'center', behavior: 'instant' }));
+            await page.keyboard.press('Tab');
+            await page.keyboard.down('Shift'); await page.keyboard.press('Tab'); await page.keyboard.up('Shift');
+            assert(await button.evaluate(link => {
+              const style = getComputedStyle(link), box = link.getBoundingClientRect();
+              const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+              return link.matches(':focus-visible') && ring > 0 &&
+                [...link.closest('.cmp-bar').querySelectorAll('button[data-src]')].every(tab => {
+                  const r = tab.getBoundingClientRect();
+                  if (r.right <= box.left - ring || r.left >= box.right + ring) return true;
+                  const x = (Math.max(r.left, box.left) + Math.min(r.right, box.right)) / 2;
+                  return r.bottom <= box.top - ring && document.elementFromPoint(x, r.bottom - 1) !== link;
+                });
+            }), `${type}: focus ring and touch target clear the choices`);
+            if (screenshots) await page.screenshot({ path: resolve(screenshots, `focus-${type}-${viewport.width}.png`) });
+          }
           await restored(url, viewport, expected, index);
         }
         assert.deepEqual(page.errors, []);
@@ -265,8 +287,16 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
       await slide(page, 1, 37, viewport);
       await copy(page, 1, 'touch');
       assert.match(await copiedURL(page), /#compare=shark-c5&left=stylized&right=ink&pos=37$/);
-      const box = await (await page.$$('.cmp .cmp-link'))[1].boundingBox();
-      assert(box.height >= 44, 'touch target is at least 44 px high');
+      const height = await page.$$eval('.cmp-link', links => {
+        const button = links[1], rect = button.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        let pixels = 0;
+        for (let y = Math.floor(rect.top) - 12; y < rect.bottom + 12; y++) {
+          if (document.elementFromPoint(x, y) === button) pixels++;
+        }
+        return pixels;
+      });
+      assert(height >= 44, `touch target is at least 44 px high (got ${height})`);
     } finally { await page.close(); }
   });
 

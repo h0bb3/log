@@ -35,11 +35,14 @@
 .cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-tools { justify-content: space-between; margin-left: 0; }
 .cmp-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .6rem; margin-left: auto; }
 .cmp-tabs > .cmp-share { flex: 1 0 auto; }
-.prose .cmp-share .cmp-link {
+/* Outrank the generic button hover in post.css on touchscreens. */
+.prose .cmp-share button.cmp-link:not(:disabled) {
   margin: 0 0 0 auto; padding: .3rem .5rem; border: 1px solid transparent; border-radius: 5px; background: none;
   color: var(--muted); font: 500 .74rem/1.2 var(--mono); letter-spacing: .02em; transition: color .2s, border-color .2s;
 }
-.prose .cmp-share .cmp-link:hover { color: var(--cyan); border-color: var(--line); }
+@media (hover: hover) {
+  .prose .cmp-share button.cmp-link:not(:disabled):hover { color: var(--cyan); border-color: var(--line); }
+}
 .prose .cmp-share .cmp-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cmp-link-status { color: var(--green); font: 500 .74rem/1.2 var(--mono); }
 .cmp-link-status:empty { display: none; }
@@ -52,8 +55,12 @@
 }
 .cmp-link-manual input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 37.5rem) { .cmp-tools:not(:has(.cmp-share)) { display: none; } }
-/* A 44 px target that overlaps the row gaps instead of making the row taller. */
-@media (pointer: coarse) { .prose .cmp-share .cmp-link { min-height: 44px; margin-block: -.45rem; } }
+/* Keep the default row height and draw focus on the compact button. The dual layout
+   has only 43.2px between the choices and image, so extend over the image edge. */
+@media (pointer: coarse) {
+  .prose .cmp-share .cmp-link { position: relative; z-index: 1; min-height: calc(44px - .9rem); }
+  .cmp-link::after { content: ""; position: absolute; inset: -.3rem -1px auto; height: 44px; }
+}
 .cmp-stage {
   position: relative; overflow: hidden; border-radius: var(--r);
   box-shadow: var(--shadow-lg); outline: 1px solid var(--line);
