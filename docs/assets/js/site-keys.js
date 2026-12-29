@@ -4,12 +4,18 @@
   const input = find('#search-query');
   const focusKey = 'log-focus-search';
   const canFocus = () => input && !input.disabled && !input.closest('[hidden]');
+  let age = NaN;
   try {
-    const age = Date.now() - Number(sessionStorage.getItem(focusKey));
+    age = Date.now() - Number(sessionStorage.getItem(focusKey));
     if (input || age >= 10000 || !Number.isFinite(age)) sessionStorage.removeItem(focusKey);
-    if (canFocus() && age >= 0 && age < 10000 &&
-        [null, document.body, document.documentElement].includes(document.activeElement)) input.focus();
   } catch {}
+  // With a keyboard at hand the reader starts typing on arrival: without focus the first
+  // r, n or p was a shortcut and left the page. A touch screen would only raise its keyboard.
+  // No scrolling for it: a reader coming back to a long list keeps the place.
+  if (canFocus() && [null, document.body, document.documentElement].includes(document.activeElement)) {
+    if (age >= 0 && age < 10000) input.focus();
+    else if (!matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
+  }
 
   function isEditable(el) {
     return el instanceof Element && (el.isContentEditable || el.closest(

@@ -34,6 +34,9 @@ section without duplicating body text.{%- endcomment -%}
       {%- assign search_ignored = '/' | append: search_tag -%}{{- ' ' -}}
     {%- elsif search_tag == 'figure' and search_markup contains 'cmp' -%}
       {%- assign search_ignored = '/figure' -%}{{- ' ' -}}
+    {%- elsif search_markup contains 'youtube-play"' or search_markup contains 'youtube-fallback"' -%}
+      {%- comment -%}The player's two «Watch on YouTube» labels; the film's title in its print link stays.{%- endcomment -%}
+      {%- assign search_ignored = '/' | append: search_tag -%}{{- ' ' -}}
     {%- elsif include.sections and search_in_heading != '' and search_tag == search_in_heading -%}
       {%- assign search_in_heading = '' -%}
       <{{- search_markup -}}><!--H0BODY-->{{- ' ' -}}{{- search_tail -}}

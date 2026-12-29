@@ -220,6 +220,9 @@ async function checkRandomPost() {
   await page.goto(archive);
   const oldest = await page.$$eval('#archive .list a', links => links.at(-1).href);
   await page.goto(new URL('search.html?year=1999', base).href, { waitUntil: 'domcontentloaded' });
+  // With a keyboard the words field has focus on arrival (t1500): r is a shortcut once focus has left it.
+  await page.waitForFunction(() => document.activeElement?.id === 'search-query');
+  await page.evaluate(() => document.activeElement.blur());
   await draw(page, 0.999999, async () => {
     await key(page);
     await key(page);
@@ -254,7 +257,11 @@ async function checkRandomStatus() {
       for (const percent of [100, 200]) {
         gate = Promise.withResolvers();
         await client.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: 13 * percent / 100 } });
-        await page.evaluate(() => window.scrollTo(0, 2 * innerHeight));
+        // Top shows after a turn back up where it lies over the text (t1500): a frame apart, or the two steps count as one.
+        await page.evaluate(() => new Promise(done => {
+          window.scrollTo({ top: 2 * innerHeight + 120, behavior: 'instant' });
+          requestAnimationFrame(() => requestAnimationFrame(() => { window.scrollTo({ top: 2 * innerHeight, behavior: 'instant' }); done(); }));
+        }));
         await page.waitForSelector('.back-to-top', { visible: true });
         await page.keyboard.press('r');
         for (const message of ['Opening', 'unavailable']) {
@@ -324,9 +331,25 @@ try {
     await page.keyboard.type('123456/?r');
     assert.equal(page.url(), new URL('search.html', base).href, 'typing 123456/? in search input stays on search.html');
     assert.equal(await page.$eval('#search-query', el => el.value), '123456/?r', 'typed characters reach input verbatim');
-    // Reloading search.html must not re-steal focus (one-shot sessionStorage flag).
+    // With a keyboard at hand the field is ready on every arrival (t1500), also after a reload.
     await page.reload({ waitUntil: 'networkidle2' });
-    assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'search-query', 'reload does not re-focus #search-query');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'search-query', 'reload keeps #search-query ready for typing');
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  {
+    // On a touch screen focus would raise the keyboard, so only / asks for it, once (one-shot sessionStorage flag).
+    const { page, errors } = await setupPage(browser, { width: 390, height: 844, scheme: 'dark', touch: true });
+    await page.goto(base.href, { waitUntil: 'networkidle2' });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle2' }),
+      page.keyboard.press('/'),
+    ]);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'search-query', 'touch: / focuses #search-query on arrival');
+    await page.reload({ waitUntil: 'networkidle2' });
+    assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'search-query', 'touch: reload does not re-focus #search-query');
+    await page.goto(new URL('search.html?q=noatun', base).href, { waitUntil: 'networkidle2' });
+    assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'search-query', 'touch: a plain arrival leaves the keyboard down');
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -481,7 +504,8 @@ try {
       assert.equal(page.url(), expected, `key ${key} navigates to ${expected}`);
       if (key === '4') {
         await page.waitForFunction(() => !document.getElementById('search-form')?.hidden);
-        assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'search-query', 'key 4 does not steal focus unlike /');
+        // Since t1500 every arrival with a keyboard has the field ready, not only the one by /.
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'search-query', 'key 4 arrives with the field ready for typing');
       }
     }
     // Key 6 -> GitHub (stubbed by request interceptor).

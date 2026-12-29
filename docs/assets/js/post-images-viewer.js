@@ -178,7 +178,22 @@
     opener = null;
     previous.focus({ preventScroll: true });
     window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
+    // Closed by its own button or Escape: leave the entry that open() added.
+    if (shown() !== undefined) history.back();
   }
+  // The open viewer is an entry of its own in the tab's history, so the phone's Back closes it
+  // and the reader stays in the article. The entry holds the number of the image shown.
+  function shown() {
+    const at = history.state?.postImageViewer;
+    return Number.isInteger(at) && images[at] ? at : undefined;
+  }
+  window.addEventListener('popstate', () => {
+    const at = shown();
+    if (at === undefined) { if (dialog.open) dialog.close(); cleanup(); }
+    else if (!dialog.open) open(at, true); // Forward, back into it
+  });
+  // Loaded anew on that entry (a reload, or back from a link in a caption): step out of it.
+  if (shown() !== undefined) history.back();
   function close() { dialog.close(); cleanup(); }
   function move(step) {
     select((index + step + images.length) % images.length);
@@ -298,8 +313,9 @@
     else updatePanState();
   });
 
-  function open(start) {
+  function open(start, entered) {
     if (dialog.open) return;
+    if (!entered) history.pushState({ ...history.state, postImageViewer: start }, '');
     opener = images[start];
     savedScroll = { x: scrollX, y: scrollY };
     savedOverflow = document.documentElement.style.overflow;
@@ -308,6 +324,7 @@
     dialog.showModal();
   }
   function select(next) {
+    if (shown() !== undefined && shown() !== next) history.replaceState({ ...history.state, postImageViewer: next }, '');
     stopGestures();
     const current = ++ticket;
     clearTimeout(deadline);

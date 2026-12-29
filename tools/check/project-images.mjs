@@ -61,7 +61,7 @@ try {
       assert.equal(await page.$$eval('.bento a', links => links.filter(link => /cliffwing|wingsuit/i.test(link.href + link.textContent)).length), 0, 'unpublished Cliffwing has no project link');
       const liveStat = await page.$$eval('.hero .stats li', items => {
         const item = items.find(li => {
-          const label = [...li.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+          const label = li.textContent.replace(li.querySelector('b')?.textContent || '', '').trim();
           return /^live$/i.test(label);
         });
         return item ? item.querySelector('b')?.textContent.trim() : null;

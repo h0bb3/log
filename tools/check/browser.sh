@@ -4,7 +4,7 @@
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
 # Suites: search (with tags, archive-filter and quick-jump) post-code (with post-anchors and post-copy-link)
-# post-images-viewer (with post-image-copies, post-previews, project-images, play-card and media-budget) post-toc post-series (with
+# post-images-viewer (with post-image-copies, post-previews, project-images, play-card and media-budget) post-toc (with reading-path) post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
@@ -109,7 +109,10 @@ run() {
     play-card) PLAY_CARD_SCREENSHOT_DIR="$out" node_suite play-card.mjs "$base" ;;
     media-budget) media_budget "$out" ;;
     project-images) PROJECT_SCREENSHOT_DIR="$out" node_suite project-images.mjs "$base" ;;
-    post-toc) TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" ;;
+    post-toc)  # also a reader's path through the site (t1500): tables on a phone, Top, search, home figures, Back in the viewer
+      TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" &&
+      READING_PATH_SCREENSHOT_DIR="$out/reading-path" node_suite reading-path.mjs "$base" ;;
+    reading-path) READING_PATH_SCREENSHOT_DIR="$out" node_suite reading-path.mjs "$base" ;;
     post-series)  # also Read next: both are the article footer's navigation
       python3 "$check_dir/post-series.py" &&
       python3 "$check_dir/read-next.py" &&

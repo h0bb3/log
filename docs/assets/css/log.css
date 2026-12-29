@@ -293,6 +293,12 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .stats li:nth-child(1) b { color: var(--blue); }
 .stats li:nth-child(2) b { color: var(--green); }
 .stats li:nth-child(3) b { color: var(--magenta); }
+/* The three figures are the way down the page: the newest posts lie below ten project tiles. */
+.stats a { position: relative; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); }
+.stats a::after { content: "↓" / ""; margin-left: .4rem; color: var(--faint); }
+.stats a b:last-child { margin-right: 0; }
+.stats a:hover { color: var(--fg); text-decoration-color: currentColor; }
+@media (pointer: coarse) { .stats a::before { content: ""; position: absolute; inset: -.75rem -.5rem; } }
 
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 5rem 0 1.3rem; }
 /* The hero already ends in air of its own. */

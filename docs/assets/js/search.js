@@ -495,7 +495,16 @@ sitemap: false
   }
   form.hidden = false;
   setInputs();
-  form.addEventListener('submit', event => { event.preventDefault(); apply(); });
+  // On a phone the form fills the screen and the answer to Search lands below it: bring its first
+  // line up, unless a good part already shows (a desktop window keeps its form in view). Choosing
+  // in a list moves nothing, since the next list is often chosen right after.
+  function answer() {
+    apply();
+    if (innerHeight - status.getBoundingClientRect().top >= 160) return;
+    if (matchMedia('(pointer: coarse)').matches) query.blur(); // lets the keyboard go
+    status.scrollIntoView({ block: 'start' });
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); answer(); });
   query.addEventListener('input', syncClear);
   tag.addEventListener('change', apply);
   series.addEventListener('change', apply);

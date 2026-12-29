@@ -310,6 +310,8 @@ try {
       }
       await page.goto(view.url, { waitUntil: 'networkidle2' });
       const midScroll = Math.ceil(view.height * 1.2) + 300;
+      // Up to 54rem wide it lies over the text and waits for the reader to turn back up (reading-path.mjs).
+      await scrollToInstant(page, midScroll + 80);
       await scrollToInstant(page, midScroll);
 
       const state = await buttonState(page);

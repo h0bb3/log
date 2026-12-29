@@ -10,9 +10,9 @@ layout: default
     {% assign first = site.posts | last %}
     {% assign published_projects = site.data.projects | where_exp: "project", "project.published != false" %}
     <ul class="stats">
-      <li><b>{{ site.posts | size }}</b>posts</li>
-      <li><b>{{ published_projects | size }}</b>live</li>
-      <li>since <b>{{ first.date | date: "%Y" }}</b></li>
+      <li><a href="#posts"><b>{{ site.posts | size }}</b>posts</a></li>
+      <li><a href="#projects"><b>{{ published_projects | size }}</b>live</a></li>
+      <li><a href="#year-{{ first.date | date: "%Y" }}">since <b>{{ first.date | date: "%Y" }}</b></a></li>
     </ul>
   </div>
 </section>
