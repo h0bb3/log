@@ -3,7 +3,7 @@
 // iframe, a missing measurement phase and dynamic recent-card media rules
 // (rotated card, eager leak at top, over max, stray image, unfetched card, too
 // heavy card, card from another host and no cards at all), images far apart on the
-// way (`pass`) and a film that loads on its own.
+// way (`pass`, without the changing Read next cards) and a film that loads on its own.
 // Each must give its own verdict: pass (0), over budget (1) or broken run (2).
 // No external network is used: budget runs resolve YouTube hosts to nothing.
 import assert from 'node:assert/strict';
@@ -54,7 +54,7 @@ const routes = {
     return page(fixedImg, `<img src="http://localhost:${server.address().port}/log/large.png" loading="lazy" width="10" height="10" alt="">`);
   },
   '/log/dyn-none.html': page(fixedImg),
-  '/log/pass.html': page(`${fixedImg}<p style="margin-top:9000px"><img src="stray.png" loading="lazy" width="10" height="10" alt=""></p><div style="height:9000px"></div>`),
+  '/log/pass.html': page(`${fixedImg}<p style="margin-top:9000px"><img src="stray.png" loading="lazy" width="10" height="10" alt=""></p><nav class="read-next"><img src="card.png" loading="lazy" width="10" height="10" alt=""></nav><div style="height:9000px"></div>`),
   '/log/film-eager.html': page(`${fixedImg}<video src="film.mp4" preload="auto" muted></video>`),
 };
 const files = { '/log/small.png': image(2000), '/log/card.png': image(3000), '/log/card-v2.png': image(2500),

@@ -16,7 +16,8 @@
 // measurement phase makes the run BROKEN (exit 2) instead of counting as less
 // traffic; a budget overrun exits 1.
 // A page with `pass` stops at every match before the second phase, so lazy images
-// far apart are all measured.
+// far apart are all measured. Read next is hidden there: its cards change with
+// every new post, and Chromium would fetch those near the last image.
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -55,7 +56,7 @@ const youtubeHost = /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com|google
 const blockYoutube = '--host-resolver-rules=MAP *.youtube.com ~NOTFOUND, MAP youtube.com ~NOTFOUND, '
   + 'MAP *.youtube-nocookie.com ~NOTFOUND, MAP *.ytimg.com ~NOTFOUND, MAP *.googlevideo.com ~NOTFOUND';
 
-async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass = '.bento .tile') {
+async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass) {
   const browser = await puppeteer.launch({
     executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
     args: ['--disable-audio-output', ...(judged ? [blockYoutube] : [])],
@@ -68,6 +69,11 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass = '.
     await page.emulateCPUThrottling(profile.cpuSlowdown);
     // Not the machine's own setting: reduced motion would hide a film that starts by itself.
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    if (pass) await page.evaluateOnNewDocument(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('.read-next { display: none !important; }');
+      document.adoptedStyleSheets = [sheet];
+    });
     const url = new URL(path, base).href;
     const origin = new URL(url).origin;
     const requests = [];
@@ -142,7 +148,7 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass = '.
       await settle();
       phases.push(snapshot('top', await collectDynamic(dynamicSelectors.top)));
       // Pass every project tile on the way: a jump leaves those outside the lazy-loading distance unmeasured (t1464).
-      await page.$$eval(pass, async tiles => {
+      await page.$$eval(pass || '.bento .tile', async tiles => {
         for (const tile of tiles) {
           tile.scrollIntoView({ behavior: 'instant', block: 'center' });
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
