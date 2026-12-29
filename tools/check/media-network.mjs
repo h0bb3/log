@@ -36,6 +36,17 @@ const articles = [
   '2026/12/20/local-open-source-ai-avatar.html',
   '2026/12/23/sir-avatar.html',
 ].map(path => ({ path, scroll: '.prose > p > img', phase: 'images-visible', pass: '.prose > p > img, .prose .cmp' }));
+// Posts with films that start by themselves on a desktop. On this phone none may be fetched (t1486).
+const filmPosts = [
+  '2026/07/19/one-week-at-full-sail.html',
+  '2026/07/22/the-shallows.html',
+  '2026/07/24/the-glass-falls.html',
+  '2026/07/27/the-engine-room.html',
+  '2026/07/28/the-agent-points-the-camera.html',
+  '2026/07/29/the-wind-has-an-opinion.html',
+  '2026/08/15/the-sea-gets-its-close-up.html',
+  '2026/12/14/dust-protocol-afterlight.html',
+].map(path => ({ path, scroll: '.prose video', phase: 'films-visible', pass: '.prose video, .prose img:not(.print-poster)' }));
 const profile = { viewport: '390x844', deviceScaleFactor: 3, mobile: true, cache: 'cold',
   download: 200000, upload: 75000, latency: 150, cpuSlowdown: 4 };
 const youtubeHost = /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com)$/;
@@ -165,7 +176,17 @@ const defaults = [
     dynamicMedia: { 'cards-visible': { selector: '.latest img', min: 1, max: 3 } } },
   ...posts.map(path => ({ path, scroll: '.youtube-preview, iframe', phase: 'video-visible' })),
   ...articles,
+  ...filmPosts,
 ];
+
+// Pages are independent browsers with their own throttling; three at a time, results in page order.
+async function measureAll(pages, run) {
+  const results = [], queue = [...pages.entries()];
+  await Promise.all([0, 1, 2].map(async () => {
+    while (queue.length) { const [index, entry] = queue.shift(); results[index] = await run(entry); }
+  }));
+  return results;
+}
 
 if (!judged) {
   for (const { path, scroll, phase, pass } of defaults.filter(entry => args.includes('--home') ? !entry.path : entry.path)) {
@@ -180,11 +201,10 @@ if (!judged) {
   let commit = process.env.MEDIA_BUDGET_COMMIT;
   try { commit ||= execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { commit ||= 'unknown'; }
   const pages = [];
-  for (const { path, scroll, phase, dynamicMedia, pass } of defaults) {
-    const dynamicSelectors = Object.fromEntries(
-      Object.entries(dynamicMedia || {}).map(([name, config]) => [name, config.selector])
-    );
-    const result = await measure(path, scroll, phase, dynamicSelectors, pass);
+  const results = await measureAll(defaults, ({ path, scroll, phase, dynamicMedia, pass }) => measure(path, scroll, phase,
+    Object.fromEntries(Object.entries(dynamicMedia || {}).map(([name, config]) => [name, config.selector])), pass));
+  for (const [index, { path, scroll, dynamicMedia, pass }] of defaults.entries()) {
+    const result = results[index];
     const broken = result.failure || result.phases.flatMap(p => p.broken).join('; ');
     if (broken) { console.error(`BROKEN ${result.url}: ${broken}`); process.exit(2); }
     const topMedia = new Set(result.phases[0]?.media || []);
@@ -219,13 +239,12 @@ if (!judged) {
   const budget = JSON.parse(await readFile(budgetFile, 'utf8'));
   const report = { budget: budgetFile, baselineCommit: budget.commit, profile, pages: [] };
   let overruns = 0, broken = 0;
-  for (const { path, scroll, pass, phases: expected } of budget.pages) {
+  const results = await measureAll(budget.pages, ({ path, scroll, pass, phases: expected }) => measure(path, scroll, Object.keys(expected)[1],
+    Object.fromEntries(Object.entries(expected).filter(([, limits]) => limits.dynamicMedia?.selector)
+      .map(([name, limits]) => [name, limits.dynamicMedia.selector])), pass));
+  for (const [index, { phases: expected }] of budget.pages.entries()) {
     const names = Object.keys(expected);
-    const dynamicSelectors = Object.fromEntries(
-      Object.entries(expected).filter(([, limits]) => limits.dynamicMedia?.selector)
-        .map(([name, limits]) => [name, limits.dynamicMedia.selector])
-    );
-    const result = await measure(path, scroll, names[1], dynamicSelectors, pass);
+    const result = results[index];
     const entry = { url: result.url, phases: [] };
     if (result.failure) { entry.broken = [result.failure]; broken++; }
     for (const name of names) {

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Lighter WebP copies of article images (t1478): which file each screen gets, that `sizes`
 // matches the layout, that the picture keeps its box, and that the image viewer,
-// sharing and the page without JavaScript still have the originals. Also that the film
-// in the Sir Avatar post waits for Play on touch screens and starts by itself elsewhere.
+// sharing and the page without JavaScript still have the originals. Also that
+// every film waits for Play on touch screens and starts by itself elsewhere (t1486).
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -25,6 +25,10 @@ const views = [
   { width: 390, height: 844, dpr: 1 }, { width: 390, height: 844, dpr: 3 }, { width: 320, height: 568, dpr: 2, text: 200 },
   { width: 768, height: 1024, dpr: 2 }, { width: 1440, height: 900, dpr: 1 }, { width: 1440, height: 900, dpr: 2 },
 ];
+// Posts with looping films, and how many each has.
+const films = { '2026/07/19/one-week-at-full-sail.html': 5, '2026/07/22/the-shallows.html': 4, '2026/07/24/the-glass-falls.html': 1,
+  '2026/07/27/the-engine-room.html': 2, '2026/07/28/the-agent-points-the-camera.html': 1, '2026/07/29/the-wind-has-an-opinion.html': 2,
+  '2026/08/15/the-sea-gets-its-close-up.html': 2, '2026/12/14/dust-protocol-afterlight.html': 1, '2026/12/23/sir-avatar.html': 1 };
 const selector = '.prose img:not(.print-poster)';
 const name = url => new URL(url, base).pathname.split('/').pop();
 const copy = (file, width) => file.replace(/\.\w+$/, `-${width}.webp`);
@@ -166,22 +170,31 @@ async function checkChoices(view) {
   await close();
 }
 
-async function checkFilm(view, touch) {
-  const label = `film ${view.width}px ${touch ? 'touch' : 'mouse'}`;
-  const { page, errors, requests, close } = await open(posts[1].path, view, { reduced: false });
+async function checkFilms([path, count], view, touch) {
+  const label = `${path} films ${view.width}px ${touch ? 'touch' : 'mouse'}`;
+  const { page, errors, requests, close } = await open(path, view, { reduced: false });
   assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), touch, label);
-  const fetched = () => requests.some(file => file.endsWith('.mp4'));
-  const playing = () => page.waitForFunction(() => { const film = document.querySelector('.prose video'); return !film.paused && film.currentTime > 0; });
-  await page.$eval('.prose video', film => film.scrollIntoView({ behavior: 'instant', block: 'center' }));
-  if (touch) {
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    assert(!fetched() && await page.$eval('.prose video', film => film.paused && film.controls), `${label}: waits for Play`);
-    await page.$eval('.prose video', film => film.play());
+  const elements = await page.$$('.prose video[data-autoplay]');
+  assert.equal(elements.length, count, label);
+  const fetched = () => requests.filter(file => file.endsWith('.mp4'));
+  const playing = film => page.waitForFunction(film => !film.paused && film.currentTime > 0, {}, film);
+  const show = film => film.evaluate(film => film.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  for (const film of elements) {
+    await show(film);
+    if (!touch) { await playing(film); continue; }
+    await new Promise(resolve => setTimeout(resolve, 600));
+    assert(await film.evaluate(film => film.paused && film.controls && film.poster), `${label}: waits for Play with its poster`);
   }
-  await playing();
-  assert(fetched(), label);
+  if (touch) {
+    assert.deepEqual(fetched(), [], `${label}: no film before Play`);
+    const last = elements.at(-1);
+    await last.evaluate(film => film.play());
+    await playing(last);
+    assert.equal(new Set(fetched()).size, 1, `${label}: only the chosen film`);
+  }
   assert.deepEqual(errors, [], label);
-  console.log(`PASS ${label}: ${touch ? 'no film before Play, then plays' : 'starts by itself'}`);
+  if (shots) { await show(elements[0]); await page.screenshot({ path: `${shots}/film-${path.split('/').pop()}-${view.width}.png` }); }
+  console.log(`PASS ${label}: ${touch ? 'none before Play, then only that one' : 'each starts by itself'}`);
   await close();
 }
 
@@ -189,7 +202,8 @@ try {
   // Independent pages; two at a time keeps the timing of lazy loading ordinary.
   const jobs = [...posts.flatMap(post => views.map(view => () => checkImages(post, view))),
     ...[views[0], views[1], views[4]].map(view => () => checkChoices(view)),
-    () => checkFilm(views[1], true), () => checkFilm({ width: 844, height: 390, dpr: 3, touch: true }, true), () => checkFilm(views[4], false),
+    ...Object.entries(films).flatMap(post => [() => checkFilms(post, views[1], true), () => checkFilms(post, views[4], false)]),
+    () => checkFilms(Object.entries(films).at(-1), { width: 844, height: 390, dpr: 3, touch: true }, true),
     ...posts.map(post => async () => {
       const { page, close } = await open(post.path, views[1], { js: false });
       assert.equal(await page.$$eval(selector, all => all.filter(img => img.getAttribute('src') && img.srcset).length), Object.keys(post.images).length);

@@ -7,10 +7,9 @@
   const autoPaused = new WeakSet();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // data-autoplay="desktop": on phones and tablets the film waits for Play, and is not fetched before.
+  // On phones and tablets every film waits for Play, and is not fetched before.
   const touch = matchMedia('(pointer: coarse)');
-  const autoplays = video => video.hasAttribute('data-autoplay') && !reducedMotion.matches &&
-    !(video.dataset.autoplay === 'desktop' && touch.matches);
+  const autoplays = video => video.hasAttribute('data-autoplay') && !reducedMotion.matches && !touch.matches;
 
   function pause(video) {
     if (video.paused) return;
