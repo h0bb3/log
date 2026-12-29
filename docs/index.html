@@ -86,9 +86,9 @@ description: Mostly rants on software development and coding, you have been warn
   {%- assign years = site.posts | group_by_exp: "p", "p.date | date: '%Y'" -%}
   {%- if years.size > 0 -%}
   <div class="archive-filter">
-    <label for="archive-filter">Filter archive</label>
+    <label for="archive-filter">Filter</label>
     <div>
-      <input id="archive-filter" type="search" placeholder="Title or year" autocomplete="off" maxlength="200" disabled>
+      <input id="archive-filter" type="search" aria-label="Filter archive" placeholder="Title or year" autocomplete="off" maxlength="200" disabled>
       <button type="button" hidden>Clear</button>
     </div>
     <span role="status">{{ site.posts.size }} of {{ site.posts.size }} posts</span>

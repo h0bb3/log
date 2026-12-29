@@ -16,7 +16,7 @@
 
 - name: Butterfly Meadow
   kind: WebGPU · browser
-  blurb: A fantasy meadow seen through the senses of a butterfly. Scent, pheromones and UV light drawn as particles in the wind. Wind, leaves and birdsong all synthesized. One 224 KB file, everything procedural.
+  blurb: "A fantasy meadow seen through the senses of a butterfly: scent, pheromones and UV light on the wind. Fly by day or by moonlight, and watch other butterflies land. One 236 KB file, all of it procedural."
   url: https://h0bb3.github.io/butterfly-garden/
   post: /2026/12/02/butterfly-meadow.html
   image: /assets/img/butterfly-hero.jpg
@@ -45,12 +45,12 @@
 
 - name: CoreCAD
   kind: CAD · browser
-  blurb: Constraint-based 3D modelling in the browser. Sketch, constrain, extrude, fillet, then export STEP or 3MF. Every command is open to agents too.
+  blurb: CAD in the browser, for you and your agent over MCP. Constrain a sketch, move parts on their joints, make workshop drawings, and export STEP, 3MF or GLB.
   url: https://corecad.vibedit.app/
   post: /2026/12/03/corecad.html
   image: /assets/img/corecad.jpg
   image_width: 1368
-  image_height: 776
+  image_height: 770
   image_sources:
     - {path: /assets/img/projects/corecad-480.webp, width: 480}
     - {path: /assets/img/projects/corecad-960.webp, width: 960}
@@ -115,7 +115,7 @@
 
 - name: Armada Fleet
   kind: Game · browser
-  blurb: A roguelike deck builder where you draw warships, fit them with modules and fight your way past the bosses of three acts. Unlock more modules in a tech tree, or try the Daily run, which is the same for everyone.
+  blurb: A roguelike deck builder where you draw warships, fit them with modules and fight your way past the bosses of three acts. Unlock modules in a tech tree, or try the Daily run, the same for everyone.
   url: https://h0bb3.github.io/armada/fleet/
   source: https://github.com/h0bb3/armada/tree/fleet
   image: /assets/img/armada-fleet.jpg
