@@ -16,8 +16,7 @@
 // measurement phase makes the run BROKEN (exit 2) instead of counting as less
 // traffic; a budget overrun exits 1.
 // A page with `pass` stops at every match before the second phase, so lazy images
-// far apart are all measured. `reducedMotion` keeps an opted-in film loop still:
-// its range requests vary, and a film that loads anyway is then unexpected media.
+// far apart are all measured.
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -34,10 +33,9 @@ const posts = [
   '2026/12/10/one-engine-four-worlds.html',
 ];
 const articles = [
-  { path: '2026/12/20/local-open-source-ai-avatar.html', reducedMotion: false },
-  { path: '2026/12/23/sir-avatar.html', reducedMotion: true },
-].map(({ path, reducedMotion }) => ({ path, scroll: '.prose > p > img', phase: 'images-visible',
-  pass: '.prose > p > img, .prose .cmp', ...(reducedMotion ? { reducedMotion } : {}) }));
+  '2026/12/20/local-open-source-ai-avatar.html',
+  '2026/12/23/sir-avatar.html',
+].map(path => ({ path, scroll: '.prose > p > img', phase: 'images-visible', pass: '.prose > p > img, .prose .cmp' }));
 const profile = { viewport: '390x844', deviceScaleFactor: 3, mobile: true, cache: 'cold',
   download: 200000, upload: 75000, latency: 150, cpuSlowdown: 4 };
 const youtubeHost = /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com)$/;
@@ -46,7 +44,7 @@ const youtubeHost = /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com|google
 const blockYoutube = '--host-resolver-rules=MAP *.youtube.com ~NOTFOUND, MAP youtube.com ~NOTFOUND, '
   + 'MAP *.youtube-nocookie.com ~NOTFOUND, MAP *.ytimg.com ~NOTFOUND, MAP *.googlevideo.com ~NOTFOUND';
 
-async function measure(path, scroll, phaseName, dynamicSelectors = {}, { pass = '.bento .tile', reducedMotion = false } = {}) {
+async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass = '.bento .tile') {
   const browser = await puppeteer.launch({
     executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
     args: ['--disable-audio-output', ...(judged ? [blockYoutube] : [])],
@@ -57,7 +55,6 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, { pass = 
     await page.setCacheEnabled(false);
     await page.emulateNetworkConditions({ download: profile.download, upload: profile.upload, latency: profile.latency });
     await page.emulateCPUThrottling(profile.cpuSlowdown);
-    if (reducedMotion) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     const url = new URL(path, base).href;
     const origin = new URL(url).origin;
     const requests = [];
@@ -169,8 +166,8 @@ const defaults = [
 ];
 
 if (!judged) {
-  for (const { path, scroll, phase, pass, reducedMotion } of defaults.filter(entry => args.includes('--home') ? !entry.path : entry.path)) {
-    const { url, phases, requests } = await measure(path, scroll, phase, {}, { pass, reducedMotion });
+  for (const { path, scroll, phase, pass } of defaults.filter(entry => args.includes('--home') ? !entry.path : entry.path)) {
+    const { url, phases, requests } = await measure(path, scroll, phase, {}, pass);
     const compact = phases.map(({ ownRequests, ownBytes, media, dynamicCount, dynamicMedia, dynamicExternal, youtube, thirdParty, broken, ...rest }) => rest);
     console.log(JSON.stringify({ url, profile: '390x844 DPR3, cold cache, 200 kB/s down, 150 ms RTT, CPU 4x', phases: compact, requests }));
   }
@@ -181,11 +178,11 @@ if (!judged) {
   let commit = process.env.MEDIA_BUDGET_COMMIT;
   try { commit ||= execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { commit ||= 'unknown'; }
   const pages = [];
-  for (const { path, scroll, phase, dynamicMedia, pass, reducedMotion } of defaults) {
+  for (const { path, scroll, phase, dynamicMedia, pass } of defaults) {
     const dynamicSelectors = Object.fromEntries(
       Object.entries(dynamicMedia || {}).map(([name, config]) => [name, config.selector])
     );
-    const result = await measure(path, scroll, phase, dynamicSelectors, { pass, reducedMotion });
+    const result = await measure(path, scroll, phase, dynamicSelectors, pass);
     const broken = result.failure || result.phases.flatMap(p => p.broken).join('; ');
     if (broken) { console.error(`BROKEN ${result.url}: ${broken}`); process.exit(2); }
     const topMedia = new Set(result.phases[0]?.media || []);
@@ -212,7 +209,7 @@ if (!judged) {
         youtubeRequests: 0,
       };
     }
-    pages.push({ path, scroll, ...(pass ? { pass } : {}), ...(reducedMotion ? { reducedMotion } : {}), phases: phaseEntries });
+    pages.push({ path, scroll, ...(pass ? { pass } : {}), phases: phaseEntries });
   }
   await writeFile(baselineFile, JSON.stringify({ commit, base, profile, headroom, pages }, null, 2) + '\n');
   console.log(`Wrote ${baselineFile} for ${commit}`);
@@ -220,13 +217,13 @@ if (!judged) {
   const budget = JSON.parse(await readFile(budgetFile, 'utf8'));
   const report = { budget: budgetFile, baselineCommit: budget.commit, profile, pages: [] };
   let overruns = 0, broken = 0;
-  for (const { path, scroll, pass, reducedMotion, phases: expected } of budget.pages) {
+  for (const { path, scroll, pass, phases: expected } of budget.pages) {
     const names = Object.keys(expected);
     const dynamicSelectors = Object.fromEntries(
       Object.entries(expected).filter(([, limits]) => limits.dynamicMedia?.selector)
         .map(([name, limits]) => [name, limits.dynamicMedia.selector])
     );
-    const result = await measure(path, scroll, names[1], dynamicSelectors, { pass, reducedMotion });
+    const result = await measure(path, scroll, names[1], dynamicSelectors, pass);
     const entry = { url: result.url, phases: [] };
     if (result.failure) { entry.broken = [result.failure]; broken++; }
     for (const name of names) {

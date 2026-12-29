@@ -9,7 +9,7 @@ image: assets/img/sir-avatar-hero.jpg
 thumbnail: assets/img/sir-avatar-thumb.webp
 ---
 
-<video src="/log/assets/vid/sir-avatar-first-vs-v30.mp4" poster="/log/assets/img/sir-avatar-video-poster.jpg" controls preload="none" data-autoplay width="1248" height="650" loop muted playsinline style="width:100%;height:auto"></video>
+<video src="/log/assets/vid/sir-avatar-first-vs-v30.mp4" poster="/log/assets/img/sir-avatar-video-poster.jpg" controls preload="none" data-autoplay="desktop" width="1248" height="650" loop muted playsinline style="width:100%;height:auto"></video>
 *The same four test lines in the first studio build and in v30, about 26 hours apart. There is no sound, for a reason I get to below.*
 
 Sir Avatar is a 3D head that looks a bit like me, wears round brass glasses and speaks with a clone of my voice. You type something, and he says it. He runs in a browser tab, with no server doing the thinking or the talking.

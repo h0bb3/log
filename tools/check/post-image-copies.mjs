@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Lighter WebP copies of article images (t1478): which file each screen gets, that `sizes`
 // matches the layout, that the picture keeps its box, and that the image viewer,
-// sharing and the page without JavaScript still have the originals.
+// sharing and the page without JavaScript still have the originals. Also that the film
+// in the Sir Avatar post waits for Play on touch screens and starts by itself elsewhere.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -30,15 +31,15 @@ const copy = (file, width) => file.replace(/\.\w+$/, `-${width}.webp`);
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
   args: ['--disable-audio-output'] });
 
-async function open(path, { width, height, dpr, text = 100 }, { js = true, fail } = {}) {
+async function open(path, { width, height, dpr, text = 100, touch = width < 500 }, { js = true, fail, reduced = true } = {}) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   const errors = [], requests = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (!fail && message.type() === 'error') errors.push(message.text()); });
-  await page.setViewport({ width, height, deviceScaleFactor: dpr, isMobile: width < 500, hasTouch: width < 500 });
+  await page.setViewport({ width, height, deviceScaleFactor: dpr, isMobile: touch, hasTouch: touch });
   await page.setJavaScriptEnabled(js);
-  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }]);
   if (text !== 100) await (await page.createCDPSession()).send('Page.setFontSizes',
     { fontSizes: { standard: 16 * text / 100, fixed: 13 * text / 100 } });
   const broken = new Set();
@@ -165,10 +166,30 @@ async function checkChoices(view) {
   await close();
 }
 
+async function checkFilm(view, touch) {
+  const label = `film ${view.width}px ${touch ? 'touch' : 'mouse'}`;
+  const { page, errors, requests, close } = await open(posts[1].path, view, { reduced: false });
+  assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), touch, label);
+  const fetched = () => requests.some(file => file.endsWith('.mp4'));
+  const playing = () => page.waitForFunction(() => { const film = document.querySelector('.prose video'); return !film.paused && film.currentTime > 0; });
+  await page.$eval('.prose video', film => film.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  if (touch) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    assert(!fetched() && await page.$eval('.prose video', film => film.paused && film.controls), `${label}: waits for Play`);
+    await page.$eval('.prose video', film => film.play());
+  }
+  await playing();
+  assert(fetched(), label);
+  assert.deepEqual(errors, [], label);
+  console.log(`PASS ${label}: ${touch ? 'no film before Play, then plays' : 'starts by itself'}`);
+  await close();
+}
+
 try {
   // Independent pages; two at a time keeps the timing of lazy loading ordinary.
   const jobs = [...posts.flatMap(post => views.map(view => () => checkImages(post, view))),
     ...[views[0], views[1], views[4]].map(view => () => checkChoices(view)),
+    () => checkFilm(views[1], true), () => checkFilm({ width: 844, height: 390, dpr: 3, touch: true }, true), () => checkFilm(views[4], false),
     ...posts.map(post => async () => {
       const { page, close } = await open(post.path, views[1], { js: false });
       assert.equal(await page.$$eval(selector, all => all.filter(img => img.getAttribute('src') && img.srcset).length), Object.keys(post.images).length);

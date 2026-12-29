@@ -178,7 +178,6 @@
       "path": "2026/12/23/sir-avatar.html",
       "scroll": ".prose > p > img",
       "pass": ".prose > p > img, .prose .cmp",
-      "reducedMotion": true,
       "phases": {
         "top": {
           "baselineBytes": 250734,

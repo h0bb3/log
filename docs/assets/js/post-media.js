@@ -7,6 +7,11 @@
   const autoPaused = new WeakSet();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+  // data-autoplay="desktop": on phones and tablets the film waits for Play, and is not fetched before.
+  const touch = matchMedia('(pointer: coarse)');
+  const autoplays = video => video.hasAttribute('data-autoplay') && !reducedMotion.matches &&
+    !(video.dataset.autoplay === 'desktop' && touch.matches);
+
   function pause(video) {
     if (video.paused) return;
     autoPaused.add(video);
@@ -14,7 +19,7 @@
   }
   function update(video) {
     if (!visible.has(video) || document.hidden) pause(video);
-    else if (video.hasAttribute('data-autoplay') && !reducedMotion.matches && !userPaused.has(video) && video.paused) {
+    else if (autoplays(video) && !userPaused.has(video) && video.paused) {
       // Autoplay may be blocked, or a scroll may interrupt a pending play request.
       video.play().catch(() => {});
     }

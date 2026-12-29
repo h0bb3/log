@@ -3,7 +3,7 @@
 // iframe, a missing measurement phase and dynamic recent-card media rules
 // (rotated card, eager leak at top, over max, stray image, unfetched card, too
 // heavy card, card from another host and no cards at all), images far apart on the
-// way (`pass`) and a film that loads although motion is reduced.
+// way (`pass`) and a film that loads on its own.
 // Each must give its own verdict: pass (0), over budget (1) or broken run (2).
 // No external network is used: budget runs resolve YouTube hosts to nothing.
 import assert from 'node:assert/strict';
@@ -55,7 +55,6 @@ const routes = {
   },
   '/log/dyn-none.html': page(fixedImg),
   '/log/pass.html': page(`${fixedImg}<p style="margin-top:9000px"><img src="stray.png" loading="lazy" width="10" height="10" alt=""></p><div style="height:9000px"></div>`),
-  '/log/film-still.html': page(`${fixedImg}<video src="film.mp4" preload="none" muted></video><script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('video').play().catch(() => {});</script>`),
   '/log/film-eager.html': page(`${fixedImg}<video src="film.mp4" preload="auto" muted></video>`),
 };
 const files = { '/log/small.png': image(2000), '/log/card.png': image(3000), '/log/card-v2.png': image(2500),
@@ -102,8 +101,7 @@ const cases = [
 cases.push(
   ['image passed on the way', 'pass.html', { ...phases(fixedOnly), 'cards-visible': phases(both.with(0, '/log/stray.png'))['cards-visible'] }, 0, /PASS .*pass\.html cards-visible: own \d+\/20000 bytes, 2 media/, { pass: 'p > img' }],
   ['image not passed', 'pass.html', { ...phases(fixedOnly), 'cards-visible': phases(both.with(0, '/log/stray.png'))['cards-visible'] }, 1, /OVER .*pass\.html cards-visible[\s\S]*expected media not fetched \/log\/stray\.png/],
-  ['film still with reduced motion', 'film-still.html', phases(fixedOnly), 0, /PASS .*film-still\.html cards-visible: own \d+\/20000 bytes, 1 media/, { reducedMotion: true }],
-  ['film loading on its own', 'film-eager.html', phases(fixedOnly), 1, /OVER .*film-eager\.html top[\s\S]*unexpected media \/log\/film\.mp4/, { reducedMotion: true }],
+  ['film loading on its own', 'film-eager.html', phases(fixedOnly), 1, /OVER .*film-eager\.html top[\s\S]*unexpected media \/log\/film\.mp4/],
 );
 const run = budget => new Promise(resolve => execFile(process.execPath,
   [new URL('media-network.mjs', import.meta.url).pathname, base, '--budget', budget],
