@@ -1,5 +1,5 @@
 {
-  "commit": "e966ed3556c71873e25bf15d0cd9cf740310fe4c",
+  "commit": "5217162c5d06dafa45f060157838a62c1972558c",
   "base": "http://127.0.0.1:18792/log/",
   "profile": {
     "viewport": "390x844",
@@ -18,8 +18,8 @@
       "scroll": ".latest",
       "phases": {
         "top": {
-          "baselineBytes": 497387,
-          "budgetBytes": 507335,
+          "baselineBytes": 499953,
+          "budgetBytes": 509953,
           "media": [
             "/log/assets/img/projects/butterfly-hero-1440.webp",
             "/log/assets/img/projects/corecad-1368.webp",
@@ -30,17 +30,17 @@
           "youtubeRequests": 0
         },
         "cards-visible": {
-          "baselineBytes": 827566,
-          "budgetBytes": 844118,
+          "baselineBytes": 814927,
+          "budgetBytes": 831226,
           "media": [
-            "/log/assets/img/projects/armada-1280.webp",
+            "/log/assets/img/projects/armada-fleet-1280.webp",
+            "/log/assets/img/projects/avatar-studio-1280.webp",
             "/log/assets/img/projects/butterfly-hero-1440.webp",
             "/log/assets/img/projects/corecad-1368.webp",
             "/log/assets/img/projects/dust-art-1672.webp",
             "/log/assets/img/projects/image-forge-demo-1280.webp",
             "/log/assets/img/projects/noatun-whale-1280.webp",
-            "/log/assets/img/projects/twtpb-1280.webp",
-            "/log/assets/img/projects/wreckwright-break-1280.webp"
+            "/log/assets/img/projects/twtpb-1280.webp"
           ],
           "dynamicMedia": {
             "selector": ".latest img",
@@ -56,16 +56,16 @@
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 554637,
-          "budgetBytes": 565730,
+          "baselineBytes": 561864,
+          "budgetBytes": 573102,
           "media": [
             "/log/assets/img/noatun-neural-quad-c5.jpg"
           ],
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 554637,
-          "budgetBytes": 565730,
+          "baselineBytes": 561864,
+          "budgetBytes": 573102,
           "media": [
             "/log/assets/img/noatun-neural-quad-c5.jpg"
           ],
@@ -78,8 +78,8 @@
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 1576021,
-          "budgetBytes": 1607542,
+          "baselineBytes": 1583430,
+          "budgetBytes": 1615099,
           "media": [
             "/log/assets/img/noatun-g3-c3-gate2.jpg",
             "/log/assets/img/noatun-g3-c3-gate3.jpg",
@@ -93,8 +93,8 @@
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 1576021,
-          "budgetBytes": 1607542,
+          "baselineBytes": 1583430,
+          "budgetBytes": 1615099,
           "media": [
             "/log/assets/img/noatun-g3-c3-gate2.jpg",
             "/log/assets/img/noatun-g3-c3-gate3.jpg",
@@ -114,8 +114,8 @@
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 1057648,
-          "budgetBytes": 1078801,
+          "baselineBytes": 1064876,
+          "budgetBytes": 1086174,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
@@ -128,8 +128,8 @@
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 1302393,
-          "budgetBytes": 1328441,
+          "baselineBytes": 1309622,
+          "budgetBytes": 1335815,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
