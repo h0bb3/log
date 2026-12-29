@@ -498,9 +498,10 @@ sitemap: false
   // On a phone the form fills the screen and the answer to Search lands below it. When less than
   // 160 px of it shows (in the part of the page a zoom or the keyboard leaves visible), a touch
   // screen gets the count line at the top, with focus on it so the keyboard closes and Tab goes
-  // on to the first hit. With a keyboard the form goes to the top instead: the field keeps focus
-  // and stays in view. At once, not smoothly: the list has already changed. Choosing in a list
-  // moves nothing, since the next list is often chosen right after.
+  // on to the first hit. With a keyboard, focus stays where it is and that control goes to the
+  // top: the whole form for the words field, the Search button itself when it was pressed, since
+  // at large text the form is taller than the window. At once, not smoothly: the list has already
+  // changed. Choosing in a list moves nothing, since the next list is often chosen right after.
   function answer() {
     apply();
     const view = window.visualViewport;
@@ -510,7 +511,10 @@ sitemap: false
       status.tabIndex = -1;
       status.focus({ preventScroll: true });
       status.scrollIntoView({ block: 'start', behavior: 'instant' });
-    } else form.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } else {
+      const active = document.activeElement;
+      (form.contains(active) && active !== query ? active : form).scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
   }
   form.addEventListener('submit', event => { event.preventDefault(); answer(); });
   query.addEventListener('input', syncClear);

@@ -25,6 +25,14 @@ const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_C
 async function open({ width = 390, js = true, data = null, fault = null, url = searchURL, touch = false, scheme = null, reducedMotion = false } = {}) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  // Search brings its form or answer up when little of the answer shows (t1500). A full-page
+  // capture of a scrolled page moves the page again when the window comes back, and the click
+  // after it then missed every time: capture from the top, where these pages stood before.
+  const capture = page.screenshot.bind(page);
+  page.screenshot = async options => {
+    if (options?.fullPage) await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    return capture(options);
+  };
   const requests = [], errors = [];
   let indexRequests = 0;
   await page.setViewport({ width, height: 844, isMobile: touch, hasTouch: touch });

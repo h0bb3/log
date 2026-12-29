@@ -174,36 +174,56 @@
     ready = false;
     updatePanState();
     document.documentElement.style.overflow = savedOverflow;
-    place = { image: opener, x: savedScroll.x, y: savedScroll.y };
+    place = { focus: back, x: savedScroll.x, y: savedScroll.y };
     opener = null;
     restore();
     if (traversed) return;
     // Closed by its own button or Escape: leave the entry that open() added, once.
-    if (!leaving && entry()) { leaving = true; history.back(); }
-    else if (!leaving) place = null;
+    if (!leaving && entry()) {
+      leaving = true;
+      history.back();
+      lost = setTimeout(recover, 1000);
+    } else if (!leaving) place = null;
   }
   // The open viewer is an entry of its own in the tab's history, so the phone's Back closes it
   // and the reader stays in the article. The entry holds two numbers: the image that opened the
   // viewer, where focus returns, and the image shown, which Forward opens again.
-  let place, leaving = false;
+  let place, back, lost, leaving = false;
+  const mark = (how, pair) => history[how]({ ...history.state, postImageViewer: pair }, '');
   function entry() {
     const at = history.state?.postImageViewer;
     return Array.isArray(at) && at.length === 2 && at.every(n => Number.isInteger(n) && images[n]) ? at : null;
   }
   function restore() {
     if (opener || !place) return;
-    place.image.focus({ preventScroll: true });
+    if (place.focus?.isConnected && place.focus !== document.body) place.focus.focus({ preventScroll: true });
+    else document.activeElement?.blur(); // nothing had focus, and the browser may have given it to a heading
     window.scrollTo({ left: place.x, top: place.y, behavior: 'instant' });
+  }
+  // The Back of a close never arrived: a frame in the page (a film, a player) had added a step
+  // of its own and took it. No second Back, which could leave the article. The entry is made
+  // to say what is true now instead.
+  function recover() {
+    if (!leaving) return;
+    leaving = false;
+    place = null;
+    if (opener) mark(entry() ? 'replaceState' : 'pushState', [images.indexOf(opener), index]);
+    else if (entry()) unmark();
+  }
+  function unmark() {
+    const { postImageViewer, ...rest } = history.state;
+    history.replaceState(rest, '');
   }
   window.addEventListener('popstate', () => {
     const at = entry(), left = leaving;
     leaving = false;
+    clearTimeout(lost);
     if (at) {
       if (!dialog.open) open(at[0], at[1]); // Forward, back into it
       else if (index !== at[1]) select(at[1]);
     } else if (left && dialog.open) {
       // Opened again while its own Back was on the way: the viewer stays and gets a new entry.
-      history.pushState({ ...history.state, postImageViewer: [images.indexOf(opener), index] }, '');
+      mark('pushState', [images.indexOf(opener), index]);
     } else {
       if (dialog.open) dialog.close();
       cleanup(true);
@@ -216,11 +236,10 @@
       place = null;
     });
   });
-  // Loaded anew on the viewer's entry (a reload): the viewer is closed, so the entry is an ordinary one.
-  if (entry()) {
-    const { postImageViewer, ...rest } = history.state;
-    history.replaceState(rest, '');
-  }
+  // Loaded anew on the viewer's entry (a reload): the viewer is closed, so the entry becomes an
+  // ordinary one. That costs the reader one Back that changes nothing; stepping back here would
+  // start the browser's jump to a fragment while the page is still loading.
+  if (entry()) unmark();
   function close() { dialog.close(); cleanup(); }
   function move(step) {
     select((index + step + images.length) % images.length);
@@ -343,8 +362,11 @@
   function open(start, show) {
     if (dialog.open) return;
     // No entry while the Back of the last close is on the way: popstate adds it.
-    if (show === undefined && !leaving) history.pushState({ ...history.state, postImageViewer: [start, start] }, '');
+    if (show === undefined && !leaving) mark('pushState', [start, start]);
     opener = images[start];
+    // Entered again by Forward, the reader may be elsewhere in the article by now: focus returns
+    // to where it was, not to an image screens away.
+    back = show === undefined ? opener : document.activeElement;
     place = null;
     savedScroll = { x: scrollX, y: scrollY };
     savedOverflow = document.documentElement.style.overflow;
@@ -354,7 +376,7 @@
   }
   function select(next) {
     const at = !leaving && entry();
-    if (at && at[1] !== next) history.replaceState({ ...history.state, postImageViewer: [at[0], next] }, '');
+    if (at && at[1] !== next) mark('replaceState', [at[0], next]);
     stopGestures();
     const current = ++ticket;
     clearTimeout(deadline);

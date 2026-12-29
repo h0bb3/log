@@ -283,6 +283,29 @@ try {
     assert(low.answer >= 160, `low window: the answer shows (${low.answer}px of it)`);
     await page.keyboard.type(' react', { delay: 20 });
     assert.equal(await page.evaluate(() => document.querySelector('#search-query').value), 'solana react', 'low window: typing goes on in the field');
+    // At 200% text the form is taller than the window. Search pressed with the keyboard must stay
+    // on screen itself, with the answer under it.
+    for (const [width, height] of [[1280, 720], [320, 568]]) {
+      await page.setViewport({ width, height });
+      await (await page.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      await page.goto(searchURL, { waitUntil: 'networkidle2' });
+      await page.keyboard.type('solana', { delay: 20 });
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => /“solana”/.test(document.querySelector('#search-status').textContent), { timeout: 5000 });
+      await page.focus('#search-form [type=submit]');
+      await page.evaluate(() => document.activeElement.scrollIntoView({ block: 'end', behavior: 'instant' }));
+      await page.keyboard.press('Enter');
+      await frames(page);
+      const pressed = await page.evaluate(() => {
+        const button = document.activeElement.getBoundingClientRect();
+        return { type: document.activeElement.type, top: button.top, bottom: button.bottom, height: innerHeight,
+          head: document.querySelector('.site-head').getBoundingClientRect().bottom, count: document.querySelector('#search-status').getBoundingClientRect().top };
+      });
+      assert.equal(pressed.type, 'submit', `${width}px, 200% text: Search keeps focus`);
+      assert(pressed.top >= pressed.head - 1 && pressed.bottom <= pressed.height, `${width}px, 200% text: the focused Search button is on screen (${pressed.top}–${pressed.bottom} of ${pressed.height})`);
+      assert(pressed.count < pressed.height, `${width}px, 200% text: the count is on screen (${pressed.count} of ${pressed.height})`);
+    }
+    await (await page.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
     // A link straight to a section of the page keeps the browser's own focus handling.
     await page.goto(`${searchURL}?q=noatun#search-results`, { waitUntil: 'networkidle2' });
     assert.equal(await page.evaluate(() => document.querySelector('#search-query').value), 'noatun', 'desktop: shared search restored');
@@ -310,6 +333,8 @@ try {
     assert(answer.status >= answer.head, `phone: the count is below the header (${answer.status} vs ${answer.head})`);
     assert(answer.first < answer.height * .6, `phone: the first hit is on screen (${answer.first})`);
     assert.equal(answer.focus, 'search-status', 'phone: focus is on the count, so the keyboard closes');
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none',
+      'phone with a keyboard: the focused count shows where focus is');
     await shot(page, 'search-answer-390');
     await page.keyboard.press('Tab');
     assert(await page.evaluate(() => !!document.activeElement.closest('#search-projects a, #search-results a')), 'phone: Tab goes on to the first hit');
@@ -496,6 +521,46 @@ try {
       now = await settled();
       assert.equal(now.path, article.path, `${name}: Back after a quick reopen stays in the article`);
       assert.equal(now.focus, 1, `${name}: Back after a quick reopen returns focus to the image that was opened`);
+      // Forward after reading on: focus returns to where the reader was, not to an image screens away.
+      const far = await page.evaluate(() => {
+        const control = [...document.querySelectorAll('.prose a[href]')].at(-1);
+        control.scrollIntoView({ block: 'center', behavior: 'instant' });
+        control.focus({ preventScroll: true });
+        return Math.round(scrollY);
+      });
+      await sleep(fragment ? 400 : 0);
+      await page.goForward();
+      await opened();
+      await page.keyboard.press('Escape');
+      await closed();
+      now = await settled();
+      assert.equal(now.y, far, `${name}: Forward and Escape after reading on keep the place`);
+      assert(await page.evaluate(() => document.activeElement === [...document.querySelectorAll('.prose a[href]')].at(-1)),
+        `${name}: Forward and Escape after reading on return focus to where it was`);
+
+      // A frame in the page can take the Back of a close (a film that added a step of its own).
+      // The entry is then put right without a second Back, and the next image gets its own again.
+      await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await sleep(fragment ? 400 : 0);
+      await tap(images[0]);
+      await opened();
+      await page.evaluate(() => { history.realBack = history.back; history.back = () => {}; });
+      await page.click('dialog.post-image-viewer [data-action="close"]');
+      await page.waitForFunction(() => history.state?.postImageViewer == null, { timeout: 5000 });
+      await page.evaluate(() => { history.back = history.realBack; });
+      now = await settled();
+      assert.equal(now.open, false, `${name}: closed although its Back never arrived`);
+      assert.equal(now.path, article.path, `${name}: no second Back was sent`);
+      await tap(images[0]);
+      await opened();
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(() => history.state?.postImageViewer?.[1] === 1, { timeout: 5000 })
+        .catch(() => assert.fail(`${name}: after a lost Back the viewer's entry no longer follows the image shown`));
+      await page.goBack();
+      await closed();
+      await page.goBack(); // the entry that the lost Back left behind: same article, nothing changes
+      await frames(page);
+      assert.equal((await state()).path, article.path, `${name}: the entry left by a lost Back is the article itself`);
       await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goBack()]);
       assert.equal(page.url(), base.href, `${name}: the next Back leaves the article for the page before it`);
 
@@ -509,6 +574,14 @@ try {
       assert.equal(now.open, false, `${name}: closed after a reload`);
       assert.equal(now.entry, null, `${name}: no viewer entry after a reload`);
       assert.equal(now.path, article.path, `${name}: a reload stays in the article`);
+      // The price of not stepping back during the load: one Back that changes nothing, then out.
+      await page.goBack();
+      await frames(page);
+      now = await state();
+      assert.equal(now.path, article.path, `${name}: the first Back after a reload stays on the article`);
+      assert.equal(now.open, false, `${name}: and opens nothing`);
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goBack()]);
+      assert.equal(page.url(), base.href, `${name}: the second Back after a reload leaves it`);
       assert.deepEqual(own(errors), [], name);
       await page.close();
     }
