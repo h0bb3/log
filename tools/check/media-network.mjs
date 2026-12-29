@@ -122,6 +122,13 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}) {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await settle();
       phases.push(snapshot('top', await collectDynamic(dynamicSelectors.top)));
+      // Pass every project tile on the way: a jump leaves those outside the lazy-loading distance unmeasured (t1464).
+      await page.$$eval('.bento .tile', async tiles => {
+        for (const tile of tiles) {
+          tile.scrollIntoView({ behavior: 'instant', block: 'center' });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
+      });
       await page.$eval(scroll, element => element.scrollIntoView({ behavior: 'instant', block: 'center' }));
       await settle();
       phases.push(snapshot(phaseName, await collectDynamic(dynamicSelectors[phaseName])));

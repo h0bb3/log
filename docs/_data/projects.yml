@@ -115,7 +115,7 @@
 
 - name: Armada Fleet
   kind: Game · browser
-  blurb: A roguelike deck builder where the cards are warships. Fit them with modules, send them into battle and beat the bosses of three acts. There is a tech tree to forge and a Daily run that is the same for everyone.
+  blurb: A roguelike deck builder where you draw warships, fit them with modules and fight your way past the bosses of three acts. Unlock more modules in a tech tree, or try the Daily run, which is the same for everyone.
   url: https://h0bb3.github.io/armada/fleet/
   source: https://github.com/h0bb3/armada/tree/fleet
   image: /assets/img/armada-fleet.jpg
