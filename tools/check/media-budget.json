@@ -1,6 +1,6 @@
 {
-  "commit": "9cc6204e590cc8ce0b6c9f0512389bc6c4e68b98",
-  "base": "http://127.0.0.1:18792/log/",
+  "commit": "90262f286e996aae80cc268a244f5475c956ddc9",
+  "base": "http://127.0.0.1:18812/log/",
   "profile": {
     "viewport": "390x844",
     "deviceScaleFactor": 3,
@@ -18,8 +18,8 @@
       "scroll": ".latest",
       "phases": {
         "top": {
-          "baselineBytes": 501303,
-          "budgetBytes": 511330,
+          "baselineBytes": 502503,
+          "budgetBytes": 512554,
           "media": [
             "/log/assets/img/projects/butterfly-hero-1440.webp",
             "/log/assets/img/projects/corecad-1368.webp",
@@ -30,8 +30,8 @@
           "youtubeRequests": 0
         },
         "cards-visible": {
-          "baselineBytes": 937426,
-          "budgetBytes": 956175,
+          "baselineBytes": 923330,
+          "budgetBytes": 941797,
           "media": [
             "/log/assets/img/projects/armada-1280.webp",
             "/log/assets/img/projects/armada-fleet-1280.webp",
@@ -54,70 +54,12 @@
       }
     },
     {
-      "path": "2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html",
-      "scroll": ".youtube-preview, iframe",
-      "phases": {
-        "top": {
-          "baselineBytes": 562479,
-          "budgetBytes": 573729,
-          "media": [
-            "/log/assets/img/noatun-neural-quad-c5.jpg"
-          ],
-          "youtubeRequests": 0
-        },
-        "video-visible": {
-          "baselineBytes": 562479,
-          "budgetBytes": 573729,
-          "media": [
-            "/log/assets/img/noatun-neural-quad-c5.jpg"
-          ],
-          "youtubeRequests": 0
-        }
-      }
-    },
-    {
-      "path": "2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html",
-      "scroll": ".youtube-preview, iframe",
-      "phases": {
-        "top": {
-          "baselineBytes": 1584255,
-          "budgetBytes": 1615941,
-          "media": [
-            "/log/assets/img/noatun-g3-c3-gate2.jpg",
-            "/log/assets/img/noatun-g3-c3-gate3.jpg",
-            "/log/assets/img/noatun-g3-c4-gate2.jpg",
-            "/log/assets/img/noatun-g3-c4-gate3.jpg",
-            "/log/assets/img/noatun-g3-c5-gate2.jpg",
-            "/log/assets/img/noatun-g3-c5-gate3.jpg",
-            "/log/assets/img/noatun-g3-c6-albedo.jpg",
-            "/log/assets/img/noatun-g3-c6-neural.jpg"
-          ],
-          "youtubeRequests": 0
-        },
-        "video-visible": {
-          "baselineBytes": 1584255,
-          "budgetBytes": 1615941,
-          "media": [
-            "/log/assets/img/noatun-g3-c3-gate2.jpg",
-            "/log/assets/img/noatun-g3-c3-gate3.jpg",
-            "/log/assets/img/noatun-g3-c4-gate2.jpg",
-            "/log/assets/img/noatun-g3-c4-gate3.jpg",
-            "/log/assets/img/noatun-g3-c5-gate2.jpg",
-            "/log/assets/img/noatun-g3-c5-gate3.jpg",
-            "/log/assets/img/noatun-g3-c6-albedo.jpg",
-            "/log/assets/img/noatun-g3-c6-neural.jpg"
-          ],
-          "youtubeRequests": 0
-        }
-      }
-    },
-    {
       "path": "2026/12/10/one-engine-four-worlds.html",
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 1065701,
-          "budgetBytes": 1087016,
+          "baselineBytes": 1068221,
+          "budgetBytes": 1089586,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
@@ -130,8 +72,8 @@
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 1310447,
-          "budgetBytes": 1336656,
+          "baselineBytes": 1312967,
+          "budgetBytes": 1339227,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
@@ -147,21 +89,103 @@
       }
     },
     {
-      "path": "2026/12/20/local-open-source-ai-avatar.html",
+      "path": "2026/12/03/corecad.html",
       "scroll": ".prose > p > img",
-      "pass": ".prose > p > img, .prose .cmp",
+      "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 235811,
-          "budgetBytes": 240528,
+          "baselineBytes": 189636,
+          "budgetBytes": 193429,
+          "media": [
+            "/log/assets/img/corecad-start-1080.webp"
+          ],
+          "youtubeRequests": 0
+        },
+        "images-visible": {
+          "baselineBytes": 222782,
+          "budgetBytes": 227238,
+          "media": [
+            "/log/assets/img/corecad-agent-at-work-1080.webp",
+            "/log/assets/img/corecad-start-1080.webp"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html",
+      "scroll": ".prose > p > img",
+      "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
+      "phases": {
+        "top": {
+          "baselineBytes": 300067,
+          "budgetBytes": 306069,
+          "media": [
+            "/log/assets/img/noatun-neural-quad-c5-1088.webp"
+          ],
+          "youtubeRequests": 0
+        },
+        "images-visible": {
+          "baselineBytes": 635247,
+          "budgetBytes": 647952,
+          "media": [
+            "/log/assets/img/noatun-neural-ablation-c4-1088.webp",
+            "/log/assets/img/noatun-neural-cfg-c3-1088.webp",
+            "/log/assets/img/noatun-neural-gbuffers-1088.webp",
+            "/log/assets/img/noatun-neural-quad-c5-1088.webp"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html",
+      "scroll": ".prose > p > img",
+      "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
+      "phases": {
+        "top": {
+          "baselineBytes": 275564,
+          "budgetBytes": 281076,
+          "media": [
+            "/log/assets/img/noatun-g3-c6-neural-1080.webp"
+          ],
+          "youtubeRequests": 0
+        },
+        "images-visible": {
+          "baselineBytes": 1310809,
+          "budgetBytes": 1337026,
+          "media": [
+            "/log/assets/img/noatun-g3-c3-gate2-1080.webp",
+            "/log/assets/img/noatun-g3-c3-gate3-1080.webp",
+            "/log/assets/img/noatun-g3-c4-gate2-1080.webp",
+            "/log/assets/img/noatun-g3-c4-gate3-1080.webp",
+            "/log/assets/img/noatun-g3-c5-gate2-1080.webp",
+            "/log/assets/img/noatun-g3-c5-gate3-1080.webp",
+            "/log/assets/img/noatun-g3-c6-albedo-1080.webp",
+            "/log/assets/img/noatun-g3-c6-butterfly-5buf-1088.webp",
+            "/log/assets/img/noatun-g3-c6-neural-1080.webp",
+            "/log/assets/img/noatun-g3-seam-f160-f161-1088.webp"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/20/local-open-source-ai-avatar.html",
+      "scroll": ".prose > p > img",
+      "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
+      "phases": {
+        "top": {
+          "baselineBytes": 237993,
+          "budgetBytes": 242753,
           "media": [
             "/log/assets/img/avatar-narrator-hero-1080.webp"
           ],
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 519835,
-          "budgetBytes": 530232,
+          "baselineBytes": 522017,
+          "budgetBytes": 532458,
           "media": [
             "/log/assets/img/avatar-bass-horn-1080.webp",
             "/log/assets/img/avatar-ditto-vs-latentsync-1080.webp",
@@ -177,11 +201,11 @@
     {
       "path": "2026/12/23/sir-avatar.html",
       "scroll": ".prose > p > img",
-      "pass": ".prose > p > img, .prose .cmp",
+      "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 250930,
-          "budgetBytes": 255949,
+          "baselineBytes": 253659,
+          "budgetBytes": 258733,
           "media": [
             "/log/assets/img/sir-avatar-timeline-1440.webp",
             "/log/assets/img/sir-avatar-video-poster.jpg"
@@ -189,8 +213,8 @@
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 713717,
-          "budgetBytes": 727992,
+          "baselineBytes": 716446,
+          "budgetBytes": 730775,
           "media": [
             "/log/assets/img/sir-avatar-app-1080.webp",
             "/log/assets/img/sir-avatar-bugs-1080.webp",
@@ -212,38 +236,32 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 267446,
-          "budgetBytes": 272795,
-          "media": [
-            "/log/assets/img/irontide-daynight-poster.jpg",
-            "/log/assets/img/irontide-sailing-final-poster.jpg",
-            "/log/assets/img/irontide-shipbuilder-poster.jpg",
-            "/log/assets/img/irontide-v0-steaming-poster.jpg",
-            "/log/assets/img/irontide-voxel-orbit-poster.jpg"
-          ],
+          "baselineBytes": 166335,
+          "budgetBytes": 169662,
+          "media": [],
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 2884198,
-          "budgetBytes": 2941882,
+          "baselineBytes": 1342055,
+          "budgetBytes": 1368897,
           "media": [
-            "/log/assets/img/irontide-altv2-island.jpg",
-            "/log/assets/img/irontide-crew-roster.png",
-            "/log/assets/img/irontide-day1-pair.jpg",
+            "/log/assets/img/irontide-altv2-island-1080.webp",
+            "/log/assets/img/irontide-crew-roster-780.webp",
+            "/log/assets/img/irontide-day1-pair-1080.webp",
             "/log/assets/img/irontide-daynight-poster.jpg",
-            "/log/assets/img/irontide-dusk-lighthouse.jpg",
-            "/log/assets/img/irontide-hero-lighthouse.jpg",
-            "/log/assets/img/irontide-p12-combat.jpg",
-            "/log/assets/img/irontide-p12-sailing.jpg",
-            "/log/assets/img/irontide-port-parchment.jpg",
+            "/log/assets/img/irontide-dusk-lighthouse-1080.webp",
+            "/log/assets/img/irontide-hero-lighthouse-1080.webp",
+            "/log/assets/img/irontide-p12-combat-1080.webp",
+            "/log/assets/img/irontide-p12-sailing-1080.webp",
+            "/log/assets/img/irontide-port-parchment-1080.webp",
             "/log/assets/img/irontide-sailing-final-poster.jpg",
-            "/log/assets/img/irontide-sailing-spray.jpg",
-            "/log/assets/img/irontide-sea-cave.jpg",
+            "/log/assets/img/irontide-sailing-spray-1080.webp",
+            "/log/assets/img/irontide-sea-cave-999.webp",
             "/log/assets/img/irontide-shipbuilder-poster.jpg",
-            "/log/assets/img/irontide-start-menu.jpg",
-            "/log/assets/img/irontide-storm-lighthouses.jpg",
-            "/log/assets/img/irontide-sunset-underway.jpg",
-            "/log/assets/img/irontide-v0-lighthouse.jpg",
+            "/log/assets/img/irontide-start-menu-1080.webp",
+            "/log/assets/img/irontide-storm-lighthouses-1080.webp",
+            "/log/assets/img/irontide-sunset-underway-1080.webp",
+            "/log/assets/img/irontide-v0-lighthouse-1080.webp",
             "/log/assets/img/irontide-v0-steaming-poster.jpg",
             "/log/assets/img/irontide-voxel-orbit-poster.jpg"
           ],
@@ -257,8 +275,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 350974,
-          "budgetBytes": 357994,
+          "baselineBytes": 353141,
+          "budgetBytes": 360204,
           "media": [
             "/log/assets/img/irontide-w4-approach-poster.jpg",
             "/log/assets/img/irontide-w4-steaming-poster.jpg",
@@ -268,8 +286,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 684600,
-          "budgetBytes": 698292,
+          "baselineBytes": 686767,
+          "budgetBytes": 700503,
           "media": [
             "/log/assets/img/irontide-w4-approach-poster.jpg",
             "/log/assets/img/irontide-w4-cliff.jpg",
@@ -288,16 +306,16 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 179345,
-          "budgetBytes": 182932,
+          "baselineBytes": 181512,
+          "budgetBytes": 185143,
           "media": [
             "/log/assets/img/irontide-w5-storm-video-poster.jpg"
           ],
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 537190,
-          "budgetBytes": 547934,
+          "baselineBytes": 539357,
+          "budgetBytes": 550145,
           "media": [
             "/log/assets/img/irontide-w5-foam.jpg",
             "/log/assets/img/irontide-w5-fog.jpg",
@@ -315,8 +333,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 478265,
-          "budgetBytes": 487831,
+          "baselineBytes": 480432,
+          "budgetBytes": 490041,
           "media": [
             "/log/assets/img/irontide-w6-approach-poster.jpg",
             "/log/assets/img/irontide-w6-dusk-poster.jpg",
@@ -325,8 +343,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 1170387,
-          "budgetBytes": 1193795,
+          "baselineBytes": 1172554,
+          "budgetBytes": 1196006,
           "media": [
             "/log/assets/img/irontide-w5-foam.jpg",
             "/log/assets/img/irontide-w5-fog.jpg",
@@ -348,16 +366,16 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 265186,
-          "budgetBytes": 270490,
+          "baselineBytes": 267353,
+          "budgetBytes": 272701,
           "media": [
             "/log/assets/img/irontide-trailer-poster.jpg"
           ],
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 265186,
-          "budgetBytes": 270490,
+          "baselineBytes": 267353,
+          "budgetBytes": 272701,
           "media": [
             "/log/assets/img/irontide-trailer-poster.jpg"
           ],
@@ -371,8 +389,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 316484,
-          "budgetBytes": 322814,
+          "baselineBytes": 318651,
+          "budgetBytes": 325025,
           "media": [
             "/log/assets/img/irontide-sailing-poster.jpg",
             "/log/assets/img/irontide-sailing-vertical-poster.jpg"
@@ -380,8 +398,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 316484,
-          "budgetBytes": 322814,
+          "baselineBytes": 318651,
+          "budgetBytes": 325025,
           "media": [
             "/log/assets/img/irontide-sailing-poster.jpg",
             "/log/assets/img/irontide-sailing-vertical-poster.jpg"
@@ -396,8 +414,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 495664,
-          "budgetBytes": 505578,
+          "baselineBytes": 497831,
+          "budgetBytes": 507788,
           "media": [
             "/log/assets/img/irontide-ocean-reel-poster.jpg",
             "/log/assets/img/irontide-ocean-reel-vertical-poster.jpg"
@@ -405,8 +423,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 884942,
-          "budgetBytes": 902641,
+          "baselineBytes": 887109,
+          "budgetBytes": 904852,
           "media": [
             "/log/assets/img/irontide-harpoon-rope.jpg",
             "/log/assets/img/irontide-ocean-reel-poster.jpg",
@@ -422,8 +440,8 @@
       "pass": ".prose video, .prose img:not(.print-poster)",
       "phases": {
         "top": {
-          "baselineBytes": 505760,
-          "budgetBytes": 515876,
+          "baselineBytes": 507927,
+          "budgetBytes": 518086,
           "media": [
             "/log/assets/img/dust-title.jpg",
             "/log/assets/img/dust-trailer-poster.jpg"
@@ -431,8 +449,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 1683329,
-          "budgetBytes": 1716996,
+          "baselineBytes": 1685496,
+          "budgetBytes": 1719206,
           "media": [
             "/log/assets/img/dust-drive.jpg",
             "/log/assets/img/dust-garage.jpg",
