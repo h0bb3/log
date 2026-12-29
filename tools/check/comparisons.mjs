@@ -30,13 +30,19 @@ function inspect(side) {
   let hash = 2166136261;
   for (const value of context.getImageData(0, 0, 32, 32).data) hash = Math.imul(hash ^ value, 16777619);
   const buttons = [...group.querySelectorAll('button[data-src]')];
+  // Hold the real network request. Alternatives share the displayed layer's widths and sizes.
+  const selected = image.srcset.split(', ').find(entry => new URL(entry.split(' ')[0], document.baseURI).href === image.currentSrc);
+  const descriptor = selected?.split(' ')[1];
+  const candidate = button => button.dataset.srcset
+    ? button.dataset.srcset.split(', ').find(entry => entry.endsWith(' ' + descriptor)).split(' ')[0]
+    : button.dataset.src;
   return {
     view: { src: image.currentSrc, alt: image.alt, label: figure.querySelector(`.cmp-tag.${side}`).textContent,
       active: buttons.findIndex(button => button.classList.contains('active')),
       pressed: buttons.map(button => button.getAttribute('aria-pressed')), hash: hash >>> 0,
       complete: image.complete && image.naturalWidth > 0 },
     pending: group.querySelectorAll('.pending').length, state: group.dataset.state, status: group.querySelector('.cmp-status')?.textContent,
-    buttons: buttons.map(button => ({ src: new URL(button.dataset.src, document.baseURI).href,
+    buttons: buttons.map(button => ({ src: new URL(candidate(button), document.baseURI).href,
       label: button.dataset.label || button.textContent.trim(), alt: button.dataset.alt || button.dataset.label || button.textContent.trim() }))
   };
 }
@@ -68,14 +74,14 @@ try {
           const NativeImage = window.Image;
           window.Image = function(...args) {
             const image = new NativeImage(...args);
-            image.addEventListener('error', () => { compareImageErrors[image.src] = true; });
+            image.addEventListener('error', () => { compareImageErrors[image.currentSrc] = true; });
             return image;
           };
           window.Image.prototype = NativeImage.prototype;
           const decode = HTMLImageElement.prototype.decode;
           HTMLImageElement.prototype.decode = async function() {
             await decode.call(this);
-            compareDecoded[this.src] = true;
+            compareDecoded[this.currentSrc] = true;
           };
           if (timeoutTest) {
             const timeout = window.setTimeout.bind(window);
@@ -89,8 +95,8 @@ try {
         });
         const response = await page.goto(new URL(path, base).href, { waitUntil: 'domcontentloaded' });
         assert.equal(response.status(), 200);
-        await page.waitForFunction(() => [...document.querySelector('.cmp').querySelectorAll('img')].every(image => image.complete && image.naturalWidth > 0));
         await page.$eval('.cmp', figure => figure.scrollIntoView({ block: 'center' }));
+        await page.waitForFunction(() => [...document.querySelector('.cmp').querySelectorAll('img')].every(image => image.complete && image.naturalWidth > 0));
         const left = await page.evaluate(inspect, 'left');
         const right = type === 'dual' ? await page.evaluate(inspect, 'right') : null;
         const source = left.buttons[1].src, newer = left.buttons[2].src;
@@ -186,7 +192,7 @@ try {
             window.restoreDecode = () => { HTMLImageElement.prototype.decode = original; };
             HTMLImageElement.prototype.decode = async function() {
               await original.call(this);
-              if (this.src === source) {
+              if (this.currentSrc === source) {
                 if (fail) throw new Error('Test decode failure');
                 await new Promise(resolve => { window.releaseDecode = resolve; });
               }

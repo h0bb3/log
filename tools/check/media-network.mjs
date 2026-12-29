@@ -28,15 +28,13 @@ const base = args.find(arg => /^https?:\/\//.test(arg)) || 'http://127.0.0.1:876
 const budgetFile = option('--budget');
 const baselineFile = option('--write-baseline');
 const judged = Boolean(budgetFile || baselineFile);
-const posts = [
+const articles = [
+  '2026/12/03/corecad.html',
   '2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html',
   '2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html',
-  '2026/12/10/one-engine-four-worlds.html',
-];
-const articles = [
   '2026/12/20/local-open-source-ai-avatar.html',
   '2026/12/23/sir-avatar.html',
-].map(path => ({ path, scroll: '.prose > p > img', phase: 'images-visible', pass: '.prose > p > img, .prose .cmp' }));
+].map(path => ({ path, scroll: '.prose > p > img', phase: 'images-visible', pass: '.prose .youtube-preview, .prose > p > img, .prose .cmp' }));
 // Posts with films that start by themselves on a desktop. On this phone none may be fetched (t1486).
 const filmPosts = [
   '2026/07/19/one-week-at-full-sail.html',
@@ -180,7 +178,7 @@ function dynamicProblems(dyn, phase) {
 const defaults = [
   { path: '', scroll: '.latest', phase: 'cards-visible',
     dynamicMedia: { 'cards-visible': { selector: '.latest img', min: 1, max: 3 } } },
-  ...posts.map(path => ({ path, scroll: '.youtube-preview, iframe', phase: 'video-visible' })),
+  { path: '2026/12/10/one-engine-four-worlds.html', scroll: '.youtube-preview, iframe', phase: 'video-visible' },
   ...articles,
   ...filmPosts,
 ];

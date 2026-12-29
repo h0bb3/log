@@ -14,7 +14,7 @@ That tiny visual hitch kicked off **Stage 3**. Instead of patching just the seam
 
 The rule never changed: **zero lit RGB leaves the engine at runtime.** Every shaft of sunlight, every shadow, every blue-cyan water gradient, and every caustic ripple across the shark's back is synthesized purely from unlit G-buffers.
 
-{% include youtube.html id="OR1iWPXyI7M" title="Seamless Neural G-Buffer Rendering: Stage 3 | Noatun Neural" poster="/assets/img/noatun-g3-c6-neural.jpg" width=1296 height=720 %}
+{% include youtube.html id="OR1iWPXyI7M" title="Seamless Neural G-Buffer Rendering: Stage 3 | Noatun Neural" poster="/assets/img/noatun-g3-c6-neural.jpg" width=1296 height=720 poster_widths="720,1080,1296" %}
 
 *Full narrated Stage 3 breakdown reel ([watch in 1440p on YouTube](https://youtu.be/OR1iWPXyI7M)): Gate 2 vs. Gate 3 across the 15-second shark reef seam, the 4-species tropical fish stress test with all 5 live G-buffers, close-up sponge relief, deep `-32 m` water attenuation, and pure full-screen neural cuts.*
 
@@ -24,16 +24,16 @@ Before digging into the maths and training loop, drag the slider below on **fram
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c5-gate2.jpg" data-label="GATE 2 · 3 G-Buffers" data-key="gate2">Gate 2</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-albedo.jpg" data-label="INPUT · Unlit Albedo" data-key="albedo">Unlit Albedo</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c5-gate2.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c5-gate2" widths="720,1080,1296" alternative=true %} data-label="GATE 2 · 3 G-Buffers" data-key="gate2">Gate 2</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-engine.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c5-engine" widths="720,1080,1296" alternative=true %} data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-albedo.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c5-albedo" widths="720,1080,1296" alternative=true %} data-label="INPUT · Unlit Albedo" data-key="albedo">Unlit Albedo</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c5-normal.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c5-normal" widths="720,1080,1296" alternative=true %} data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
   <div class="cmp-stage" data-start="50">
-    <img src="/log/assets/img/noatun-g3-c5-gate3.jpg" alt="Stage 3 seamless neural render of the 15-second shark reef pass with dorsal caustics">
-    <img class="cmp-before" src="/log/assets/img/noatun-g3-c5-gate2.jpg" alt="Comparison layer on the same pixel-aligned shark reef frame">
+    <img src="/log/assets/img/noatun-g3-c5-gate3.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c5-gate3" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Stage 3 seamless neural render of the 15-second shark reef pass with dorsal caustics">
+    <img class="cmp-before" src="/log/assets/img/noatun-g3-c5-gate2.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c5-gate2" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Comparison layer on the same pixel-aligned shark reef frame">
     <span class="cmp-tag left">GATE 2 · 3 G-Buffers</span>
     <span class="cmp-tag right">GATE 3 · 6 G-Buffers (Seamless)</span>
     <div class="cmp-divider" aria-hidden="true"></div>
@@ -59,7 +59,7 @@ The fix didn't require a heavier architecture or an autoregressive rewrite — i
 
 Because neighboring windows negotiate the exact same latent rock textures and caustic phase throughout all 40 denoising steps, the boundary ceases to exist. You can see the difference directly in the consecutive-frame pixel-difference heatmaps below:
 
-![Consecutive frame comparison at c5 frame 160 to 161 showing Gate 2 rock-swap heatmap lighting up at 2.19x versus Gate 3 overlapping MultiDiffusion at 0.91x](/log/assets/img/noatun-g3-seam-f160-f161.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
+![Consecutive frame comparison at c5 frame 160 to 161 showing Gate 2 rock-swap heatmap lighting up at 2.19x versus Gate 3 overlapping MultiDiffusion at 0.91x](/log/assets/img/noatun-g3-seam-f160-f161.jpg){: {% include image-sources.html path="/assets/img/noatun-g3-seam-f160-f161" widths="720,1088,1920" %} loading="lazy" decoding="async" width="1920" height="1080" }
 *Frames 160 and 161 (1/24 s apart) across the old Window 2 → Window 3 seam, with a 3.5× amplified `|f161 − f160|` difference heatmap on the right. Top (Gate 2): the entire background rock wall flares orange (`MAE 24.57`, `2.19×` ordinary frame delta). Bottom (Gate 3): only crisp hairline edges from smooth camera parallax (`MAE 6.30`, `0.91×` ordinary frame delta).*
 
 Across all four old window boundaries in the 15-second shark pass, the seam jump ratios dropped from **`2.68× / 2.19× / 2.07× / 1.89×`** down to **`1.08× / 0.91× / 0.81× / 0.96×`** — statistically indistinguishable from any ordinary mid-window frame.
@@ -97,16 +97,16 @@ Drag the slider below from raw **Unlit Albedo** (zero lighting, zero fog, zero c
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c6-albedo.jpg" data-label="INPUT · Unlit Flat Albedo" data-key="albedo">Unlit Albedo</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-class.jpg" data-label="INPUT · Semantic Class IDs" data-key="class">Semantic Class</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c6-albedo.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c6-albedo" widths="720,1080,1296" alternative=true %} data-label="INPUT · Unlit Flat Albedo" data-key="albedo">Unlit Albedo</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-engine.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c6-engine" widths="720,1080,1296" alternative=true %} data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-normal.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c6-normal" widths="720,1080,1296" alternative=true %} data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c6-class.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c6-class" widths="720,1080,1296" alternative=true %} data-label="INPUT · Semantic Class IDs" data-key="class">Semantic Class</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
   <div class="cmp-stage" data-start="48">
-    <img src="/log/assets/img/noatun-g3-c6-neural.jpg" alt="Stage 3 pure neural render of yellow tangs, clownfish, and royal blue tangs swimming over sunlit sand caustics">
-    <img class="cmp-before" src="/log/assets/img/noatun-g3-c6-albedo.jpg" alt="Unlit flat albedo input for the multi-species tropical reef frame">
+    <img src="/log/assets/img/noatun-g3-c6-neural.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c6-neural" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Stage 3 pure neural render of yellow tangs, clownfish, and royal blue tangs swimming over sunlit sand caustics">
+    <img class="cmp-before" src="/log/assets/img/noatun-g3-c6-albedo.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c6-albedo" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Unlit flat albedo input for the multi-species tropical reef frame">
     <span class="cmp-tag left">INPUT · Unlit Flat Albedo</span>
     <span class="cmp-tag right">STAGE 3 NEURAL · Zero Lit RGB</span>
     <div class="cmp-divider" aria-hidden="true"></div>
@@ -119,7 +119,7 @@ Drag the slider below from raw **Unlit Albedo** (zero lighting, zero fog, zero c
 
 Notice what happens as the fish swim deeper into kelp forest shadow near the end of the 10-second clip (`f230`):
 
-![Banded butterflyfish swimming through dappled kelp forest light in Clip 6 frame 230 comparing PC-Ultra engine ground truth against Stage 3 neural output alongside all five live unlit G-buffer inputs](/log/assets/img/noatun-g3-c6-butterfly-5buf.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
+![Banded butterflyfish swimming through dappled kelp forest light in Clip 6 frame 230 comparing PC-Ultra engine ground truth against Stage 3 neural output alongside all five live unlit G-buffer inputs](/log/assets/img/noatun-g3-c6-butterfly-5buf.jpg){: {% include image-sources.html path="/assets/img/noatun-g3-c6-butterfly-5buf" widths="720,1088,1920" %} loading="lazy" decoding="async" width="1920" height="1080" }
 *Clip 6, frame 230 (banded butterflyfish in kelp forest dappled light). Top: Engine PC-Ultra ground truth vs. Stage 3 pure neural render. Bottom: the exact five runtime G-buffer feeds handed to the 308-channel model.*
 
 Across **1.14 million foreground fish pixels** in `c6` (evaluated at `s1.0 cfg1`), every single species stayed cleanly separated with zero cross-species hue bleed: **Royal Blue Tang** median `ΔE76 = 13.3`, **Banded Butterflyfish `14.4`**, **Yellow Tang `16.5`**, and **Clownfish `17.7`** (`14.85` overall median; full-frame `c6` LPIPS `0.312`, frame-mean `ΔE00 = 2.71`, and `0.2%` invented open water).
@@ -136,15 +136,15 @@ In Gate 2, `c4` was the poster child for missing lighting context: the close-up 
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c4-gate2.jpg" data-label="GATE 2 · Pink Drift" data-key="gate2">Gate 2</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-normal.jpg" data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c4-gate2.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c4-gate2" widths="720,1080,1296" alternative=true %} data-label="GATE 2 · Pink Drift" data-key="gate2">Gate 2</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-engine.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c4-engine" widths="720,1080,1296" alternative=true %} data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c4-normal.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c4-normal" widths="720,1080,1296" alternative=true %} data-label="INPUT · Camera Normals" data-key="normals">Camera Normals</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
   <div class="cmp-stage" data-start="50">
-    <img src="/log/assets/img/noatun-g3-c4-gate3.jpg" alt="Stage 3 neural render of the close-up purple barrel sponge with crisp 3D porous surface relief and sunlit sand caustics">
-    <img class="cmp-before" src="/log/assets/img/noatun-g3-c4-gate2.jpg" alt="Gate 2 neural render of the same barrel sponge showing flat pink colour drift">
+    <img src="/log/assets/img/noatun-g3-c4-gate3.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c4-gate3" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Stage 3 neural render of the close-up purple barrel sponge with crisp 3D porous surface relief and sunlit sand caustics">
+    <img class="cmp-before" src="/log/assets/img/noatun-g3-c4-gate2.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c4-gate2" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Gate 2 neural render of the same barrel sponge showing flat pink colour drift">
     <span class="cmp-tag left">GATE 2 · Pink Drift</span>
     <span class="cmp-tag right">GATE 3 · +Normals +Metric Cue</span>
     <div class="cmp-divider" aria-hidden="true"></div>
@@ -165,15 +165,15 @@ Feeding per-pixel world water depth (`-world_y / 50`) straight into `metric_cue`
   <div class="cmp-bar">
     <div class="cmp-tabs">
       <span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c3-gate2.jpg" data-label="GATE 2 · Bright / Milky" data-key="gate2">Gate 2</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-engine.jpg" data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-depth.jpg" data-label="INPUT · Planar Depth" data-key="depth">Planar Depth</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/noatun-g3-c3-gate2.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c3-gate2" widths="720,1080,1296" alternative=true %} data-label="GATE 2 · Bright / Milky" data-key="gate2">Gate 2</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-engine.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c3-engine" widths="720,1080,1296" alternative=true %} data-label="ENGINE · PC-Ultra GT" data-key="engine">Engine PC-Ultra</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/noatun-g3-c3-depth.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c3-depth" widths="720,1080,1296" alternative=true %} data-label="INPUT · Planar Depth" data-key="depth">Planar Depth</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
   <div class="cmp-stage" data-start="50">
-    <img src="/log/assets/img/noatun-g3-c3-gate3.jpg" alt="Stage 3 neural render of the deep shark pass at minus 32 metres showing restored deep blue-teal ocean mood">
-    <img class="cmp-before" src="/log/assets/img/noatun-g3-c3-gate2.jpg" alt="Gate 2 neural render of the deep shark pass lifted too bright and chalky">
+    <img src="/log/assets/img/noatun-g3-c3-gate3.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c3-gate3" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Stage 3 neural render of the deep shark pass at minus 32 metres showing restored deep blue-teal ocean mood">
+    <img class="cmp-before" src="/log/assets/img/noatun-g3-c3-gate2.jpg" {% include image-sources.html path="/assets/img/noatun-g3-c3-gate2" widths="720,1080,1296" %} loading="lazy" decoding="async" width="1296" height="720" alt="Gate 2 neural render of the deep shark pass lifted too bright and chalky">
     <span class="cmp-tag left">GATE 2 · Bright / Milky</span>
     <span class="cmp-tag right">GATE 3 · -32m Water-Depth Cue</span>
     <div class="cmp-divider" aria-hidden="true"></div>

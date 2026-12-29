@@ -120,7 +120,7 @@ async function checkCentre(page, expected, label) {
 }
 async function selected(page, source, count, caption) {
   await ready(page);
-  const [src, alt] = await page.$eval(source, el => [el.currentSrc || el.src, el.alt]);
+  const [src, alt] = await page.$eval(source, el => [el.srcset ? el.src : el.currentSrc || el.src, el.alt]);
   assert.deepEqual(await page.$eval('.post-image-viewer[open]', dialog => {
     const img = dialog.querySelector('img');
     const stage = dialog.querySelector('.post-image-stage');
@@ -139,8 +139,7 @@ async function close(page, selector, scroll) {
   assert.equal(await page.$eval('html', el => el.style.overflow), '');
 }
 
-// The media budget stops at the film. Scroll to and decode every original
-// so a broken image cannot pass as a transfer saving.
+// Check each sheet and open its original at full size, including beyond the film.
 const fourWorldsPath = '2026/12/10/one-engine-four-worlds.html';
 const noatun = [
   ['2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html', 'neural-quad-c5',
@@ -308,8 +307,9 @@ async function checkNoatun([path, preview, names], width, js) {
   assert.equal(await page.$eval('.youtube-play img', img => new URL(img.src).pathname), poster);
   assert.equal(await page.$eval('meta[property="og:image"]', el => el.content), 'https://h0bb3.github.io' + poster);
   // With scripting disabled Chrome loads even distant images immediately.
-  const top = imageRequests.filter(url => expected.includes(url));
-  if (js) assert.deepEqual(top, expected.filter(url => url === poster), `${path} at ${width}px before scrolling`);
+  const sheet = url => url.replace(/-\d+\.webp$/, '.jpg');
+  const top = imageRequests.filter(url => expected.includes(sheet(url)));
+  if (js) assert.deepEqual(top.map(sheet), expected.filter(url => url === poster), `${path} at ${width}px before scrolling`);
   const boxes = () => page.$$eval(selector, imgs => imgs.map(img => {
     const r = img.getBoundingClientRect();
     return [r.left, r.top + scrollY, r.width, r.height];
@@ -321,16 +321,27 @@ async function checkNoatun([path, preview, names], width, js) {
     await page.waitForFunction(img => img.complete, {}, image);
     await assert.doesNotReject(image.evaluate(img => img.decode()), `Failed to decode ${url} after scrolling`);
     const data = await image.evaluate(img => ({
-      src: img.currentSrc, loading: img.loading, alt: img.alt, caption: img.parentElement.querySelector('em')?.textContent.trim(),
+      src: img.src, used: new URL(img.currentSrc).pathname, loading: img.loading, alt: img.alt, caption: img.parentElement.querySelector('em')?.textContent.trim(),
       declared: [+img.getAttribute('width'), +img.getAttribute('height')], natural: [img.naturalWidth, img.naturalHeight],
     }));
     assert.equal(data.loading, 'lazy', url);
-    assert.deepEqual(data.declared, data.natural, url);
+    if (path === fourWorldsPath) assert.deepEqual(data.declared, data.natural, url);
+    else {
+      assert.equal(data.used, url.replace('.jpg', width === 390 ? '-720.webp' : '-1088.webp'));
+      // Without scripting, even the hidden print poster (the original JPEG) loads.
+      if (js || url !== poster) assert(!imageRequests.includes(url), 'no original sheet before opening');
+    }
     assert(data.alt && data.caption && reserved[i][3] > 0, url);
-    assert.equal(imageRequests.filter(request => request === url).length, 1, url);
+    assert.equal(imageRequests.filter(request => request === data.used).length, 1, url);
     if (!js) continue;
     const scroll = await page.evaluate(() => scrollY);
     await image.click();
+    // A working WebP sheet can hide a missing original until the viewer opens.
+    await page.waitForFunction(() => {
+      const dialog = document.querySelector('.post-image-viewer[open]');
+      return dialog && (!dialog.querySelector('img').hidden || dialog.querySelector('.post-image-status').textContent.startsWith('Could not load'));
+    });
+    assert.equal(await page.$eval('.post-image-viewer img', img => img.hidden), false, `Failed to open original ${url}`);
     await selected(page, `img.post-image-open[src="${url}"]`, `${i + 1} of ${images.length}`, data.caption);
     const fourWorlds = preview === 'g4-hero-split' && i === 0;
     if (fourWorlds) {
@@ -338,8 +349,8 @@ async function checkNoatun([path, preview, names], width, js) {
       assert.deepEqual(imageRequests.filter(url => expected.includes(url)), [url], 'no fetch of the next sheet on open');
     }
     await page.click('[data-action="original"]');
-    assert.deepEqual(await page.$eval('.post-image-viewer img', img => [img.src, img.alt, img.width, img.height]),
-      [data.src, data.alt, ...data.natural], url);
+    assert.deepEqual(await page.$eval('.post-image-viewer img', img => [img.src, img.alt, img.width, img.height, img.naturalWidth, img.naturalHeight]),
+      [data.src, data.alt, ...data.declared, ...data.declared], url);
     assert.equal(await page.$eval('.post-image-caption', el => el.textContent), data.caption);
     if (fourWorlds) {
       const next = `img.post-image-open[src="${expected[1]}"]`;
@@ -360,7 +371,7 @@ async function checkNoatun([path, preview, names], width, js) {
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   assert.deepEqual(await boxes(), reserved, `${path} reserved geometry at ${width}px`);
   assert.deepEqual(errors, []);
-  console.log(`PASS ${path} ${width}px ${js ? 'zoom' : 'no-JS'}: ${top.length} of ${images.length} at top, all decoded with reserved geometry`);
+  console.log(`PASS ${path} ${width}px ${js ? 'zoom' : 'no-JS'}: ${new Set(top.map(sheet)).size} of ${images.length} at top, all decoded with reserved geometry`);
   await context.close();
 }
 async function checkNavigation() {
@@ -1166,7 +1177,7 @@ try {
     await baseline.page.close();
     const { page, errors, imageRequests } = await open({ path });
     assert.deepEqual([...imageRequests].sort(), expectedRequests, 'no extra initial image requests');
-    const source = await page.$eval('.post-image-open', el => el.currentSrc || el.src);
+    const source = await page.$eval('.post-image-open', el => el.srcset ? el.src : el.currentSrc || el.src);
     await page.focus('.post-image-open'); await page.keyboard.press('Enter'); await ready(page);
     assert.equal(await page.$eval('.post-image-viewer img', el => el.src), source);
     if (shots) await page.screenshot({ path: `${shots}/real-${path.split('/').pop()}.png` });

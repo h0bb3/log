@@ -7,6 +7,7 @@ const live = process.argv.includes('--live');
 const shots = process.env.YOUTUBE_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 const posts = [
+  ['2026/12/03/corecad.html', 'DaAU5R6_OPY', 'CoreCAD: real CAD in your browser, driven by your AI agent'],
   ['2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html', 'UTca9M8Tds4', 'Teaching a Diffusion Model to Read a G-Buffer | Noatun Neural Renderer'],
   ['2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html', 'OR1iWPXyI7M', 'Seamless Neural G-Buffer Rendering: Stage 3 | Noatun Neural'],
   ['2026/12/10/one-engine-four-worlds.html', 'F2dE0ALp2qs', 'One Engine, Four Worlds: Swapping Art Direction with One Weight File'],
@@ -54,9 +55,12 @@ try {
         const state = await page.$eval('.youtube-preview', element => {
           const control = element.querySelector('.youtube-play');
           const rect = control.getBoundingClientRect();
+          const player = element.querySelector('.youtube-player').getBoundingClientRect();
           return { tag: control.tagName, name: control.getAttribute('aria-label'), width: rect.width, height: rect.height,
+            offsets: ['left', 'top', 'right', 'bottom'].map(side => rect[side] - player[side]),
             poster: element.querySelector('img').src, fallback: element.querySelector('.youtube-fallback a').href };
         });
+        assert(state.offsets.every(offset => Math.abs(offset) < 1), 'Poster control fits the player on all four sides');
         assert.equal(new URL(state.poster).origin, new URL(base).origin, 'Poster is local');
         assert.equal(state.fallback, `https://www.youtube.com/watch?v=${id}`);
         assert.ok(Math.abs(state.width / state.height - 16 / 9) < .02, 'Reserved video aspect ratio');

@@ -84,6 +84,8 @@ async function open(url, viewport, options = {}) {
   if (options.before) await options.before(page);
   const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
   assert.equal(response.status(), 200);
+  // Let the first lazy comparison load. A shared link must still scroll itself.
+  if (!new URL(url).hash) await page.$eval('.cmp', figure => figure.scrollIntoView({ block: 'center' }));
   return page;
 }
 
@@ -184,6 +186,7 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
       const page = await open(new URL(path, base).href, viewport);
       try {
         const index = type === 'dual-first' ? 0 : await page.$$eval('.cmp', figures => figures.length - 1);
+        await page.$$eval('.cmp', (figures, i) => figures[i].scrollIntoView({ block: 'center' }), index);
         await settled(page, index);
         for (const [side, key] of Object.entries(choices)) { await choose(page, index, side, key); await settled(page, index); }
         for (const pct of positions) {
@@ -327,7 +330,8 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
   });
 
   add('late-image', async viewport => {
-    const engine = new URL('assets/img/noatun-g3-c5-engine.jpg', base).href;
+    const width = viewport.hasTouch ? 720 : 1080;
+    const engine = new URL(`assets/img/noatun-g3-c5-engine-${width}.webp`, base).href;
     // A late restored image loses to a newer manual choice …
     let page = await open(new URL(paths.single, base).href + '#compare=shark-c5&left=engine&pos=20', viewport, { before: page => page.gate(engine) });
     try {
@@ -341,7 +345,7 @@ for (const [vpName, viewport] of Object.entries(viewports)) {
       await page.release(engine);
       await delay(400);
       const view = await page.evaluate(inspect, 0);
-      assert.equal(view.left.pressed[3], 'true'); assert.match(view.left.src, /c5-normal\.jpg$/);
+      assert.equal(view.left.pressed[3], 'true'); assert(view.left.src.endsWith(`c5-normal-${width}.webp`));
       assert.equal(view.left.label, 'INPUT · Camera Normals');
     } finally { await page.close(); }
     // … and is shown once it arrives when nobody chose anything else.

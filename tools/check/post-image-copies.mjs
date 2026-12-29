@@ -11,15 +11,34 @@ const base = new URL(process.argv[2] || 'http://127.0.0.1:8765/log/');
 const shots = process.env.COPIES_SCREENSHOT_DIR;
 if (shots) await mkdir(shots, { recursive: true });
 const wide = 1440, face = [720, 1080];
+const sheet = [720, 1088, 1920], layer = [720, 1080, 1296], sail = [720, 1080, 1600];
 const posts = [
-  { path: '2026/12/20/local-open-source-ai-avatar.html', share: 'avatar-narrator-hero.jpg', images: {
+  { path: '2026/12/20/local-open-source-ai-avatar.html', viewer: 5, share: 'avatar-narrator-hero.jpg', images: {
     'avatar-narrator-hero.jpg': [720, 1080, 1280], 'avatar-ditto-vs-latentsync.jpg': [720, 1080, wide],
     'avatar-bass-horn.jpg': [720, 1080, wide], 'avatar-mouth-fix.jpg': [720, 1080, wide],
     'avatar-square-bug.jpg': [720, 1080, wide], 'avatar-two-machines.jpg': [720, 1080, wide] } },
-  { path: '2026/12/23/sir-avatar.html', share: 'sir-avatar-hero.jpg', images: {
+  { path: '2026/12/23/sir-avatar.html', viewer: 4, share: 'sir-avatar-hero.jpg', images: {
     'sir-avatar-timeline.png': [wide], 'sir-avatar-versions.jpg': [720, 1080, 1624],
     'sir-avatar-face-v30.jpg': face, 'sir-avatar-face-studio.jpg': face, 'sir-avatar-bugs.jpg': [720, 1080, 1624],
     'sir-avatar-jaw-v30.jpg': face, 'sir-avatar-jaw-v29.jpg': face, 'sir-avatar-app.jpg': [720, 1080, 1376] } },
+  { path: '2026/07/19/one-week-at-full-sail.html', viewer: 14, share: 'irontide-day1-pair.jpg', images: {
+    'irontide-day1-pair.jpg': sail, 'irontide-sailing-spray.jpg': sail, 'irontide-p12-sailing.jpg': sail,
+    'irontide-p12-combat.jpg': sail, 'irontide-crew-roster.png': [780], 'irontide-v0-lighthouse.jpg': sail,
+    'irontide-altv2-island.jpg': sail, 'irontide-start-menu.jpg': [720, 1080, 1280], 'irontide-sea-cave.jpg': [720, 999],
+    'irontide-storm-lighthouses.jpg': sail, 'irontide-port-parchment.jpg': [720, 1080, 1680],
+    'irontide-dusk-lighthouse.jpg': sail, 'irontide-hero-lighthouse.jpg': sail, 'irontide-sunset-underway.jpg': sail } },
+  { path: '2026/12/03/corecad.html', viewer: 2, share: 'corecad-start.jpg', repeatedPoster: true, images: {
+    'corecad-start.jpg': [720, 1080, 1400], 'corecad-agent-at-work.jpg': [720, 1080, 1400] } },
+  { path: '2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html', viewer: 4,
+    share: 'noatun-neural-quad-c5.jpg', repeatedPoster: true, images: {
+    'noatun-neural-quad-c5.jpg': sheet, 'noatun-neural-gbuffers.jpg': sheet,
+    'noatun-neural-ablation-c4.jpg': sheet, 'noatun-neural-cfg-c3.jpg': sheet } },
+  { path: '2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html', viewer: 2,
+    share: 'noatun-g3-c6-neural.jpg', repeatedPoster: true, images: {
+    'noatun-g3-c5-gate3.jpg': layer, 'noatun-g3-c5-gate2.jpg': layer, 'noatun-g3-seam-f160-f161.jpg': sheet,
+    'noatun-g3-c6-neural.jpg': layer, 'noatun-g3-c6-albedo.jpg': layer, 'noatun-g3-c6-butterfly-5buf.jpg': sheet,
+    'noatun-g3-c4-gate3.jpg': layer, 'noatun-g3-c4-gate2.jpg': layer,
+    'noatun-g3-c3-gate3.jpg': layer, 'noatun-g3-c3-gate2.jpg': layer } },
 ];
 const views = [
   { width: 390, height: 844, dpr: 1 }, { width: 390, height: 844, dpr: 3 }, { width: 320, height: 568, dpr: 2, text: 200 },
@@ -69,12 +88,15 @@ function checkPixels([width, height], expected, [fullWidth, fullHeight], label) 
   assert(Math.abs(height - expected * fullHeight / fullWidth) < 1, `${label}: ratio of the copy, ${width}×${height}`);
 }
 
-async function checkImages({ path, images, share }, view) {
+// Some posters also appear later as a wide sheet or comparison layer.
+const imageList = ({ repeatedPoster, share, images }) => [...(repeatedPoster ? [share] : []), ...Object.keys(images)];
+async function checkImages(post, view) {
+  const { path, images, share } = post;
   const label = `${path} ${view.width}px DPR ${view.dpr} text ${view.text || 100}%`;
   const { page, errors, requests, close } = await open(path, view);
   assert.equal(name(await page.$eval('meta[property="og:image"]', meta => meta.content)), share, `${label}: sharing image`);
   const elements = await page.$$(selector);
-  assert.deepEqual(await page.$$eval(selector, all => all.map(img => img.getAttribute('src').split('/').pop())), Object.keys(images), label);
+  assert.deepEqual(await page.$$eval(selector, all => all.map(img => img.getAttribute('src').split('/').pop())), imageList(post), label);
   for (const element of elements) {
     const reserved = await element.evaluate(img => { const r = img.getBoundingClientRect(); return [r.width, r.height]; });
     await element.evaluate(img => img.scrollIntoView({ behavior: 'instant', block: 'center' }));
@@ -111,7 +133,7 @@ async function checkImages({ path, images, share }, view) {
 
   // The viewer shows the original at its full size, fetched when opened and not before.
   const openers = await page.$$('.post-image-open');
-  assert.equal(openers.length, Object.keys(images).filter(file => !/-(face|jaw)-|narrator-hero/.test(file)).length, label);
+  assert.equal(openers.length, post.viewer, label);
   for (const opener of openers) {
     const file = name(await opener.evaluate(img => img.src));
     assert(!requests.includes(file), `${label}: ${file} fetched before opening`);
@@ -130,6 +152,30 @@ async function checkImages({ path, images, share }, view) {
   }
   assert.deepEqual(errors, [], label);
   console.log(`PASS ${label}: copies, sizes, reserved boxes, originals in the viewer`);
+  await close();
+}
+
+// Exercise even the layers the budget never requests, including switching back to the initial one.
+async function checkStage3({ path }, view) {
+  const { page, errors, requests, close } = await open(path, view);
+  const figures = await page.$$('.cmp');
+  assert.equal(figures.length, 4);
+  for (const figure of figures) {
+    await figure.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const buttons = await figure.$$('button[data-src]');
+    const width = layer.find(w => w >= view.dpr * Math.min(view.width - 40, 928)) || layer.at(-1);
+    for (const button of [...buttons.slice(1), buttons[0]]) {
+      const file = await button.evaluate(el => { el.click(); return el.dataset.src; });
+      await page.waitForFunction(el => el.getAttribute('aria-pressed') === 'true', {}, button);
+      const [original, used] = await figure.$eval('.cmp-before', img => [img.src, img.currentSrc]);
+      assert.equal(name(original), name(file));
+      assert.equal(name(used), copy(name(file), width));
+      checkPixels(await pixels(page, used), width, [1296, 720], file);
+    }
+  }
+  assert(!requests.some(file => /^noatun-g3-.*\.jpg$/.test(file)), 'no original for comparison choices');
+  assert.deepEqual(errors, []);
+  console.log(`PASS Stage 3 ${view.width}px DPR ${view.dpr}: all four comparison switchers use WebP`);
   await close();
 }
 
@@ -202,11 +248,12 @@ try {
   // Independent pages; two at a time keeps the timing of lazy loading ordinary.
   const jobs = [...posts.flatMap(post => views.map(view => () => checkImages(post, view))),
     ...[views[0], views[1], views[4]].map(view => () => checkChoices(view)),
+    ...[views[0], views[1], views[5]].map(view => () => checkStage3(posts.find(post => post.path.includes('stage-3')), view)),
     ...Object.entries(films).flatMap(post => [() => checkFilms(post, views[1], true), () => checkFilms(post, views[4], false)]),
     () => checkFilms(Object.entries(films).at(-1), { width: 844, height: 390, dpr: 3, touch: true }, true),
     ...posts.map(post => async () => {
       const { page, close } = await open(post.path, views[1], { js: false });
-      assert.equal(await page.$$eval(selector, all => all.filter(img => img.getAttribute('src') && img.srcset).length), Object.keys(post.images).length);
+      assert.equal(await page.$$eval(selector, all => all.filter(img => img.getAttribute('src') && img.srcset).length), imageList(post).length);
       assert.equal((await page.$$('.post-image-viewer')).length, 0);
       console.log(`PASS ${post.path} without JavaScript: ordinary images with originals as fallback`);
       await close();
