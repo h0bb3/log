@@ -1388,9 +1388,14 @@ async function checkProjects() {
         host: 'corecad.vibedit.app',
       }]);
       // Unpublished project never appears, and mid-word substrings in kind/blurb do not trigger false project cards.
-      for (const hiddenQuery of ['cliffwing', 'wingsuit', 'ai', 'port']) {
+      for (const hiddenQuery of ['cliffwing', 'wingsuit', 'port']) {
         await submitQuery(page, hiddenQuery);
         assert.equal(await page.$eval('#search-projects', el => el.hidden), true, `${hiddenQuery} does not show an irrelevant or unpublished project`);
+      }
+      // «ai» finds the word in Avatar Studio's blurb, not «constrain» in CoreCAD's (t1464).
+      for (const [query, names] of [['ai', ['Avatar Studio']], ['Avatar Studio', ['Avatar Studio']], ['Armada Fleet', ['Armada Fleet', 'Armada']]]) {
+        await submitQuery(page, query);
+        assert.deepEqual(await page.$$eval('#search-project-list h3 a', nodes => nodes.map(a => a.textContent)), names, query);
       }
       // Tag filter hides untagged projects; Back restores them.
       await submitQuery(page, 'Dust Protocol');

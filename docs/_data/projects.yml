@@ -73,7 +73,7 @@
 
 - name: Armada
   kind: WebGL · browser
-  blurb: Two fleets jump in, fight for just under three minutes and leave a lot of wreckage. Scrub, fly the camera and share a battle as a link. In Armada Fleet the same ships become a deck of cards.
+  blurb: Two fleets jump in, fight for just under three minutes and leave a lot of wreckage. Scrub, fly the camera and share a battle as a link.
   url: https://h0bb3.github.io/armada/
   post: /2026/12/23/twenty-games-for-a-decided-battle.html
   image: /assets/img/armada-pitch-exhibit-a.jpg
@@ -112,6 +112,34 @@
     - {path: /assets/img/projects/twtpb-960.webp, width: 960}
     - {path: /assets/img/projects/twtpb-1280.webp, width: 1280}
   cta: Play it
+
+- name: Armada Fleet
+  kind: Game · browser
+  blurb: A roguelike deck builder where the cards are warships. Fit them with modules, send them into battle and beat the bosses of three acts. There is a tech tree to forge and a Daily run that is the same for everyone.
+  url: https://h0bb3.github.io/armada/fleet/
+  source: https://github.com/h0bb3/armada/tree/fleet
+  image: /assets/img/armada-fleet.jpg
+  image_width: 1600
+  image_height: 900
+  image_sources:
+    - {path: /assets/img/projects/armada-fleet-480.webp, width: 480}
+    - {path: /assets/img/projects/armada-fleet-960.webp, width: 960}
+    - {path: /assets/img/projects/armada-fleet-1280.webp, width: 1280}
+  cta: Play it
+
+- name: Avatar Studio
+  kind: 3D · browser
+  blurb: Shape a lifelike 3D head with sliders for face, skin and hair, or start from photos. It talks, makes faces and exports to GLB, and AI agents can work the controls over MCP.
+  url: https://h0bb3.github.io/avatar-studio/
+  source: https://github.com/h0bb3/avatar-studio
+  image: /assets/img/avatar-studio.jpg
+  image_width: 1600
+  image_height: 900
+  image_sources:
+    - {path: /assets/img/projects/avatar-studio-480.webp, width: 480}
+    - {path: /assets/img/projects/avatar-studio-960.webp, width: 960}
+    - {path: /assets/img/projects/avatar-studio-1280.webp, width: 1280}
+  cta: Open it
 
 - name: Cliffwing
   published: false

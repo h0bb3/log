@@ -43,7 +43,7 @@ try {
     }));
     const before = await geometry();
     if (!baseline) {
-      assert.equal(before.length, 8);
+      assert.equal(before.length, 10);
       // The tiles must fill the grid exactly: no lone tile and no hole in the last row (t1445).
       const grid = await page.$eval('.bento', el => {
         const r = el.getBoundingClientRect(), css = getComputedStyle(el);
@@ -139,6 +139,10 @@ try {
         ['Wreckwright', 'https://h0bb3.github.io/wreckwright/', '2026/12/24/two-games-i-dont-understand.html'],
         ['T.W.T.P.B.', 'https://h0bb3.github.io/twtpb/', '2026/12/26/the-ending-nobody-found.html'],
       ]) assert.deepEqual(links[name], { url, text: 'Read the story', href: new URL(post, base).href }, name);
+      for (const [name, url, source] of [
+        ['Armada Fleet', 'https://h0bb3.github.io/armada/fleet/', 'https://github.com/h0bb3/armada/tree/fleet'],
+        ['Avatar Studio', 'https://h0bb3.github.io/avatar-studio/', 'https://github.com/h0bb3/avatar-studio'],
+      ]) assert.deepEqual(links[name], { url, text: 'Source', href: source }, name);
     }
     if (shots && js && ((width === 390 && dpr === 3) || (width === 1440 && dpr === 1))) {
       await (await page.$('.bento')).screenshot({ path: `${shots}/${width}.png` });

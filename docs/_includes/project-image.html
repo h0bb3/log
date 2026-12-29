@@ -4,6 +4,8 @@
     (max-width: 20rem) 87.5vw, (max-width: 74.5rem) calc(100vw - 2.5rem), 72rem
   {%- elsif include.position == 1 or include.position == 2 -%}
     (max-width: 20rem) 87.5vw, (max-width: 62.5rem) calc(100vw - 2.5rem), (max-width: 74.5rem) calc((100vw - 2.5rem - 12px) / 2), calc((72rem - 12px) / 2)
+  {%- elsif include.position >= 9 -%}
+    (max-width: 20rem) 87.5vw, (max-width: 35rem) calc(100vw - 2.5rem), (max-width: 74.5rem) calc((100vw - 2.5rem - 12px) / 2), calc((72rem - 12px) / 2)
   {%- else -%}
     (max-width: 20rem) 87.5vw, (max-width: 35rem) calc(100vw - 2.5rem), (max-width: 62.5rem) calc((100vw - 2.5rem - 12px) / 2), (max-width: 74.5rem) calc((100vw - 2.5rem - 36px) / 4), calc((72rem - 36px) / 4)
   {%- endif -%}
