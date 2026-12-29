@@ -575,11 +575,12 @@ try {
       assert.equal(now.entry, null, `${name}: no viewer entry after a reload`);
       assert.equal(now.path, article.path, `${name}: a reload stays in the article`);
       // The price of not stepping back during the load: one Back that changes nothing, then out.
+      const reloaded = (await settled()).y;
       await page.goBack();
-      await frames(page);
-      now = await state();
+      now = await settled();
       assert.equal(now.path, article.path, `${name}: the first Back after a reload stays on the article`);
       assert.equal(now.open, false, `${name}: and opens nothing`);
+      assert.equal(now.y, reloaded, `${name}: and does not move the reader`);
       await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goBack()]);
       assert.equal(page.url(), base.href, `${name}: the second Back after a reload leaves it`);
       assert.deepEqual(own(errors), [], name);

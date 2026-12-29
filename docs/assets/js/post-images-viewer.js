@@ -214,8 +214,11 @@
     const { postImageViewer, ...rest } = history.state;
     history.replaceState(rest, '');
   }
+  let here = location.href;
+  window.addEventListener('hashchange', () => { here = location.href; });
   window.addEventListener('popstate', () => {
-    const at = entry(), left = leaving;
+    const at = entry(), left = leaving, same = location.href === here;
+    here = location.href;
     leaving = false;
     clearTimeout(lost);
     if (at) {
@@ -227,6 +230,9 @@
     } else {
       if (dialog.open) dialog.close();
       cleanup(true);
+      // Two entries with one address are the viewer's own, also the one a reload or a late Back
+      // left behind: a step between them never moves the reader.
+      if (!place && same) place = { focus: document.activeElement, x: scrollX, y: scrollY };
     }
     // When the address has a fragment, the browser goes on to that heading and focuses it
     // after this event. Put the reader back where the image is.
