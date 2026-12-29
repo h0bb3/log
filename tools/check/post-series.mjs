@@ -122,6 +122,29 @@ try {
     await p.close();
   }
   console.log('PASS home: four series links and card labels, 320-1440px and 200% text, with and without JavaScript');
+  // The third recent card lies across both columns when there are two: no hole, and no picture over the words (t1492).
+  const latest = await browser.newPage();
+  const latestClient = await latest.createCDPSession();
+  for (const [percent, widths] of [[100, [390, 659, 660, 661, 700, 746, 768, 975, 976, 977, 1000, 1440]], [200, [768, 1307, 1308, 1314, 1320, 1500, 1927, 1928, 1929]]]) {
+    await latestClient.send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: 13 * percent / 100 } });
+    for (const width of widths) {
+      await latest.setViewport({ width, height: 900 });
+      await latest.goto(base.href, { waitUntil: 'domcontentloaded' });
+      const issues = await latest.$eval('.latest', el => {
+        const box = node => node.getBoundingClientRect(), cards = [...el.children], grid = box(el), out = [];
+        for (const card of cards) {
+          const a = box(card.querySelector('.thumb')), b = box(card.querySelector('.card-body')), c = box(card);
+          if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push('picture over the words');
+          if (a.right > c.right + 1 || a.bottom > c.bottom + 1) out.push('picture outside its card');
+        }
+        if (Math.abs(box(cards.at(-1)).right - grid.right) > 1) out.push('hole after the last card');
+        return out;
+      });
+      assert.deepEqual(issues, [], `recent cards at ${width}px, ${percent}% text`);
+    }
+  }
+  await latest.close();
+  console.log('PASS home: recent cards leave no hole and keep pictures off the words, at 100% and 200% text');
   const small = await browser.newPage();
   await small.setViewport({ width: 320, height: 568 });
   await (await small.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });

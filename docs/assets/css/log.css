@@ -368,11 +368,11 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 
 /* ---------- latest ---------- */
 .latest { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
-/* Two columns: the third card lies down across both instead of leaving a hole beside it. */
-@container page (41.25rem <= width < 61rem) {
-  .latest { grid-template-columns: 1fr 1fr; }
+/* Two columns: the third card lies down across both instead of leaving a hole beside it.
+   The widths are where auto-fit above gets its second and third column: 19rem each, the gaps and .wrap's 2.5rem. */
+@container page (calc(40.5rem + 12px) <= width < calc(59.5rem + 24px)) {
   .latest .card:nth-child(3) { grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); align-items: center; }
-  .latest .card:nth-child(3) .thumb { height: 100%; border: 0; }
+  .latest .card:nth-child(3) .thumb { width: 100%; align-self: start; border: 0; }
 }
 .card { position: relative; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; text-decoration: none;
   transition: border-color .3s, transform .4s var(--ease), box-shadow .4s var(--ease); }
