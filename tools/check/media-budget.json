@@ -1,5 +1,5 @@
 {
-  "commit": "fa6ba76f91c5dd0f60200a6bf87d80468c062aaa",
+  "commit": "d1d160872e839f7f603d6d2e657db1ff7c1544a4",
   "base": "http://127.0.0.1:18792/log/",
   "profile": {
     "viewport": "390x844",
@@ -18,8 +18,8 @@
       "scroll": ".latest",
       "phases": {
         "top": {
-          "baselineBytes": 499953,
-          "budgetBytes": 509953,
+          "baselineBytes": 501303,
+          "budgetBytes": 511330,
           "media": [
             "/log/assets/img/projects/butterfly-hero-1440.webp",
             "/log/assets/img/projects/corecad-1368.webp",
@@ -30,8 +30,8 @@
           "youtubeRequests": 0
         },
         "cards-visible": {
-          "baselineBytes": 936076,
-          "budgetBytes": 954798,
+          "baselineBytes": 937426,
+          "budgetBytes": 956175,
           "media": [
             "/log/assets/img/projects/armada-1280.webp",
             "/log/assets/img/projects/armada-fleet-1280.webp",
@@ -58,16 +58,16 @@
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 561864,
-          "budgetBytes": 573102,
+          "baselineBytes": 562479,
+          "budgetBytes": 573729,
           "media": [
             "/log/assets/img/noatun-neural-quad-c5.jpg"
           ],
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 561864,
-          "budgetBytes": 573102,
+          "baselineBytes": 562479,
+          "budgetBytes": 573729,
           "media": [
             "/log/assets/img/noatun-neural-quad-c5.jpg"
           ],
@@ -80,8 +80,8 @@
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 1583430,
-          "budgetBytes": 1615099,
+          "baselineBytes": 1584255,
+          "budgetBytes": 1615941,
           "media": [
             "/log/assets/img/noatun-g3-c3-gate2.jpg",
             "/log/assets/img/noatun-g3-c3-gate3.jpg",
@@ -95,8 +95,8 @@
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 1583430,
-          "budgetBytes": 1615099,
+          "baselineBytes": 1584255,
+          "budgetBytes": 1615941,
           "media": [
             "/log/assets/img/noatun-g3-c3-gate2.jpg",
             "/log/assets/img/noatun-g3-c3-gate3.jpg",
@@ -116,8 +116,8 @@
       "scroll": ".youtube-preview, iframe",
       "phases": {
         "top": {
-          "baselineBytes": 1064876,
-          "budgetBytes": 1086174,
+          "baselineBytes": 1065701,
+          "budgetBytes": 1087016,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
@@ -130,8 +130,8 @@
           "youtubeRequests": 0
         },
         "video-visible": {
-          "baselineBytes": 1309622,
-          "budgetBytes": 1335815,
+          "baselineBytes": 1310447,
+          "budgetBytes": 1336656,
           "media": [
             "/log/assets/img/noatun-g4-c3-biolum.jpg",
             "/log/assets/img/noatun-g4-c3-ghibli.jpg",
@@ -141,6 +141,67 @@
             "/log/assets/img/noatun-g4-c6-biolum.jpg",
             "/log/assets/img/noatun-g4-hero-split.jpg",
             "/log/assets/img/noatun-g4-how-it-works.jpg"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/20/local-open-source-ai-avatar.html",
+      "scroll": ".prose > p > img",
+      "pass": ".prose > p > img, .prose .cmp",
+      "phases": {
+        "top": {
+          "baselineBytes": 235811,
+          "budgetBytes": 240528,
+          "media": [
+            "/log/assets/img/avatar-narrator-hero-1080.webp"
+          ],
+          "youtubeRequests": 0
+        },
+        "images-visible": {
+          "baselineBytes": 519835,
+          "budgetBytes": 530232,
+          "media": [
+            "/log/assets/img/avatar-bass-horn-1080.webp",
+            "/log/assets/img/avatar-ditto-vs-latentsync-1080.webp",
+            "/log/assets/img/avatar-mouth-fix-1080.webp",
+            "/log/assets/img/avatar-narrator-hero-1080.webp",
+            "/log/assets/img/avatar-square-bug-1080.webp",
+            "/log/assets/img/avatar-two-machines-1080.webp"
+          ],
+          "youtubeRequests": 0
+        }
+      }
+    },
+    {
+      "path": "2026/12/23/sir-avatar.html",
+      "scroll": ".prose > p > img",
+      "pass": ".prose > p > img, .prose .cmp",
+      "reducedMotion": true,
+      "phases": {
+        "top": {
+          "baselineBytes": 250734,
+          "budgetBytes": 255749,
+          "media": [
+            "/log/assets/img/sir-avatar-timeline-1440.webp",
+            "/log/assets/img/sir-avatar-video-poster.jpg"
+          ],
+          "youtubeRequests": 0
+        },
+        "images-visible": {
+          "baselineBytes": 713521,
+          "budgetBytes": 727792,
+          "media": [
+            "/log/assets/img/sir-avatar-app-1080.webp",
+            "/log/assets/img/sir-avatar-bugs-1080.webp",
+            "/log/assets/img/sir-avatar-face-studio-1080.webp",
+            "/log/assets/img/sir-avatar-face-v30-1080.webp",
+            "/log/assets/img/sir-avatar-jaw-v29-1080.webp",
+            "/log/assets/img/sir-avatar-jaw-v30-1080.webp",
+            "/log/assets/img/sir-avatar-timeline-1440.webp",
+            "/log/assets/img/sir-avatar-versions-1080.webp",
+            "/log/assets/img/sir-avatar-video-poster.jpg"
           ],
           "youtubeRequests": 0
         }
