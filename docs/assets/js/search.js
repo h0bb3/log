@@ -495,14 +495,22 @@ sitemap: false
   }
   form.hidden = false;
   setInputs();
-  // On a phone the form fills the screen and the answer to Search lands below it: bring its first
-  // line up, unless a good part already shows (a desktop window keeps its form in view). Choosing
-  // in a list moves nothing, since the next list is often chosen right after.
+  // On a phone the form fills the screen and the answer to Search lands below it. When less than
+  // 160 px of it shows (in the part of the page a zoom or the keyboard leaves visible), a touch
+  // screen gets the count line at the top, with focus on it so the keyboard closes and Tab goes
+  // on to the first hit. With a keyboard the form goes to the top instead: the field keeps focus
+  // and stays in view. At once, not smoothly: the list has already changed. Choosing in a list
+  // moves nothing, since the next list is often chosen right after.
   function answer() {
     apply();
-    if (innerHeight - status.getBoundingClientRect().top >= 160) return;
-    if (matchMedia('(pointer: coarse)').matches) query.blur(); // lets the keyboard go
-    status.scrollIntoView({ block: 'start' });
+    const view = window.visualViewport;
+    const bottom = view ? view.offsetTop + view.height : innerHeight;
+    if (bottom - status.getBoundingClientRect().top >= 160) return;
+    if (matchMedia('(pointer: coarse)').matches) {
+      status.tabIndex = -1;
+      status.focus({ preventScroll: true });
+      status.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } else form.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
   form.addEventListener('submit', event => { event.preventDefault(); answer(); });
   query.addEventListener('input', syncClear);

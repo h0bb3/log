@@ -298,7 +298,11 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .stats a::after { content: "↓" / ""; margin-left: .4rem; color: var(--faint); }
 .stats a b:last-child { margin-right: 0; }
 .stats a:hover { color: var(--fg); text-decoration-color: currentColor; }
-@media (pointer: coarse) { .stats a::before { content: ""; position: absolute; inset: -.75rem -.5rem; } }
+@media (pointer: coarse) {
+  /* Room for a finger that ends halfway to the next row, so a tap never lands on a neighbour. */
+  .stats { row-gap: 1.2rem; }
+  .stats a::before { content: ""; position: absolute; inset: -.6rem -.5rem; }
+}
 
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 5rem 0 1.3rem; }
 /* The hero already ends in air of its own. */

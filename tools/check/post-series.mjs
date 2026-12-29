@@ -157,7 +157,11 @@ try {
     do await small.keyboard.press('Tab'); while (await small.evaluate(() => document.activeElement.closest('.archive-filter')));
     await small.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const { text, covered, link } = await small.evaluate(() => {
-      const top = document.querySelector('.back-to-top').getBoundingClientRect(), el = document.activeElement, r = el.getBoundingClientRect();
+      // Where Top stands when it shows: while tabbing down a narrow page it waits for the reader to turn back up (t1500).
+      const button = document.querySelector('.back-to-top'), waits = button.hidden;
+      button.hidden = false;
+      const top = button.getBoundingClientRect(), el = document.activeElement, r = el.getBoundingClientRect();
+      button.hidden = waits;
       return { text: el.textContent, link: el.matches('.series a, .years a'),
         covered: !top.width || (r.right > top.left && r.left < top.right && r.bottom > top.top && r.top < top.bottom) || r.bottom > innerHeight };
     });

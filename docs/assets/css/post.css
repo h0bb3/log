@@ -42,17 +42,22 @@
 
 /* On a phone a table wider than the screen is read as rows: the first cell names the row and
    the others stand under the names of their columns (post-scroll.js sets .as-rows and data-label).
-   Screen only and only this narrow, so print and a turned phone keep the table. */
+   The first column's name stands once, above the rows. Screen only and only this narrow, so
+   print and a turned phone keep the table. */
 @media screen and (max-width: 35rem) {
   .prose table.as-rows { background: none; overflow: visible; overflow-wrap: anywhere; }
-  .prose .as-rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .prose .as-rows :is(tbody, tr, td) { display: block; }
-  .prose .as-rows tr { padding: .75em 0; border-bottom: 1px solid var(--line); }
-  .prose .as-rows tr:first-child { border-top: 1px solid var(--line); }
-  .prose .as-rows td { padding: 0; border: 0; }
+  .prose .as-rows :is(thead, tbody, tr, th, td) { display: block; }
+  .prose .as-rows :is(th, td) { padding: 0; border: 0; }
+  .prose .as-rows thead th, .prose .as-rows td + td[data-label]::before { font: 600 .7rem/1.7 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0; }
+  .prose .as-rows thead th { padding-bottom: .5em; }
+  /* the other names stand in each row; here they are kept for screen readers only */
+  .prose .as-rows thead th + th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .prose .as-rows tbody tr { padding: .75em 0; border-bottom: 1px solid var(--line); }
+  .prose .as-rows tbody tr:first-child { border-top: 1px solid var(--line); }
   .prose .as-rows td:first-child { font-size: 1rem; font-weight: 650; }
   .prose .as-rows td + td { margin-top: .45em; }
-  .prose .as-rows td + td[data-label]::before { content: attr(data-label); display: block; font: 600 .7rem/1.7 var(--mono); color: var(--muted); text-transform: uppercase; }
+  /* Shown, but not read out a second time: the real header cells already name the column. */
+  .prose .as-rows td + td[data-label]::before { content: attr(data-label); content: attr(data-label) / ""; display: block; }
   /* with two columns the second needs no name */
   .prose .as-rows td:nth-child(2):last-child::before { content: none; }
 }

@@ -76,7 +76,8 @@ const tables = page => page.evaluate(() => [...document.querySelectorAll('.prose
     rows, head, wide, cells, columns: head?.length ?? 0, role: table.getAttribute('role'),
     rowRoles: [...table.rows].map(row => row.getAttribute('role')),
     headShown: table.tHead ? getComputedStyle(table.tHead).display !== 'none' : null,
-    headBox: table.tHead ? table.tHead.getBoundingClientRect().width * table.tHead.getBoundingClientRect().height : null,
+    // the room each header cell takes, in px²
+    headRoom: head ? [...table.tHead.rows[0].cells].map(cell => Math.round(cell.getBoundingClientRect().width * cell.getBoundingClientRect().height)) : null,
     left: box.left, right: box.right, overflow: table.scrollWidth - table.clientWidth, tabindex: table.getAttribute('tabindex'),
   };
 }));
@@ -99,14 +100,16 @@ try {
       assert.equal(table.role, 'table', `${name}: still a table to a screen reader`);
       assert(table.rowRoles.every(role => role === 'row'), `${name}: every row has its role`);
       assert.equal(table.headShown, true, `${name}: the header row stays in the accessibility tree`);
-      assert(table.headBox <= 1, `${name}: the header row takes no room (${table.headBox}px²)`);
+      assert(table.headRoom[0] > 100, `${name}: the first column's name stands above the rows`);
+      assert(table.headRoom.slice(1).every(room => room <= 1), `${name}: the other names take no room up there (${table.headRoom})`);
       for (const cell of table.cells) {
         assert.equal(cell.role, 'cell', `${name}: cell role`);
         assert.equal(cell.display, 'block', `${name}: cells stand under each other`);
         assert.equal(cell.label, table.head[cell.i] || null, `${name}: column ${cell.i + 1} carries its header as label`);
         assert(cell.left >= table.left - 1 && cell.right <= table.right + 1, `${name}: cell inside the table`);
         const named = cell.i > 0 && !(table.columns === 2 && cell.i === 1) && !!table.head[cell.i];
-        assert.equal(cell.before, named ? JSON.stringify(table.head[cell.i]) : 'none',
+        // Shown with an empty spoken alternative: the real header cell already names the column to a screen reader.
+        assert.equal(cell.before, named ? `${JSON.stringify(table.head[cell.i])} / ""` : 'none',
           `${name}: column ${cell.i + 1} ${named ? 'shows' : 'does not show'} its name`);
       }
     }
@@ -146,6 +149,32 @@ try {
     }
     assert(await pageOverflow(page) <= 0, `${name}: the page does not scroll sideways`);
     assert.deepEqual(own(errors), [], name);
+    await page.close();
+  }
+  {
+    // The reader's text size changes what fits while the table keeps its width: decided again without a reload.
+    const { page, errors } = await setupPage({ width: 320, height: 568 });
+    const client = await page.createCDPSession();
+    await page.goto(at('2026/12/23/twenty-games-for-a-decided-battle.html'), { waitUntil: 'networkidle2' });
+    const consistent = async label => {
+      await page.waitForFunction(() => [...document.querySelectorAll('.prose table')].every(table => {
+        if (!table.tHead?.rows[0]) return true;
+        const rows = table.classList.contains('as-rows');
+        table.classList.remove('as-rows');
+        const wide = table.scrollWidth > table.clientWidth + 1;
+        table.classList.toggle('as-rows', rows);
+        return rows === wide;
+      }), { timeout: 5000 }).catch(() => assert.fail(`${label}: a table is in the wrong mode for its width`));
+      return (await tables(page)).filter(table => table.rows).length;
+    };
+    const small = await consistent('100% text');
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    const large = await consistent('200% text, changed in place');
+    assert(large > small, `200% text: more tables are read as rows (${small} → ${large})`);
+    assert(await pageOverflow(page) <= 0, '200% text: the page does not scroll sideways');
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+    assert.equal(await consistent('back at 100% text'), small, 'back at 100% text: the same tables as rows as at first');
+    assert.deepEqual(own(errors), [], 'text size');
     await page.close();
   }
   {
@@ -237,6 +266,23 @@ try {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => /“solana react”/.test(document.querySelector('#search-status').textContent), { timeout: 5000 });
     assert.equal(await page.evaluate(() => scrollY), before, 'desktop: the form stays in view when the answer already shows');
+    // In a low window the answer is below the fold: the form goes to the top, and the field keeps focus in view.
+    await page.setViewport({ width: 1280, height: 720 });
+    await page.goto(searchURL, { waitUntil: 'networkidle2' });
+    await page.keyboard.type('solana', { delay: 20 });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /“solana”/.test(document.querySelector('#search-status').textContent), { timeout: 5000 });
+    await frames(page);
+    const low = await page.evaluate(() => {
+      const field = document.querySelector('#search-query').getBoundingClientRect();
+      return { focus: document.activeElement?.id, top: field.top, bottom: field.bottom, head: document.querySelector('.site-head').getBoundingClientRect().bottom,
+        answer: innerHeight - document.querySelector('#search-status').getBoundingClientRect().top };
+    });
+    assert.equal(low.focus, 'search-query', 'low window: the field keeps focus');
+    assert(low.top >= low.head && low.bottom <= 720, `low window: the focused field is on screen (${low.top}–${low.bottom})`);
+    assert(low.answer >= 160, `low window: the answer shows (${low.answer}px of it)`);
+    await page.keyboard.type(' react', { delay: 20 });
+    assert.equal(await page.evaluate(() => document.querySelector('#search-query').value), 'solana react', 'low window: typing goes on in the field');
     // A link straight to a section of the page keeps the browser's own focus handling.
     await page.goto(`${searchURL}?q=noatun#search-results`, { waitUntil: 'networkidle2' });
     assert.equal(await page.evaluate(() => document.querySelector('#search-query').value), 'noatun', 'desktop: shared search restored');
@@ -263,8 +309,26 @@ try {
     });
     assert(answer.status >= answer.head, `phone: the count is below the header (${answer.status} vs ${answer.head})`);
     assert(answer.first < answer.height * .6, `phone: the first hit is on screen (${answer.first})`);
-    assert.notEqual(answer.focus, 'search-query', 'phone: the field let go of the keyboard');
+    assert.equal(answer.focus, 'search-status', 'phone: focus is on the count, so the keyboard closes');
     await shot(page, 'search-answer-390');
+    await page.keyboard.press('Tab');
+    assert(await page.evaluate(() => !!document.activeElement.closest('#search-projects a, #search-results a')), 'phone: Tab goes on to the first hit');
+    // Zoomed in, the visible part of the page is smaller than the window: the answer must be inside that part.
+    await page.goto(searchURL, { waitUntil: 'networkidle2' });
+    await page.evaluate(() => window.scrollTo({ top: 125, behavior: 'instant' }));
+    await page.tap('#search-query');
+    await page.keyboard.type('solana', { delay: 20 });
+    const zoom = await page.createCDPSession();
+    await zoom.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.6 });
+    await page.waitForFunction(() => visualViewport.scale > 1.5, { timeout: 5000 });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /“solana”/.test(document.querySelector('#search-status').textContent), { timeout: 5000 });
+    await page.waitForFunction(() => {
+      const top = document.querySelector('#search-status').getBoundingClientRect().top;
+      return top >= visualViewport.offsetTop && top < visualViewport.offsetTop + visualViewport.height - 100;
+    }, { timeout: 5000 }).catch(() => assert.fail('zoomed phone: the count is not inside the visible part of the page'));
+    await zoom.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    await page.goto(searchURL, { waitUntil: 'networkidle2' });
     // Choosing in a list moves nothing: the reader often chooses in the next list right after.
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.select('#search-year', '2026');
@@ -299,6 +363,37 @@ try {
     assert(links.every(link => link.target), `${name}: every target is on the page`);
     assert(links.every(link => link.underline === 'underline'), `${name}: they look like links`);
     if (options.touch !== false) assert(links.every(link => link.roomy), `${name}: a finger 8 px above the words still hits the link`);
+    if (options.touch !== false && options.js !== false) {
+      // At 200% text the figures wrap onto rows: a finger on the edge of one must not land on its neighbour.
+      for (const width of [390, 320]) {
+        const large = await setupPage({ width, height: width === 320 ? 568 : 844 });
+        await (await large.page.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+        await large.page.goto(base.href, { waitUntil: 'networkidle2' });
+        const stray = await large.page.evaluate(() => {
+          document.querySelector('.hero .stats').scrollIntoView({ block: 'center', behavior: 'instant' });
+          const out = [];
+          for (const a of document.querySelectorAll('.hero .stats a')) {
+            const box = a.getBoundingClientRect();
+            for (const [x, y, where] of [[box.left + box.width / 2, box.bottom - 4, 'bottom edge'], [box.left + box.width / 2, box.top + 4, 'top edge'],
+              [box.left + 4, box.top + box.height / 2, 'left edge'], [box.right - 4, box.top + box.height / 2, 'right edge']]) {
+              const hit = document.elementFromPoint(x, y);
+              if (!a.contains(hit)) out.push(`${a.hash} ${where} → ${hit?.closest('a')?.hash || hit?.tagName}`);
+            }
+          }
+          return out;
+        });
+        assert.deepEqual(stray, [], `${width}px, 200% text: every edge of a figure belongs to that figure`);
+        const target = await large.page.evaluate(() => {
+          const box = document.querySelector('.hero .stats a').getBoundingClientRect();
+          return [box.left + box.width / 2, box.bottom - 4];
+        });
+        await large.page.touchscreen.tap(...target);
+        await large.page.waitForFunction(() => location.hash !== '', { timeout: 5000 });
+        assert.equal(await large.page.evaluate(() => location.hash), '#posts', `${width}px, 200% text: a tap low on «N posts» opens the posts`);
+        assert.deepEqual(own(large.errors), [], `${name} at ${width}px, 200% text`);
+        await large.page.close();
+      }
+    }
     if (options.js === false) { await page.close(); continue; }
     const first = await page.$('.hero .stats a');
     if (options.touch === false) await first.click(); else await first.tap();
@@ -321,72 +416,104 @@ try {
   console.log('PASS home: «N posts», «N live» and «since YYYY» are links to the newest posts, the projects and the first year');
 
   // 5. An enlarged image is an entry in the tab's history: Back closes it and the reader stays in the article.
+  // Also from an address with a fragment, where the browser goes to that heading after a step in the history.
   for (const options of [{}, { width: 1440, height: 900, touch: false }]) {
-    const name = `viewer ${options.width || 390}px`;
-    const { page, errors } = await setupPage(options);
-    await page.goto(base.href, { waitUntil: 'networkidle2' });
-    await page.goto(worldsURL, { waitUntil: 'networkidle2' });
-    const state = () => page.evaluate(() => ({
-      open: !!document.querySelector('dialog.post-image-viewer[open]'), path: location.pathname, y: Math.round(scrollY),
-      entry: history.state?.postImageViewer ?? null, count: document.querySelector('.post-image-count')?.textContent.trim() || null,
-      focus: document.activeElement?.getAttribute('aria-label')?.slice(0, 13) || document.activeElement?.tagName,
-    }));
-    const images = await page.$$('.prose img[role="button"]');
-    assert(images.length >= 2, `${name}: the article has two enlargeable images`);
-    await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await frames(page);
-    const article = await state();
-    if (options.touch === false) await images[0].click(); else await images[0].tap();
-    await page.waitForSelector('dialog.post-image-viewer[open]', { timeout: 5000 });
-    assert.equal((await state()).entry, 0, `${name}: the open viewer has its own history entry`);
+    for (const fragment of ['', '#scorecard--exact-compute-ledger']) {
+      const name = `viewer ${options.width || 390}px${fragment && ' at a section link'}`;
+      const { page, errors } = await setupPage({ ...options, reduced: !fragment });
+      await page.goto(base.href, { waitUntil: 'networkidle2' });
+      await page.goto(worldsURL + fragment, { waitUntil: 'networkidle2' });
+      const state = () => page.evaluate(() => ({
+        open: !!document.querySelector('dialog.post-image-viewer[open]'), path: location.pathname + location.hash, y: Math.round(scrollY),
+        entry: history.state?.postImageViewer ?? null, count: document.querySelector('.post-image-count')?.textContent.trim() || null,
+        focus: [...document.querySelectorAll('.prose img[role="button"]')].indexOf(document.activeElement),
+      }));
+      const closed = () => page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]') && history.state?.postImageViewer == null, { timeout: 5000 });
+      const opened = () => page.waitForSelector('dialog.post-image-viewer[open]', { timeout: 5000 });
+      // The browser's jump to the heading comes after the step itself, and runs for a second when it scrolls smoothly.
+      const settled = async () => { await frames(page); await sleep(fragment ? 700 : 100); return state(); };
+      const images = await page.$$('.prose img[role="button"]');
+      assert(images.length >= 2, `${name}: the article has two enlargeable images`);
+      await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await sleep(fragment ? 400 : 0);
+      await frames(page);
+      const article = await state();
+      const stays = (now, how) => {
+        assert.equal(now.open, false, `${name}: closed after ${how}`);
+        assert.equal(now.path, article.path, `${name}: ${how} stays in the article`);
+        assert.equal(now.y, article.y, `${name}: ${how} keeps the reading position`);
+        assert.equal(now.focus, 0, `${name}: after ${how} focus is on the image that was opened`);
+        assert.equal(now.entry, null, `${name}: after ${how} the article's own entry is current`);
+      };
+      const tap = image => options.touch === false ? image.click() : image.tap();
+      await tap(images[0]);
+      await opened();
+      assert.deepEqual((await state()).entry, [0, 0], `${name}: the open viewer has its own history entry`);
 
-    await page.goBack();
-    await page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]'), { timeout: 5000 });
-    let now = await state();
-    assert.equal(now.path, article.path, `${name}: Back stays in the article`);
-    assert.equal(now.y, article.y, `${name}: Back keeps the reading position`);
-    assert.equal(now.entry, null, `${name}: back on the article's own entry`);
-    assert.equal(now.focus, 'Enlarge image', `${name}: focus is back on the image`);
+      await page.goBack();
+      await closed();
+      stays(await settled(), 'Back');
 
-    await page.goForward();
-    await page.waitForSelector('dialog.post-image-viewer[open]', { timeout: 5000 });
-    now = await state();
-    assert.equal(now.path, article.path, `${name}: Forward opens it again in the same article`);
-    assert.equal(now.count, `1 of ${images.length}`, `${name}: Forward shows the same image`);
+      await page.goForward();
+      await opened();
+      let now = await settled();
+      assert.equal(now.path, article.path, `${name}: Forward opens it again in the same article`);
+      assert.equal(now.count, `1 of ${images.length}`, `${name}: Forward shows the same image`);
+      assert.equal(now.y, article.y, `${name}: Forward leaves the page behind the viewer where it was`);
 
-    // Browsing inside the viewer changes which image the entry holds, without new entries.
-    const length = await page.evaluate(() => history.length);
-    await page.keyboard.press('ArrowRight');
-    await page.waitForFunction(() => history.state?.postImageViewer === 1, { timeout: 5000 });
-    assert.equal(await page.evaluate(() => history.length), length, `${name}: the next image adds no entry`);
+      // Browsing inside the viewer changes which image the entry holds, without new entries.
+      const length = await page.evaluate(() => history.length);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(() => history.state?.postImageViewer?.[1] === 1, { timeout: 5000 });
+      assert.equal(await page.evaluate(() => history.length), length, `${name}: the next image adds no entry`);
 
-    // Closing with its own controls leaves the entry too, so the next Back leaves the article as usual.
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]') && history.state?.postImageViewer == null, { timeout: 5000 });
-    now = await state();
-    assert.equal(now.path, article.path, `${name}: Escape stays in the article`);
-    assert.equal(now.y, article.y, `${name}: Escape keeps the reading position`);
-    await page.goForward();
-    await page.waitForSelector('dialog.post-image-viewer[open]', { timeout: 5000 });
-    assert.equal((await state()).count, `2 of ${images.length}`, `${name}: Forward returns to the image that was shown last`);
-    await page.click('dialog.post-image-viewer [data-action="close"]');
-    await page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]') && history.state?.postImageViewer == null, { timeout: 5000 });
+      // Closing with its own controls leaves the entry too. Focus returns to the image that opened
+      // the viewer, not to the one shown last, which may be screens away.
+      await page.keyboard.press('Escape');
+      await closed();
+      stays(await settled(), 'Escape');
+      await page.goForward();
+      await opened();
+      assert.equal((await state()).count, `2 of ${images.length}`, `${name}: Forward returns to the image that was shown last`);
+      await page.click('dialog.post-image-viewer [data-action="close"]');
+      await closed();
+      stays(await settled(), 'Forward and Close');
 
-    // Loaded anew on the viewer's entry, the page steps out of it by itself.
-    await page.goForward();
-    await page.waitForSelector('dialog.post-image-viewer[open]', { timeout: 5000 });
-    await page.reload({ waitUntil: 'networkidle2' });
-    await page.waitForFunction(() => history.state?.postImageViewer == null, { timeout: 5000 });
-    now = await state();
-    assert.equal(now.open, false, `${name}: closed after a reload`);
-    assert.equal(now.path, article.path, `${name}: a reload stays in the article`);
+      // Opened again before the Back of Close has arrived: the viewer stays open, with one entry of its own.
+      await tap(images[0]);
+      await opened();
+      await page.evaluate(() => {
+        document.querySelector('dialog.post-image-viewer [data-action="close"]').click();
+        document.querySelectorAll('.prose img[role="button"]')[1].click();
+      });
+      await page.waitForFunction(() => history.state?.postImageViewer?.[0] === 1, { timeout: 5000 });
+      now = await settled();
+      assert.equal(now.open, true, `${name}: a quick reopen stays open`);
+      assert.equal(now.count, `2 of ${images.length}`, `${name}: a quick reopen shows the image that was chosen`);
+      assert.deepEqual(now.entry, [1, 1], `${name}: a quick reopen has its entry`);
+      await page.goBack();
+      await closed();
+      now = await settled();
+      assert.equal(now.path, article.path, `${name}: Back after a quick reopen stays in the article`);
+      assert.equal(now.focus, 1, `${name}: Back after a quick reopen returns focus to the image that was opened`);
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goBack()]);
+      assert.equal(page.url(), base.href, `${name}: the next Back leaves the article for the page before it`);
 
-    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goBack()]);
-    assert.equal(page.url(), base.href, `${name}: the next Back leaves the article for the page before it`);
-    assert.deepEqual(own(errors), [], name);
-    await page.close();
+      // Loaded anew on the viewer's entry, the viewer is closed and the entry an ordinary one.
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goForward()]);
+      await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await tap(images.length && (await page.$$('.prose img[role="button"]'))[0]);
+      await opened();
+      await page.reload({ waitUntil: 'networkidle2' });
+      now = await state();
+      assert.equal(now.open, false, `${name}: closed after a reload`);
+      assert.equal(now.entry, null, `${name}: no viewer entry after a reload`);
+      assert.equal(now.path, article.path, `${name}: a reload stays in the article`);
+      assert.deepEqual(own(errors), [], name);
+      await page.close();
+    }
   }
-  console.log('PASS image viewer: Back closes it in place, Forward reopens it, its own Close leaves no entry behind');
+  console.log('PASS image viewer: Back closes it in place (also at a section link), Forward reopens it, Close leaves no entry, focus returns to the opener');
 } finally {
   await browser.close();
 }

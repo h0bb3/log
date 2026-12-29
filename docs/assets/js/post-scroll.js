@@ -29,7 +29,11 @@
     table.classList.add('as-rows');
   }
   const update = el => {
-    if (el.tHead && el.tHead.rows[0] && widths.get(el) !== el.clientWidth) { widths.set(el, el.clientWidth); asRows(el); }
+    if (el.tHead && el.tHead.rows[0]) {
+      // The reader's text size counts too: it changes what fits while the width stays.
+      const key = `${el.clientWidth} ${getComputedStyle(el).fontSize} ${phone.matches}`;
+      if (widths.get(el) !== key) { widths.set(el, key); asRows(el); }
+    }
     const scrolls = el.scrollWidth > el.clientWidth + 1;
     if (scrolls && !el.hasAttribute('tabindex')) { el.tabIndex = 0; el.dataset.scrollFocus = ''; }
     else if (!scrolls && 'scrollFocus' in el.dataset) { el.removeAttribute('tabindex'); delete el.dataset.scrollFocus; }
@@ -38,6 +42,7 @@
   areas.forEach(el => observer.observe(el));
   // A late font can make a table wider than it was when its rows were decided.
   document.fonts?.ready.then(() => areas.forEach(el => { widths.delete(el); update(el); }));
+  phone.addEventListener('change', () => areas.forEach(update));
 
   const bar = document.querySelector('.progress');
   const header = document.querySelector('.site-head');

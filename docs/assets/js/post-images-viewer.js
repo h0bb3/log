@@ -163,7 +163,7 @@
     stage.scrollTo(0, 0);
     updateTouchAction();
   }
-  function cleanup() {
+  function cleanup(traversed) {
     if (!opener) return;
     stopGestures();
     ticket++;
@@ -174,26 +174,53 @@
     ready = false;
     updatePanState();
     document.documentElement.style.overflow = savedOverflow;
-    const previous = opener;
+    place = { image: opener, x: savedScroll.x, y: savedScroll.y };
     opener = null;
-    previous.focus({ preventScroll: true });
-    window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
-    // Closed by its own button or Escape: leave the entry that open() added.
-    if (shown() !== undefined) history.back();
+    restore();
+    if (traversed) return;
+    // Closed by its own button or Escape: leave the entry that open() added, once.
+    if (!leaving && entry()) { leaving = true; history.back(); }
+    else if (!leaving) place = null;
   }
   // The open viewer is an entry of its own in the tab's history, so the phone's Back closes it
-  // and the reader stays in the article. The entry holds the number of the image shown.
-  function shown() {
+  // and the reader stays in the article. The entry holds two numbers: the image that opened the
+  // viewer, where focus returns, and the image shown, which Forward opens again.
+  let place, leaving = false;
+  function entry() {
     const at = history.state?.postImageViewer;
-    return Number.isInteger(at) && images[at] ? at : undefined;
+    return Array.isArray(at) && at.length === 2 && at.every(n => Number.isInteger(n) && images[n]) ? at : null;
+  }
+  function restore() {
+    if (opener || !place) return;
+    place.image.focus({ preventScroll: true });
+    window.scrollTo({ left: place.x, top: place.y, behavior: 'instant' });
   }
   window.addEventListener('popstate', () => {
-    const at = shown();
-    if (at === undefined) { if (dialog.open) dialog.close(); cleanup(); }
-    else if (!dialog.open) open(at, true); // Forward, back into it
+    const at = entry(), left = leaving;
+    leaving = false;
+    if (at) {
+      if (!dialog.open) open(at[0], at[1]); // Forward, back into it
+      else if (index !== at[1]) select(at[1]);
+    } else if (left && dialog.open) {
+      // Opened again while its own Back was on the way: the viewer stays and gets a new entry.
+      history.pushState({ ...history.state, postImageViewer: [images.indexOf(opener), index] }, '');
+    } else {
+      if (dialog.open) dialog.close();
+      cleanup(true);
+    }
+    // When the address has a fragment, the browser goes on to that heading and focuses it
+    // after this event. Put the reader back where the image is.
+    requestAnimationFrame(() => {
+      if (opener) window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
+      else restore();
+      place = null;
+    });
   });
-  // Loaded anew on that entry (a reload, or back from a link in a caption): step out of it.
-  if (shown() !== undefined) history.back();
+  // Loaded anew on the viewer's entry (a reload): the viewer is closed, so the entry is an ordinary one.
+  if (entry()) {
+    const { postImageViewer, ...rest } = history.state;
+    history.replaceState(rest, '');
+  }
   function close() { dialog.close(); cleanup(); }
   function move(step) {
     select((index + step + images.length) % images.length);
@@ -313,18 +340,21 @@
     else updatePanState();
   });
 
-  function open(start, entered) {
+  function open(start, show) {
     if (dialog.open) return;
-    if (!entered) history.pushState({ ...history.state, postImageViewer: start }, '');
+    // No entry while the Back of the last close is on the way: popstate adds it.
+    if (show === undefined && !leaving) history.pushState({ ...history.state, postImageViewer: [start, start] }, '');
     opener = images[start];
+    place = null;
     savedScroll = { x: scrollX, y: scrollY };
     savedOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
-    select(start);
+    select(show ?? start);
     dialog.showModal();
   }
   function select(next) {
-    if (shown() !== undefined && shown() !== next) history.replaceState({ ...history.state, postImageViewer: next }, '');
+    const at = !leaving && entry();
+    if (at && at[1] !== next) history.replaceState({ ...history.state, postImageViewer: [at[0], next] }, '');
     stopGestures();
     const current = ++ticket;
     clearTimeout(deadline);
