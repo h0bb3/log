@@ -1,5 +1,5 @@
 {
-  "commit": "fa017a61efb648f317aae00fb8f83918449ccef2",
+  "commit": "9cc6204e590cc8ce0b6c9f0512389bc6c4e68b98",
   "base": "http://127.0.0.1:18792/log/",
   "profile": {
     "viewport": "390x844",
@@ -224,8 +224,8 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 3223154,
-          "budgetBytes": 3287618,
+          "baselineBytes": 2884198,
+          "budgetBytes": 2941882,
           "media": [
             "/log/assets/img/irontide-altv2-island.jpg",
             "/log/assets/img/irontide-crew-roster.png",
@@ -245,10 +245,7 @@
             "/log/assets/img/irontide-sunset-underway.jpg",
             "/log/assets/img/irontide-v0-lighthouse.jpg",
             "/log/assets/img/irontide-v0-steaming-poster.jpg",
-            "/log/assets/img/irontide-voxel-orbit-poster.jpg",
-            "/log/assets/img/noatun-g3-c6-neural.jpg",
-            "/log/assets/img/noatun-g4-hero-split.jpg",
-            "/log/assets/img/noatun-whale.jpg"
+            "/log/assets/img/irontide-voxel-orbit-poster.jpg"
           ],
           "youtubeRequests": 0
         }
@@ -434,10 +431,9 @@
           "youtubeRequests": 0
         },
         "films-visible": {
-          "baselineBytes": 1836367,
-          "budgetBytes": 1873095,
+          "baselineBytes": 1683329,
+          "budgetBytes": 1716996,
           "media": [
-            "/log/assets/img/armada-pitch-thumb.webp",
             "/log/assets/img/dust-drive.jpg",
             "/log/assets/img/dust-garage.jpg",
             "/log/assets/img/dust-map.jpg",
@@ -445,9 +441,7 @@
             "/log/assets/img/dust-sundown.jpg",
             "/log/assets/img/dust-title.jpg",
             "/log/assets/img/dust-trailer-poster.jpg",
-            "/log/assets/img/dust-workshop.jpg",
-            "/log/assets/img/image-forge-3d.jpg",
-            "/log/assets/img/two-games-thumb.webp"
+            "/log/assets/img/dust-workshop.jpg"
           ],
           "youtubeRequests": 0
         }
