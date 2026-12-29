@@ -8,6 +8,6 @@ sitemap: false
   {%- capture search_body -%}{%- include search-text.html html=post.content sections=true -%}{%- endcapture -%}
   {%- assign search_description_source = post.description | default: post.excerpt -%}
   {%- capture search_description -%}{%- include search-text.html html=search_description_source -%}{%- endcapture -%}
-  {"title":{{ post.title | strip_html | normalize_whitespace | jsonify }},"date":{{ post.date | date_to_xmlschema | jsonify }},"url":{{ post.url | relative_url | jsonify }},"tags":{{ post.tags | jsonify }},"description":{{ search_description | jsonify }},{% if site.data.series[post.series].name %}"series":{{ post.series | jsonify }},{% endif %}{{ search_body }}}{% unless forloop.last %},{% endunless %}
+  {"title":{{ post.title | strip_html | normalize_whitespace | jsonify }},"date":{{ post.date | date_to_xmlschema | jsonify }},"url":{{ post.url | relative_url | jsonify }},"tags":{{ post.tags | jsonify }},"description":{{ search_description | jsonify }},{% if site.data.series[post.series].name and post.published != false and post.date <= site.time and post.path contains '_posts/' %}"series":{{ post.series | jsonify }},{% endif %}{{ search_body }}}{% unless forloop.last %},{% endunless %}
 {%- endfor -%}
 ]}

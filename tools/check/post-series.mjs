@@ -122,6 +122,28 @@ try {
     await p.close();
   }
   console.log('PASS home: four series links and card labels, 320-1440px and 200% text, with and without JavaScript');
+  const small = await browser.newPage();
+  await small.setViewport({ width: 320, height: 568 });
+  await (await small.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+  await small.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await small.goto(new URL('#archive', base).href, { waitUntil: 'load' });
+  await small.focus('.archive-actions a');
+  const jumps = await small.$$eval('.series a, .years a', els => els.length);
+  let previous = '';
+  for (let index = 0; index < jumps; index++) {
+    do await small.keyboard.press('Tab'); while (await small.evaluate(() => document.activeElement.closest('.archive-filter')));
+    await small.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const { text, covered, link } = await small.evaluate(() => {
+      const top = document.querySelector('.back-to-top').getBoundingClientRect(), el = document.activeElement, r = el.getBoundingClientRect();
+      return { text: el.textContent, link: el.matches('.series a, .years a'),
+        covered: !top.width || (r.right > top.left && r.left < top.right && r.bottom > top.top && r.top < top.bottom) || r.bottom > innerHeight };
+    });
+    assert(link && text !== previous, `Tab ${index}: ${text}`);
+    assert(!covered, `320px 200%: Top covers the focused ${text}`);
+    previous = text;
+  }
+  await small.close();
+  console.log('PASS home: focused series and year links stay clear of Top at 320px and 200% text');
   for (const [name, chain] of Object.entries(series)) {
     const p = await browser.newPage();
     await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });

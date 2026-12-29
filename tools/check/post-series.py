@@ -36,6 +36,7 @@ class Home(HTMLParser):
         self.nav = False
         self.series = []
         self.meta = []
+        self.card = False
         self.into = None
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -44,11 +45,13 @@ class Home(HTMLParser):
             self.series.append([attrs['href'], attrs['aria-label'], ''])
             self.into = self.series[-1]
         if tag == 'p' and attrs.get('class') == 'card-meta':
-            self.meta.append([''])
-            self.into = self.meta[-1]
+            self.meta.append('')
+            self.card = True
+        if tag == 'span' and self.card: self.into = self.meta
     def handle_endtag(self, tag):
         if tag == 'nav': self.nav = False
-        if tag in ('a', 'p'): self.into = None
+        if tag == 'p': self.card = False
+        if tag in ('a', 'span'): self.into = None
     def handle_data(self, text):
         if self.into: self.into[-1] += text
 
@@ -59,7 +62,7 @@ cases = [
     ('2020-01-02-alpha', {'series': 'sample', 'date': '2020-01-02 12:00:00 +0000'}),
     ('2020-01-02-between', {'series': 'other', 'date': '2020-01-02 12:00:00 +0000'}),
     ('2020-01-03-last', {'series': 'sample'}),
-    ('2020-01-03-other-last', {'series': 'other'}),
+    ('2020-01-08-other-last', {'series': 'other'}),
     ('2020-01-04-single', {'series': 'single'}),
     ('2020-01-05-unknown', {'series': 'unknown'}),
     ('2020-01-06-empty', {'series': ''}),
@@ -69,7 +72,7 @@ cases = [
 # Two series whose parts alternate, also at the very same time: neither may leak into the other.
 chains = {
     'Sample & series': ['2020/01/01/first.html', '2020/01/02/alpha.html', '2020/01/02/zulu.html', '2020/01/03/last.html'],
-    'Other': ['2020/01/02/between.html', '2020/01/03/other-last.html'],
+    'Other': ['2020/01/02/between.html', '2020/01/08/other-last.html'],
 }
 with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
     source = Path(temporary) / 'source'
@@ -79,7 +82,8 @@ with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
     (source / '_data').mkdir()
     (source / '_data/series.yml').write_text('sample:\n  name: "Sample & series"\nother:\n  name: Other\nsingle:\n  name: Singleton\nnone:\n  name: No posts yet\n')
     (source / '_config.yml').write_text('url: https://h0bb3.github.io\nbaseurl: /log\ntitle: Fixture\n')
-    shutil.copy(repo / 'docs/index.html', source)
+    for name in ['index.html', 'search-index.json']:
+        shutil.copy(repo / 'docs' / name, source)
     (source / '_posts').mkdir()
     (source / '_drafts').mkdir()
     for name, metadata in cases:
@@ -114,6 +118,9 @@ with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
             ['/log/search.html?series=other', 'Other, 2 parts', 'Other 2'],
             ['/log/search.html?series=single', 'Singleton, 1 part', 'Singleton 1'],
         ], home.series
-        labels = [text.strip().partition(' 20')[2][3:] for text, in home.meta]
-        assert labels == (['', '', ''] if flags else ['', '', 'Singleton, part 1 of 1']), home.meta
+        # Newest first: the preview starts with the future post, then come other-last and an unpublished or empty one.
+        assert home.meta == (['', 'Other, part 2 of 2', ''] if flags else ['Other, part 2 of 2', '', '']), home.meta
+        # Search lists as many parts as the links promise.
+        indexed = [post.get('series') for post in json.loads((output / 'search-index.json').read_text())['posts']]
+        assert [indexed.count(key) for key in ['sample', 'other', 'single']] == [4, 2, 1], indexed
         print('PASS: chronological chains of two interleaved series, URL ties, unrelated post, singleton, missing/unknown/empty series, baseurl, links; ' + ('draft/future/unpublished preview' if flags else 'normal publication'))

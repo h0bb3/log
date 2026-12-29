@@ -463,6 +463,8 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 #archive :is(.years, .series) small { font-size: .75rem; font-weight: 400; color: var(--muted); }
 #archive :is(.years, .series) a:hover { color: var(--cyan); border-color: var(--cyan); }
 #archive .series a { flex-wrap: nowrap; }
+/* Tabbing to a link scrolls it clear of the fixed Top button. */
+#archive :is(.years, .series) a { scroll-margin-bottom: 4rem; }
 #archive .year:has(:target) { animation: none; }
 #archive .year h3 { place-self: start; }
 
