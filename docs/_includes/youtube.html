@@ -1,7 +1,7 @@
 <div class="youtube-preview" data-video-id="{{ include.id | escape }}" data-video-title="{{ include.title | escape }}">
   <div class="youtube-player">
     <a class="youtube-play" href="https://www.youtube.com/watch?v={{ include.id | escape }}" aria-label="Watch on YouTube: {{ include.title | escape }}">
-      <img src="{{ include.poster | relative_url }}" alt="" width="{{ include.width | default: 1280 }}" height="{{ include.height | default: 720 }}" loading="lazy" decoding="async">
+      <img src="{{ include.poster | relative_url }}" {% if include.poster_widths %}{% assign poster_path = include.poster | remove: '.jpg' %}{% include image-sources.html path=poster_path widths=include.poster_widths column=true %} {% endif %}alt="" width="{{ include.width | default: 1280 }}" height="{{ include.height | default: 720 }}" loading="lazy" decoding="async">
       <span class="youtube-play-label"><span aria-hidden="true">▶</span> <span class="youtube-play-text">Watch on YouTube</span></span>
     </a>
   </div>

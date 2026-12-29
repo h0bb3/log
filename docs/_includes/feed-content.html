@@ -6,6 +6,7 @@ the site's CSS and JavaScript and often ignores xml:base, so:
 - scripts, styles, iframes and the YouTube player/fallback are removed; the
   existing print-media block (poster + link) becomes a linked poster and link;
 - an image comparison (.cmp) becomes both visible images with their labels;
+- an image keeps only its original src, without srcset and sizes;
 - a video keeps its markup and gets a plain link to the file after it;
 - root-relative and fragment URLs become absolute.
 The article page itself is unchanged. Result in fc_html.
@@ -116,6 +117,30 @@ The article page itself is unchanged. Result in fc_html.
       <figcaption>{% if fc_caption != '' %}{{ fc_caption }} {% endif %}<a href="{{ fc_url }}">Compare them interactively in the article.</a></figcaption></figure>
       {{- fc_part | remove_first: fc_figure | remove_first: '</figure>' -}}
     {%- else -%}<figure class="cmp"{{ fc_part }}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+{%- endif -%}
+
+{%- comment -%} Images: the original alone; a reader has neither our layout widths nor srcset URL rules {%- endcomment -%}
+{%- if fc_html contains ' srcset="' -%}
+  {%- assign fc_parts = fc_html | split: '<img' -%}
+  {%- capture fc_html -%}
+  {%- for fc_part in fc_parts -%}
+    {%- if forloop.first -%}{{ fc_part }}
+    {%- else -%}
+      {%- assign fc_tag = fc_part | split: '>' | first -%}
+      {%- assign fc_clean = fc_tag -%}
+      {%- assign fc_names = 'srcset,sizes' | split: ',' -%}
+      {%- for fc_name in fc_names -%}
+        {%- assign fc_open = ' ' | append: fc_name | append: '="' -%}
+        {%- if fc_clean contains fc_open -%}
+          {%- assign fc_value = fc_clean | split: fc_open | last | split: '"' | first -%}
+          {%- assign fc_attribute = fc_open | append: fc_value | append: '"' -%}
+          {%- assign fc_clean = fc_clean | remove_first: fc_attribute -%}
+        {%- endif -%}
+      {%- endfor -%}
+      <img{{ fc_clean }}{{ fc_part | remove_first: fc_tag }}
     {%- endif -%}
   {%- endfor -%}
   {%- endcapture -%}

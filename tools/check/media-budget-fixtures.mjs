@@ -2,7 +2,8 @@
 // large resource, a missing image, an aborted transfer, an early YouTube
 // iframe, a missing measurement phase and dynamic recent-card media rules
 // (rotated card, eager leak at top, over max, stray image, unfetched card, too
-// heavy card, card from another host and no cards at all).
+// heavy card, card from another host and no cards at all), images far apart on the
+// way (`pass`) and a film that loads although motion is reduced.
 // Each must give its own verdict: pass (0), over budget (1) or broken run (2).
 // No external network is used: budget runs resolve YouTube hosts to nothing.
 import assert from 'node:assert/strict';
@@ -53,9 +54,12 @@ const routes = {
     return page(fixedImg, `<img src="http://localhost:${server.address().port}/log/large.png" loading="lazy" width="10" height="10" alt="">`);
   },
   '/log/dyn-none.html': page(fixedImg),
+  '/log/pass.html': page(`${fixedImg}<p style="margin-top:9000px"><img src="stray.png" loading="lazy" width="10" height="10" alt=""></p><div style="height:9000px"></div>`),
+  '/log/film-still.html': page(`${fixedImg}<video src="film.mp4" preload="none" muted></video><script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('video').play().catch(() => {});</script>`),
+  '/log/film-eager.html': page(`${fixedImg}<video src="film.mp4" preload="auto" muted></video>`),
 };
 const files = { '/log/small.png': image(2000), '/log/card.png': image(3000), '/log/card-v2.png': image(2500),
-  '/log/stray.png': image(1500), '/log/large.png': image(100000) };
+  '/log/stray.png': image(1500), '/log/large.png': image(100000), '/log/film.mp4': Buffer.alloc(3000) };
 
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -95,21 +99,30 @@ const cases = [
   ['dynamic card from another host', 'dyn-external.html', phases(fixedOnly, latestDyn), 1, /OVER .*dyn-external\.html cards-visible[\s\S]*dynamic media from another host http:\/\/localhost:\d+\/log\/large\.png/],
   ['dynamic cards gone', 'dyn-none.html', phases(fixedOnly, latestDyn), 1, /OVER .*dyn-none\.html cards-visible[\s\S]*dynamic media \.latest img count 0 < min 1/],
 ];
+cases.push(
+  ['image passed on the way', 'pass.html', { ...phases(fixedOnly), 'cards-visible': phases(both.with(0, '/log/stray.png'))['cards-visible'] }, 0, /PASS .*pass\.html cards-visible: own \d+\/20000 bytes, 2 media/, { pass: 'p > img' }],
+  ['image not passed', 'pass.html', { ...phases(fixedOnly), 'cards-visible': phases(both.with(0, '/log/stray.png'))['cards-visible'] }, 1, /OVER .*pass\.html cards-visible[\s\S]*expected media not fetched \/log\/stray\.png/],
+  ['film still with reduced motion', 'film-still.html', phases(fixedOnly), 0, /PASS .*film-still\.html cards-visible: own \d+\/20000 bytes, 1 media/, { reducedMotion: true }],
+  ['film loading on its own', 'film-eager.html', phases(fixedOnly), 1, /OVER .*film-eager\.html top[\s\S]*unexpected media \/log\/film\.mp4/, { reducedMotion: true }],
+);
 const run = budget => new Promise(resolve => execFile(process.execPath,
   [new URL('media-network.mjs', import.meta.url).pathname, base, '--budget', budget],
   { timeout: 240000 }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr })));
 
 try {
-  for (const [name, path, expectedPhases, expected, pattern] of cases) {
-    const budget = join(directory, 'budget.json');
-    await writeFile(budget, JSON.stringify({ commit: 'fixture', pages: [{ path, scroll: '.latest', phases: expectedPhases }] }));
+  const check = async ([name, path, expectedPhases, expected, pattern, options], index) => {
+    const budget = join(directory, `budget-${index}.json`);
+    await writeFile(budget, JSON.stringify({ commit: 'fixture', pages: [{ path, scroll: '.latest', ...options, phases: expectedPhases }] }));
     const { code, stdout, stderr } = await run(budget);
     assert.equal(code, expected, `${name}: exit ${code}\n${stderr}`);
     assert.match(stderr, pattern, `${name}\n${stderr}`);
     const report = JSON.parse(stdout);
     assert.equal(report.status, ['pass', 'over-budget', 'broken'][expected], name);
     console.log(`PASS ${name}: exit ${code}; ${stderr.trim().split('\n').filter(l => /^\s+\S|BROKEN|OVER/.test(l))[0] ?? stderr.trim().split('\n')[0]}`);
-  }
+  };
+  // Each case is its own process and browser; three at a time.
+  const queue = [...cases.entries()];
+  await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const [index, item] = queue.shift(); await check(item, index); } }));
 } finally {
   server.close();
   await rm(directory, { recursive: true, force: true });

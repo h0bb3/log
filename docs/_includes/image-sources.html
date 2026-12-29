@@ -1,0 +1,13 @@
+{%- comment -%}
+srcset and sizes for an article image whose WebP copies lie beside the original
+as <path>-<width>.webp. Keep the original in src: the feed, sharing and the image
+viewer use it. widths: "720,1080,1440". column=true: an image as wide as the text
+instead of the wide layout. alternative=true: data-srcset alone, for a comparison button.
+{%- endcomment -%}
+{%- assign source_widths = include.widths | split: ',' -%}
+{%- capture source_list -%}
+{%- for width in source_widths -%}{{ include.path | append: '-' | append: width | append: '.webp' | relative_url }} {{ width }}w{% unless forloop.last %}, {% endunless %}{%- endfor -%}
+{%- endcapture -%}
+{%- if include.alternative -%}data-srcset="{{ source_list }}"
+{%- else -%}srcset="{{ source_list }}" sizes="(max-width: 20rem) 87.5vw, {% if include.column %}(max-width: 44.5rem) calc(100vw - 2.5rem), 42rem{% else %}(max-width: 60.5rem) calc(100vw - 2.5rem), 58rem{% endif %}"
+{%- endif -%}

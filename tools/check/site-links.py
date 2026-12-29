@@ -71,7 +71,8 @@ class Links(HTMLParser):
         for attr, value in attrs:
             if attr == 'srcset' and value is not None and (
                     tag == 'img' or (tag == 'source' and
-                                    any(parent == 'picture' for parent, _ in self.parents))):
+                                    any(parent == 'picture' for parent, _ in self.parents))) or (
+                    attr == 'data-srcset' and value is not None and comparison_button):
                 self.links.extend((self.getpos()[0], tag, attr, url)
                                   for url in srcset_urls(value))
             if (attr in ('src', 'href', 'poster') or
@@ -153,7 +154,7 @@ def main():
                 continue
             checked += 1
             comparison_sources += attr == 'data-src'
-            srcset_sources += attr == 'srcset'
+            srcset_sources += attr in ('srcset', 'data-srcset')
             problem = None
             if not in_site:
                 problem = f'outside baseurl {baseurl}'

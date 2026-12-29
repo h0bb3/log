@@ -6,7 +6,7 @@
 
   // Decode off-screen so the visible image and its description can change in
   // one DOM update. A failed or slow alternative never replaces the last image.
-  const loadImage = (original, source) => new Promise((resolve, reject) => {
+  const loadImage = (original, source, sources) => new Promise((resolve, reject) => {
     const image = new Image();
     for (const { name, value } of original.attributes) {
       if (!['src', 'srcset', 'sizes', 'loading', 'decoding'].includes(name)) image.setAttribute(name, value);
@@ -29,6 +29,11 @@
       } catch (error) { finish(error); }
     };
     image.onerror = () => finish(new Error('Image could not load'));
+    // Optional lighter copies of the same picture. src stays the identity of the choice.
+    if (sources) {
+      image.sizes = original.sizes;
+      image.srcset = sources;
+    }
     image.src = source;
   });
 
@@ -129,7 +134,7 @@
         try {
           const source = new URL(btn.dataset.src, document.baseURI).href;
           const image = source === targetImg.src && targetImg.complete && targetImg.naturalWidth
-            ? targetImg : await loadImage(targetImg, source);
+            ? targetImg : await loadImage(targetImg, source, btn.dataset.srcset);
           if (current !== request) return;
           image.alt = alt;
           if (image !== targetImg) targetImg.replaceWith(image);

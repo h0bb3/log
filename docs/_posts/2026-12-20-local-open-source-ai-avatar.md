@@ -6,9 +6,10 @@ date: 2026-12-20 22:30:00 +0100
 tags: [ai, open-source, python, audio, video, ffmpeg, tools]
 series: ai-avatar
 image: assets/img/avatar-narrator-hero.jpg
+thumbnail: assets/img/avatar-narrator-thumb.webp
 ---
 
-{% include youtube.html id="PrJi29ZeeNY" title="How We Built a Local Open-Source AI Avatar (And Every Weird Failure Along the Way)" poster="/assets/img/avatar-narrator-hero.jpg" width=1280 height=720 %}
+{% include youtube.html id="PrJi29ZeeNY" title="How We Built a Local Open-Source AI Avatar (And Every Weird Failure Along the Way)" poster="/assets/img/avatar-narrator-hero.jpg" width=1280 height=720 poster_widths="720,1080,1280" %}
 *Ten-minute walkthrough of the stack and every weird failure along the way — narrated by the pipeline itself ([watch on YouTube](https://youtu.be/PrJi29ZeeNY)).*
 
 I wanted a talking narrator in the corner of my YouTube walkthroughs without setting up cameras, lighting, or cloud avatar subscriptions. I gave the build one rule early on: *it is totally fine if it looks AI-generated, just do not make it ugly.* No uncanny deepfake skin, no jittery edges, no blocky yellow teeth, and no dead-eyed staring.
@@ -40,7 +41,7 @@ The first design choice was resisting photorealism. I already had a stylized por
 
 That left two real contenders to benchmark head-to-head: **Ditto alone**, and **Ditto followed by LatentSync 1.6** for lower-face diffusion repainting.
 
-![Zoomed comparison at 2.40 seconds showing Ditto alone with crisp oil brushwork on the left versus Ditto plus LatentSync 1.6 with a blurred chin and dark mouth cavity on the right](/log/assets/img/avatar-ditto-vs-latentsync.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
+![Zoomed comparison at 2.40 seconds showing Ditto alone with crisp oil brushwork on the left versus Ditto plus LatentSync 1.6 with a blurred chin and dark mouth cavity on the right](/log/assets/img/avatar-ditto-vs-latentsync.jpg){: {% include image-sources.html path="/assets/img/avatar-ditto-vs-latentsync" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *Frame-for-frame at 2.40 s. Ditto alone kept the painted chin and lip contours crisp; LatentSync softened the yellow teeth at an extra 46 minutes per video minute while blurring the chin and darkening the mouth interior.*
 
 Ditto warps the source painting in LivePortrait motion space rather than repainting the canvas. It peaked at **1.48–1.49 GB VRAM** (`6.4–7.1 min/min`) on the laptop's RTX 4050, and averaged **~9.9 min/min** (`7.2–8.2 GB` peak) on the shared AMD box. LatentSync added **+46 min/min** and ~18 GB of GPU memory just to soften the brushwork. An independent Codex review compared both renders frame by frame and picked Ditto alone without hesitation.
@@ -78,7 +79,7 @@ At first, we verified every generated sentence with Whisper `large-v3-turbo` usi
 
 We thought audio was solved until I watched an earlier cut of our Dust Protocol documentary and noticed something bizarre at 04:40. Right after the sentence *"Why did that happen?"*, there was a quiet gap — and then a dramatic, rising tonal swell that sounded like a movie-trailer bass horn. In another chapter, Chatterbox invented a synth chime.
 
-![Waveform of the isolated 3.35-second Chatterbox voice stem showing speech from 0.15 to 1.35 seconds, silence until 2.20 seconds, and the hallucinated tonal horn swell from 2.20 to 3.35 seconds](/log/assets/img/avatar-bass-horn.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
+![Waveform of the isolated 3.35-second Chatterbox voice stem showing speech from 0.15 to 1.35 seconds, silence until 2.20 seconds, and the hallucinated tonal horn swell from 2.20 to 3.35 seconds](/log/assets/img/avatar-bass-horn.jpg){: {% include image-sources.html path="/assets/img/avatar-bass-horn" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *The actual isolated 3.35 s voice stem with zero music mixed in. Neither the bass horn nor the synth chime appeared in the Whisper transcript because a sound effect is not a word.*
 
 Plain transcription cannot catch non-speech audio. The real fix was switching Whisper to **`word_timestamps=True`** so it estimates when every word ends, and checking the raw audio energy after `last_word.end`:
@@ -92,7 +93,7 @@ Plain transcription cannot catch non-speech audio. The real fix was switching Wh
 
 Once the audio was under control, the visual flaw in raw Ditto stood out immediately: blocky, amber lower teeth on wide open vowels.
 
-![Before and after zoomed mouth frames at 1.53s, 2.23s, 2.40s and 11.00s showing raw Ditto amber lower teeth on top and clean warm ivory teeth after mouth_fix.py on the bottom](/log/assets/img/avatar-mouth-fix.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
+![Before and after zoomed mouth frames at 1.53s, 2.23s, 2.40s and 11.00s showing raw Ditto amber lower teeth on top and clean warm ivory teeth after mouth_fix.py on the bottom](/log/assets/img/avatar-mouth-fix.jpg){: {% include image-sources.html path="/assets/img/avatar-mouth-fix" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *Top row: raw Ditto open vowels. Bottom row: after `narrator/mouth_fix.py` — local CIE Lab refinement inside a feathered inner-mouth mask, without a second diffusion pass.*
 
 Instead of paying LatentSync's `+46 min/min` to repaint the entire lower face, we wrote **245 lines of CPU Python in `narrator/mouth_fix.py`**:
@@ -113,14 +114,14 @@ Wrapping a talking-head video into a corner medallion sounded like the easy part
 3. **The vanishing circle mask (raw square bug):** At some card-to-gameplay cuts in our first long documentary, the antique-gold medallion suddenly vanished and turned into a raw unmasked square. Concatenating still cards with video clips whose color-space or SAR tags differed slightly forced FFmpeg to re-initialize the filtergraph mid-stream, starving our single-frame `mask.png` and `ring.png` inputs. Passing `-loop 1` on both images with `:shortest=1` on `alphamerge`/overlays and normalizing every B-roll clip to uniform `bt709` + `setsar=1` kept the gold rim intact on every decoded frame.
 4. **Two-frame chapter flashes & AAC priming seams:** `-stream_loop 1` wrapped 20 ms back to frame 0 at chapter endings, and concatenating chapters with `-c:a copy` left AAC priming mismatches. Replacing loop wraparound with `tpad=stop_mode=clone`, re-encoding the concatenated audio in **one continuous 48 kHz AAC pass** (`aresample=async=1:first_pts=0`), and embedding `FFMETADATA1` chapter markers fixed every chapter transition.
 
-![Side-by-side illustration of the vanishing circle mask bug turning the corner avatar into a raw square on the left versus the fixed gold medallion with -loop 1 and uniform bt709 metadata on the right](/log/assets/img/avatar-square-bug.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
+![Side-by-side illustration of the vanishing circle mask bug turning the corner avatar into a raw square on the left versus the fixed gold medallion with -loop 1 and uniform bt709 metadata on the right](/log/assets/img/avatar-square-bug.jpg){: {% include image-sources.html path="/assets/img/avatar-square-bug" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *Mid-stream filter re-initialization starved single-frame mask PNGs. Looping both PNGs infinitely with `:shortest=1` and normalizing B-roll color/SAR tags solved it permanently.*
 
 ## Two machines, checkpoints & cross-model review
 
 None of this ran inside a single giant prompt or on one machine. The laptop started with ~8 GB of free disk and a 6 GB RTX 4050, so it handled orchestration, PIL editorial cards, B-roll assembly, FFmpeg compositing, and reviews. Heavy Chatterbox and Ditto runs executed over SSH on a shared AMD box (Ryzen AI Max+ 395, 128 GB unified RAM) that also hosts a local language model.
 
-![Two-machine architecture diagram showing the laptop handling orchestration, cards, B-roll, FFmpeg and reviews on the left, and the shared AMD box running Chatterbox TTS, Whisper QA and Ditto animation under MemoryMax=40G on the right](/log/assets/img/avatar-two-machines.jpg){: loading="lazy" decoding="async" width="1440" height="810" }
+![Two-machine architecture diagram showing the laptop handling orchestration, cards, B-roll, FFmpeg and reviews on the left, and the shared AMD box running Chatterbox TTS, Whisper QA and Ditto animation under MemoryMax=40G on the right](/log/assets/img/avatar-two-machines.jpg){: {% include image-sources.html path="/assets/img/avatar-two-machines" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *Polite GPU sharing: one heavy job at a time in `tmux`, capped to 40 GB with `systemd-run --user --scope -p MemoryMax=40G`, caching voice takes in `manifest.json` and writing `<chapter>.done.json` after each animated chapter.*
 
 That checkpoint design mattered in practice. Whenever a long session hit a quota pause or lost its SSH connection overnight while chapters were rendering, `tmux` kept the worker alive, and `manifest.json` plus per-chapter `.done.json` checkpoints let the next session reconnect and skip finished chapters instead of starting over.

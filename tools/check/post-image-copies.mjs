@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+// Lighter WebP copies of article images (t1478): which file each screen gets, that `sizes`
+// matches the layout, that the picture keeps its box, and that the image viewer,
+// sharing and the page without JavaScript still have the originals.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import puppeteer from 'puppeteer-core';
+
+const base = new URL(process.argv[2] || 'http://127.0.0.1:8765/log/');
+const shots = process.env.COPIES_SCREENSHOT_DIR;
+if (shots) await mkdir(shots, { recursive: true });
+const wide = 1440, face = [720, 1080];
+const posts = [
+  { path: '2026/12/20/local-open-source-ai-avatar.html', share: 'avatar-narrator-hero.jpg', images: {
+    'avatar-narrator-hero.jpg': [720, 1080, 1280], 'avatar-ditto-vs-latentsync.jpg': [720, 1080, wide],
+    'avatar-bass-horn.jpg': [720, 1080, wide], 'avatar-mouth-fix.jpg': [720, 1080, wide],
+    'avatar-square-bug.jpg': [720, 1080, wide], 'avatar-two-machines.jpg': [720, 1080, wide] } },
+  { path: '2026/12/23/sir-avatar.html', share: 'sir-avatar-hero.jpg', images: {
+    'sir-avatar-timeline.png': [wide], 'sir-avatar-versions.jpg': [720, 1080, 1624],
+    'sir-avatar-face-v30.jpg': face, 'sir-avatar-face-studio.jpg': face, 'sir-avatar-bugs.jpg': [720, 1080, 1624],
+    'sir-avatar-jaw-v30.jpg': face, 'sir-avatar-jaw-v29.jpg': face, 'sir-avatar-app.jpg': [720, 1080, 1376] } },
+];
+const views = [
+  { width: 390, height: 844, dpr: 1 }, { width: 390, height: 844, dpr: 3 }, { width: 320, height: 568, dpr: 2, text: 200 },
+  { width: 768, height: 1024, dpr: 2 }, { width: 1440, height: 900, dpr: 1 }, { width: 1440, height: 900, dpr: 2 },
+];
+const selector = '.prose img:not(.print-poster)';
+const name = url => new URL(url, base).pathname.split('/').pop();
+const copy = (file, width) => file.replace(/\.\w+$/, `-${width}.webp`);
+const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
+  args: ['--disable-audio-output'] });
+
+async function open(path, { width, height, dpr, text = 100 }, { js = true, fail } = {}) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  const errors = [], requests = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (!fail && message.type() === 'error') errors.push(message.text()); });
+  await page.setViewport({ width, height, deviceScaleFactor: dpr, isMobile: width < 500, hasTouch: width < 500 });
+  await page.setJavaScriptEnabled(js);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  if (text !== 100) await (await page.createCDPSession()).send('Page.setFontSizes',
+    { fontSizes: { standard: 16 * text / 100, fixed: 13 * text / 100 } });
+  const broken = new Set();
+  await page.setRequestInterception(true);
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.hostname !== base.hostname) return request.respond({ status: 200, contentType: 'text/javascript', body: '' });
+    if (/\/assets\/(img|vid)\//.test(url.pathname)) requests.push(name(url));
+    if (broken.has(name(url))) return request.respond({ status: 404, contentType: 'text/plain', body: 'Missing test image' });
+    return request.continue();
+  });
+  await page.goto(new URL(path, base).href, { waitUntil: 'load' });
+  return { page, errors, requests, broken, close: () => context.close() };
+}
+
+async function checkImages({ path, images, share }, view) {
+  const label = `${path} ${view.width}px DPR ${view.dpr} text ${view.text || 100}%`;
+  const { page, errors, requests, close } = await open(path, view);
+  assert.equal(name(await page.$eval('meta[property="og:image"]', meta => meta.content)), share, `${label}: sharing image`);
+  const elements = await page.$$(selector);
+  assert.deepEqual(await page.$$eval(selector, all => all.map(img => img.getAttribute('src').split('/').pop())), Object.keys(images), label);
+  for (const element of elements) {
+    const reserved = await element.evaluate(img => { const r = img.getBoundingClientRect(); return [r.width, r.height]; });
+    await element.evaluate(img => img.scrollIntoView({ behavior: 'instant', block: 'center' }));
+    await page.waitForFunction(img => img.complete && img.naturalWidth, {}, element);
+    const data = await element.evaluate(async img => {
+      await img.decode();
+      const parts = img.sizes.split(/, (?=\(|\d)/);
+      const matching = parts.map(part => part.match(/^(\(max-width: [\d.]+rem\)) (.+)$/) || [null, null, part])
+        .find(([, media]) => !media || matchMedia(media).matches)[2];
+      const probe = document.createElement('div');
+      probe.style.cssText = `position:absolute;visibility:hidden;width:${matching}`;
+      document.body.append(probe);
+      const slot = probe.getBoundingClientRect().width; probe.remove();
+      const box = img.getBoundingClientRect();
+      return { src: img.getAttribute('src'), used: img.currentSrc, slot, box: [box.width, box.height],
+        declared: [+img.getAttribute('width'), +img.getAttribute('height')], srcset: img.srcset, lazy: img.loading };
+    });
+    const file = name(data.src), widths = images[file];
+    assert.deepEqual(data.srcset.split(', ').map(entry => entry.split(' ')).map(([url, w]) => [name(url), w]),
+      widths.map(width => [copy(file, width), `${width}w`]), `${label}: ${file} copies`);
+    assert(Math.abs(data.slot - data.box[0]) <= 1, `${label}: ${file} sizes says ${data.slot}, drawn ${data.box[0]}`);
+    // The smallest copy with a pixel for every device pixel, or else the largest. Chromium may round down a hair.
+    const needed = data.slot * view.dpr;
+    const wanted = widths.find(width => width >= needed * .98) || widths.at(-1);
+    assert(name(data.used) === copy(file, wanted), `${label}: ${file} needs ${needed}px, got ${name(data.used)}`);
+    // A copy's height is a whole pixel, so its ratio can differ from the original's by a fraction of one.
+    assert(data.box.every((side, i) => Math.abs(side - reserved[i]) < .5), `${label}: ${file} moved from ${reserved} to ${data.box}`);
+    assert.equal(data.lazy, 'lazy', file);
+  }
+  assert.deepEqual(requests.filter(file => file in images), [], `${label}: no original is fetched for the page itself`);
+  assert(!requests.some(file => file.endsWith('.mp4')), `${label}: no film without playback`);
+  if (shots) await page.screenshot({ path: `${shots}/${path.split('/').pop()}-${view.width}-${view.dpr}.png` });
+
+  // The viewer shows the original at its full size, fetched when opened and not before.
+  const openers = await page.$$('.post-image-open');
+  assert.equal(openers.length, Object.keys(images).filter(file => !/-(face|jaw)-|narrator-hero/.test(file)).length, label);
+  for (const opener of openers) {
+    const file = name(await opener.evaluate(img => img.src));
+    assert(!requests.includes(file), `${label}: ${file} fetched before opening`);
+    await opener.evaluate(img => img.focus());
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => { const img = document.querySelector('.post-image-viewer[open] .post-image-canvas img'); return img && !img.hidden; });
+    await page.click('[data-action="original"]');
+    const [shown, size, declared] = await opener.evaluate(opened => {
+      const img = document.querySelector('.post-image-viewer .post-image-canvas img');
+      return [img.currentSrc, [img.width, img.height, img.naturalWidth, img.naturalHeight], [+opened.getAttribute('width'), +opened.getAttribute('height')]];
+    });
+    assert.equal(name(shown), file, label);
+    assert.deepEqual(size, [...declared, ...declared], `${label}: ${file} at 1:1`);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.post-image-viewer').open);
+  }
+  assert.deepEqual(errors, [], label);
+  console.log(`PASS ${label}: copies, sizes, reserved boxes, originals in the viewer`);
+  await close();
+}
+
+async function checkChoices(view) {
+  const label = `comparison ${view.width}px DPR ${view.dpr}`;
+  const { page, requests, broken, close } = await open(posts[1].path, view, { fail: true });
+  await page.$eval('.cmp', figure => figure.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  const state = () => page.$eval('.cmp', figure => {
+    const image = figure.querySelector('.cmp-before'), box = image.getBoundingClientRect();
+    return { src: image.getAttribute('src'), used: image.currentSrc, alt: image.alt, label: figure.querySelector('.cmp-tag.left').textContent,
+      pressed: figure.querySelector('[aria-pressed="true"]').dataset.key, state: figure.querySelector('.cmp-tabs').dataset.state,
+      box: [box.width, box.height] };
+  });
+  await page.waitForFunction(() => { const image = document.querySelector('.cmp-before'); return image.complete && image.naturalWidth; });
+  const first = await state();
+  const keys = await page.$$eval('.cmp button[data-src]', buttons => buttons.map(button => button.dataset.key));
+  assert.deepEqual(keys, ['studio', 'v5', 'v9', 'v14', 'v19', 'v25']);
+  const choose = key => page.$eval(`.cmp button[data-key="${key}"]`, button => button.click());
+  const settled = wanted => page.waitForFunction(wanted => document.querySelector('.cmp-tabs').dataset.state === wanted, {}, wanted);
+  const width = view.width * view.dpr < 800 ? 720 : 1080;
+
+  const failing = copy('sir-avatar-face-v05.jpg', width);
+  broken.add(failing);
+  await choose('v5'); await settled('error');
+  assert.deepEqual(await state(), { ...first, state: 'error' }, `${label}: a missing copy keeps the last picture`);
+  broken.clear();
+  for (const key of [...keys.slice(1), 'studio']) {
+    await choose(key); await settled('ready');
+    const now = await state();
+    const choice = await page.$eval(`.cmp button[data-key="${key}"]`, ({ dataset }) => ({ ...dataset }));
+    assert.deepEqual({ ...now, used: name(now.used) }, { src: now.src, used: copy(name(choice.src), width), alt: choice.alt,
+      label: choice.label, pressed: key, state: 'ready', box: first.box }, label);
+    assert.equal(name(now.src), name(choice.src), label);
+  }
+  assert(!requests.some(file => /-face-.*\.jpg$/.test(file)), `${label}: only copies are fetched`);
+  console.log(`PASS ${label}: every choice, missing copy and retry`);
+  await close();
+}
+
+try {
+  // Independent pages; two at a time keeps the timing of lazy loading ordinary.
+  const jobs = [...posts.flatMap(post => views.map(view => () => checkImages(post, view))),
+    ...[views[0], views[1], views[4]].map(view => () => checkChoices(view)),
+    ...posts.map(post => async () => {
+      const { page, close } = await open(post.path, views[1], { js: false });
+      assert.equal(await page.$$eval(selector, all => all.filter(img => img.getAttribute('src') && img.srcset).length), Object.keys(post.images).length);
+      assert.equal((await page.$$('.post-image-viewer')).length, 0);
+      console.log(`PASS ${post.path} without JavaScript: ordinary images with originals as fallback`);
+      await close();
+    })];
+  await Promise.all([0, 1].map(async () => { while (jobs.length) await jobs.shift()(); }));
+} finally { await browser.close(); }

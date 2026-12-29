@@ -352,8 +352,8 @@
         fit();
       } catch { fail(); }
     };
-    // Reuse the displayed candidate; never predict or prefetch a larger neighbour.
-    image.src = source.currentSrc || source.src;
+    // Reuse the displayed file. With lighter copies in srcset, zoom needs the full-size original.
+    image.src = source.srcset ? source.src : source.currentSrc || source.src;
   }
   images.forEach((img, i) => {
     img.classList.add('post-image-open');

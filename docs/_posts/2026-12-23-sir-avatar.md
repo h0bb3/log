@@ -20,7 +20,7 @@ Three days ago I wrote about [a local avatar that narrates my videos]({{ '/2026/
 
 I did not write the code. Agents did, running in circus, my own tool for running coding agents on my machines. One coordinated, some built, one ran the voice lab, and others reviewed. Codex did most of the building, an Antigravity agent ran the voice lab, and Claude did most of the reviews and the last stretch of the app. My job was to look, listen and complain. I did a lot of that.
 
-![Timeline from December 21 to 23 with five rows: head and light, mouth, gaze and muscles, voice, and live app. The mouth row has 17 of the 41 dots]({{ '/assets/img/sir-avatar-timeline.png' | relative_url }}){: width="1440" height="796" loading="lazy" decoding="async"}
+![Timeline from December 21 to 23 with five rows: head and light, mouth, gaze and muscles, voice, and live app. The mouth row has 17 of the 41 dots]({{ '/assets/img/sir-avatar-timeline.png' | relative_url }}){: {% include image-sources.html path="/assets/img/sir-avatar-timeline" widths="1440" %} width="1440" height="796" loading="lazy" decoding="async"}
 *One dot per build or larger step, placed at its commit time. Seventeen of the 41 are about the mouth.*
 
 ## A mouth pasted on a painting
@@ -31,7 +31,7 @@ I happened to have a 3D bust of myself in my downloads folder, made with [Tripo]
 
 A second bust from Tripo was better: painted eyes, closed lips and about 31,000 triangles. Then I said it should look *ultra good*, like an Nvidia tech demo. That sentence cost the next 26 hours.
 
-![Twelve portraits of the same head, from the first bust with yellow glasses to v30]({{ '/assets/img/sir-avatar-versions.jpg' | relative_url }}){: width="1624" height="1216" loading="lazy" decoding="async"}
+![Twelve portraits of the same head, from the first bust with yellow glasses to v30]({{ '/assets/img/sir-avatar-versions.jpg' | relative_url }}){: {% include image-sources.html path="/assets/img/sir-avatar-versions" widths="720,1080,1624" %} width="1624" height="1216" loading="lazy" decoding="async"}
 *The same moment of the same test line in twelve builds. The first three are from the first hour.*
 
 ## Thirty versions
@@ -41,18 +41,18 @@ The studio came at 13:31 the same day: a WebGPU renderer with a WebGL 2 fallback
 <figure class="cmp" data-cmp-key="sir-avatar-face">
   <div class="cmp-bar">
     <div class="cmp-tabs"><span class="cmp-lbl">Left:</span>
-      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/sir-avatar-face-studio.jpg" data-label="First studio" data-alt="The head in the first studio build, with a wide mouth and dark blue background" data-key="studio">Studio</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v05.jpg" data-label="v5 · window light" data-alt="v5 in window light, with finer skin and a mouth that opens too wide" data-key="v5">v5</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v09.jpg" data-label="v9 · after the nose fix" data-alt="v9 with a narrower mouth and calmer brows" data-key="v9">v9</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v14.jpg" data-label="v14 · less sweat" data-alt="v14 with less shiny skin" data-key="v14">v14</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v19.jpg" data-label="v19 · calibrated face" data-alt="v19 with calibrated brows and cheeks" data-key="v19">v19</button>
-      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v25.jpg" data-label="v25 · lip on teeth" data-alt="v25 with the lower lip resting against the lower teeth" data-key="v25">v25</button>
+      <button type="button" class="active" aria-pressed="true" data-src="/log/assets/img/sir-avatar-face-studio.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-studio" widths="720,1080" alternative=true %} data-label="First studio" data-alt="The head in the first studio build, with a wide mouth and dark blue background" data-key="studio">Studio</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v05.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-v05" widths="720,1080" alternative=true %} data-label="v5 · window light" data-alt="v5 in window light, with finer skin and a mouth that opens too wide" data-key="v5">v5</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v09.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-v09" widths="720,1080" alternative=true %} data-label="v9 · after the nose fix" data-alt="v9 with a narrower mouth and calmer brows" data-key="v9">v9</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v14.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-v14" widths="720,1080" alternative=true %} data-label="v14 · less sweat" data-alt="v14 with less shiny skin" data-key="v14">v14</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v19.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-v19" widths="720,1080" alternative=true %} data-label="v19 · calibrated face" data-alt="v19 with calibrated brows and cheeks" data-key="v19">v19</button>
+      <button type="button" aria-pressed="false" data-src="/log/assets/img/sir-avatar-face-v25.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-v25" widths="720,1080" alternative=true %} data-label="v25 · lip on teeth" data-alt="v25 with the lower lip resting against the lower teeth" data-key="v25">v25</button>
     </div>
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
   <div class="cmp-stage" data-start="50">
-    <img src="/log/assets/img/sir-avatar-face-v30.jpg" alt="v30, with open mouth corners and visible lower teeth" width="1080" height="720" loading="lazy" decoding="async">
-    <img class="cmp-before" src="/log/assets/img/sir-avatar-face-studio.jpg" alt="The head in the first studio build, with a wide mouth and dark blue background" width="1080" height="720" loading="lazy" decoding="async">
+    <img src="/log/assets/img/sir-avatar-face-v30.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-v30" widths="720,1080" %} alt="v30, with open mouth corners and visible lower teeth" width="1080" height="720" loading="lazy" decoding="async">
+    <img class="cmp-before" src="/log/assets/img/sir-avatar-face-studio.jpg" {% include image-sources.html path="/assets/img/sir-avatar-face-studio" widths="720,1080" %} alt="The head in the first studio build, with a wide mouth and dark blue background" width="1080" height="720" loading="lazy" decoding="async">
     <span class="cmp-tag left">First studio</span><span class="cmp-tag right">v30</span>
     <div class="cmp-divider" aria-hidden="true"></div>
     <div class="cmp-knob" role="slider" tabindex="0" aria-label="Drag to compare an earlier build with v30" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l-6-6 6-6"/><path d="M15 6l6 6-6 6"/></svg></div>
@@ -96,7 +96,7 @@ From v20 to v30, eleven versions in a row, it was nearly all about the mouth. We
 
 ## Some of the things that were wrong
 
-![Four faults above and their fixes below: an orange glow at the temple, a shadow by the nose bridge, a dark line at the mouth corner, and a notch cut too deep above the chin]({{ '/assets/img/sir-avatar-bugs.jpg' | relative_url }}){: width="1624" height="808" loading="lazy" decoding="async"}
+![Four faults above and their fixes below: an orange glow at the temple, a shadow by the nose bridge, a dark line at the mouth corner, and a notch cut too deep above the chin]({{ '/assets/img/sir-avatar-bugs.jpg' | relative_url }}){: {% include image-sources.html path="/assets/img/sir-avatar-bugs" widths="720,1080,1624" %} width="1624" height="808" loading="lazy" decoding="async"}
 *Faults on top, fixes below. From left: orange light in the temple (v15/v16), a shadow baked in beside the nose bridge (v8/v9), a dark line from the mouth corner (v23/v24), a notch cut too deep above the chin (v26/v27).*
 
 **The ear was made of cloth.** Turn the head and the temples glowed orange, because the light that is meant to shine through thin skin shone through the skull too. One ear had been given the same material as the coat. None of this showed from the front, and for the first fourteen versions we mostly looked from the front.
@@ -112,8 +112,8 @@ From v20 to v30, eleven versions in a row, it was nearly all about the mouth. We
     <span class="cmp-hint">Drag, click, or ← / →</span>
   </div>
   <div class="cmp-stage" data-start="50">
-    <img src="/log/assets/img/sir-avatar-jaw-v30.jpg" alt="v30 with the jaw fully open and the mouth as wide as it is at rest" width="1080" height="720" loading="lazy" decoding="async">
-    <img class="cmp-before" src="/log/assets/img/sir-avatar-jaw-v29.jpg" alt="v29 with the jaw fully open and the mouth corners pulled inward" width="1080" height="720" loading="lazy" decoding="async">
+    <img src="/log/assets/img/sir-avatar-jaw-v30.jpg" {% include image-sources.html path="/assets/img/sir-avatar-jaw-v30" widths="720,1080" %} alt="v30 with the jaw fully open and the mouth as wide as it is at rest" width="1080" height="720" loading="lazy" decoding="async">
+    <img class="cmp-before" src="/log/assets/img/sir-avatar-jaw-v29.jpg" {% include image-sources.html path="/assets/img/sir-avatar-jaw-v29" widths="720,1080" %} alt="v29 with the jaw fully open and the mouth corners pulled inward" width="1080" height="720" loading="lazy" decoding="async">
     <span class="cmp-tag left">v29 · narrower</span><span class="cmp-tag right">v30</span>
     <div class="cmp-divider" aria-hidden="true"></div>
     <div class="cmp-knob" role="slider" tabindex="0" aria-label="Drag to compare the jaw fully open in v29 and v30" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l-6-6 6-6"/><path d="M15 6l6 6-6 6"/></svg></div>
@@ -154,7 +154,7 @@ Longer texts had their own problem. The voice model started over every few sente
 
 ## Now he can answer
 
-![The live page with Sir Avatar on one side and a text chat on the other]({{ '/assets/img/sir-avatar-app.jpg' | relative_url }}){: width="1376" height="900" loading="lazy" decoding="async"}
+![The live page with Sir Avatar on one side and a text chat on the other]({{ '/assets/img/sir-avatar-app.jpg' | relative_url }}){: {% include image-sources.html path="/assets/img/sir-avatar-app" widths="720,1080,1376" %} width="1376" height="900" loading="lazy" decoding="async"}
 *The live page. Everything runs in the browser tab: the head, the voice and the small language model. The numbers under the chat are from an earlier build on a busy laptop.*
 
 He can read what you type, or answer it, with a small language model that also runs in the browser. This is the weakest part. The first answers took between 34 and 68 seconds. The model is small and makes things up with great confidence: it claimed that beekeepers collect the nectar.

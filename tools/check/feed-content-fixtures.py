@@ -47,7 +47,7 @@ STAGE
 <script defer src="{{ '/assets/js/compare.js' | relative_url }}"></script>
 '''
 STAGE = '''    <img src="/log/assets/img/after.jpg" alt="The new render">
-    <img class="cmp-before" src="/log/assets/img/before.jpg" alt="The old render">'''
+    <img class="cmp-before" src="/log/assets/img/before.jpg" {% include image-sources.html path="/assets/img/before" widths="720" %} alt="The old render">'''
 DEMO = '''<!-- feed-demo: A live WebAssembly fixture effect runs here in the article. -->
 
 <div style="text-align: center; margin: 30px 0;">
@@ -61,12 +61,12 @@ DEMO = '''<!-- feed-demo: A live WebAssembly fixture effect runs here in the art
 '''
 BODY = '''Intro with a [section link](#details) and an [older post]({{ '/2020/01/01/older.html' | relative_url }}).
 
-{% include youtube.html id="AAAAAAAAAAA" title="A fixture film" poster="/assets/img/poster.jpg" width=1280 height=720 %}
+{% include youtube.html id="AAAAAAAAAAA" title="A fixture film" poster="/assets/img/poster.jpg" width=1280 height=720 poster_widths="720" %}
 
 <div class="print-video-frame" style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden"><iframe src="https://www.youtube-nocookie.com/embed/BBBBBBBBBBB" title="Legacy film" allowfullscreen></iframe>{% include print-media.html src="https://www.youtube.com/watch?v=BBBBBBBBBBB" poster="/log/assets/img/poster.jpg" label="Legacy film" %}</div>
 
 COMPARISON
-![A lazy analysis image](/log/assets/img/lazy.jpg){: loading="lazy" decoding="async" width="1920" height="1080" }
+![A lazy analysis image](/log/assets/img/lazy.jpg){: {% include image-sources.html path="/assets/img/lazy" widths="720,1080" %} loading="lazy" decoding="async" width="1920" height="1080" }
 *An italic caption.*
 
 <video src="/log/assets/vid/clip.mp4" poster="/log/assets/img/poster.jpg" controls preload="none" width="960" height="540"></video>
@@ -88,6 +88,7 @@ BASE = {
     'assets/js/back-to-top.js': '\n',
     'assets/vid/clip.mp4': 'mp4\n',
     **{f'assets/img/{name}.jpg': 'jpeg\n' for name in ['after', 'before', 'other', 'lazy', 'poster']},
+    **{f'assets/img/{name}.webp': 'webp\n' for name in ['before-720', 'lazy-720', 'lazy-1080', 'poster-720']},
     '_posts/2020-01-01-older.md': page({'layout': 'default', 'title': 'Older'}, 'Plain text.\n'),
 }
 
@@ -119,7 +120,7 @@ def write(root, files):
         (root / folder).mkdir(parents=True)
     shutil.copyfile(repo / 'docs/_layouts/default.html', root / '_layouts/default.html')
     shutil.copyfile(repo / 'docs/feed.xml', root / 'feed.xml')
-    for name in ['post-image.html', 'feed-content.html', 'feed-strip.html', 'youtube.html', 'print-media.html']:
+    for name in ['post-image.html', 'feed-content.html', 'feed-strip.html', 'youtube.html', 'print-media.html', 'image-sources.html']:
         shutil.copyfile(repo / 'docs/_includes' / name, root / '_includes' / name)
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -155,10 +156,11 @@ with tempfile.TemporaryDirectory(prefix='log-feed-content-') as temporary:
     ]:
         assert expected in content, (expected, content)
     for gone in ['<script', '<iframe', '<button', '<canvas', 'youtube-player', 'youtube-fallback', 'print-media',
-                 'cmp-tabs', 'cmp-knob', 'If Sum', 'padding-bottom:56.25%', 'feed-demo', '="/log/']:
+                 'cmp-tabs', 'cmp-knob', 'If Sum', 'padding-bottom:56.25%', 'feed-demo', '="/log/', 'srcset=', 'sizes=', '.webp']:
         assert gone not in content, (gone, content)
     page_html = (output / '2020/01/02/everything.html').read_text()
-    for kept in ['<canvas id="canvas"', 'class="cmp-knob"', 'class="youtube-player"', '<iframe src="https://www.youtube-nocookie.com/embed/BBBBBBBBBBB"']:
+    for kept in ['<canvas id="canvas"', 'class="cmp-knob"', 'class="youtube-player"', '<iframe src="https://www.youtube-nocookie.com/embed/BBBBBBBBBBB"',
+                 'srcset="/log/assets/img/lazy-720.webp 720w, /log/assets/img/lazy-1080.webp 1080w"', '/log/assets/img/before-720.webp 720w', '/log/assets/img/poster-720.webp 720w']:
         assert kept in page_html, f'the article page must keep {kept}'
     print('PASS: fixture article (comparison, lazy image, YouTube preview and iframe, video, WASM demo) '
           'reads correctly in feed.xml; the page keeps its interactive markup.')
