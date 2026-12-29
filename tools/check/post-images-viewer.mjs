@@ -453,6 +453,20 @@ async function checkSwipes(page, check) {
     }
     await send(finish);
   }
+  async function checkPinchPan() {
+    // The first movement can be followed by a long fling. Measure the reverse
+    // pan from the settled offset, not a frame halfway through the first pan.
+    const start = await page.evaluate(() => {
+      window.panEnded = false;
+      visualViewport.addEventListener('scrollend', () => { window.panEnded = true; }, { once: true });
+      return visualViewport.offsetLeft;
+    });
+    await swipe(-90);
+    await page.waitForFunction(x => window.panEnded && visualViewport.offsetLeft > x, {}, start);
+    const panned = await page.evaluate(() => visualViewport.offsetLeft);
+    await swipe(90);
+    await page.waitForFunction(x => visualViewport.offsetLeft < x, {}, panned);
+  }
   const before = await page.evaluate(() => window.selections);
   await swipe(-47);
   await swipe(-90, 100);
@@ -572,12 +586,7 @@ async function checkSwipes(page, check) {
     await send('touchEnd');
     await page.waitForFunction(() => visualViewport.scale > 1 &&
       getComputedStyle(document.querySelector('.post-image-stage')).touchAction === 'auto');
-    const vvStart = await page.evaluate(() => visualViewport.offsetLeft);
-    await swipe(-90);
-    await page.waitForFunction(v => visualViewport.offsetLeft > v, {}, vvStart);
-    const vvMoved = await page.evaluate(() => visualViewport.offsetLeft);
-    await swipe(90);
-    await page.waitForFunction(v => visualViewport.offsetLeft < v, {}, vvMoved);
+    await checkPinchPan();
     await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
     await page.waitForFunction(() => visualViewport.scale === 1 &&
       getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-right'));
@@ -617,12 +626,7 @@ async function checkSwipes(page, check) {
   await send('touchEnd');
   await page.waitForFunction(() => visualViewport.scale > 1 &&
     getComputedStyle(document.querySelector('.post-image-stage')).touchAction === 'auto');
-  const offset = await page.evaluate(() => visualViewport.offsetLeft);
-  await swipe(-90);
-  await page.waitForFunction(offset => visualViewport.offsetLeft > offset, {}, offset);
-  const panned = await page.evaluate(() => visualViewport.offsetLeft);
-  await swipe(90);
-  await page.waitForFunction(panned => visualViewport.offsetLeft < panned, {}, panned);
+  await checkPinchPan();
   await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
   await page.waitForFunction(() => visualViewport.scale === 1 &&
     getComputedStyle(document.querySelector('.post-image-stage')).touchAction.includes('pan-y'));

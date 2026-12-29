@@ -15,7 +15,7 @@ const paths = {
   dual: '2026/12/10/one-engine-four-worlds.html'
 };
 const scenarios = ['slow', 'out-of-order', 'late-error', '404-retry', 'decode-error', 'decode-delay',
-  'timeout', 'cancel-selection', 'keyboard', 'pointer-cancel', 'capture-loss', 'touch-scroll'];
+  'timeout', 'cancel-selection', 'restore-shown', 'keyboard', 'pointer-cancel', 'capture-loss', 'touch-scroll'];
 assert(!selected || live || [...scenarios, 'two-sides'].includes(selected), `unknown scenario: ${selected}`);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium',
@@ -35,7 +35,7 @@ function inspect(side) {
       active: buttons.findIndex(button => button.classList.contains('active')),
       pressed: buttons.map(button => button.getAttribute('aria-pressed')), hash: hash >>> 0,
       complete: image.complete && image.naturalWidth > 0 },
-    state: group.dataset.state, status: group.querySelector('.cmp-status')?.textContent,
+    pending: group.querySelectorAll('.pending').length, state: group.dataset.state, status: group.querySelector('.cmp-status')?.textContent,
     buttons: buttons.map(button => ({ src: new URL(button.dataset.src, document.baseURI).href,
       label: button.dataset.label || button.textContent.trim(), alt: button.dataset.alt || button.dataset.label || button.textContent.trim() }))
   };
@@ -123,7 +123,31 @@ try {
           return current;
         };
 
-        if (['slow', 'out-of-order', 'late-error', '404-retry', 'timeout', 'cancel-selection', 'two-sides'].includes(scenario)) {
+        if (scenario === 'restore-shown') {
+          // Follow a link back to the still-visible choice while another image is in flight.
+          const side = right ? 'right' : 'left';
+          const index = right ? 2 : 1;
+          const original = right || left;
+          const late = original.buttons[index].src;
+          gates.add(late);
+          await choose(side, index);
+          await waiting(late);
+          assert.equal((await page.evaluate(inspect, side)).pending, 1);
+          await page.evaluate(() => {
+            const figure = document.querySelector('.cmp');
+            const params = new URLSearchParams({ compare: figure.dataset.cmpKey, pos: 37 });
+            for (const group of figure.querySelectorAll('.cmp-tabs')) {
+              params.set(group.dataset.side || 'left', group.querySelector('[aria-pressed="true"]').dataset.key);
+            }
+            location.hash = params.toString();
+          });
+          await page.waitForFunction(() => document.querySelector('.cmp-knob').getAttribute('aria-valuenow') === '37');
+          const restored = await page.evaluate(inspect, side);
+          await release(late);
+          await page.waitForFunction(url => compareDecoded[url], {}, late);
+          assert.deepEqual(await page.evaluate(inspect, side), original, 'late decode must not override the linked view');
+          assert.deepEqual(restored, original, 'restore clears pending state immediately');
+        } else if (['slow', 'out-of-order', 'late-error', '404-retry', 'timeout', 'cancel-selection', 'two-sides'].includes(scenario)) {
           if (scenario === 'slow') await page.$eval('.cmp-tabs button[data-src]:nth-of-type(2)', button => { button.dataset.alt = 'A precise supplied description of this alternative'; });
           gates.add(source); await choose('left', 1); await waiting(source);
           await unchanged('left', left); await waitState('left', 'loading');

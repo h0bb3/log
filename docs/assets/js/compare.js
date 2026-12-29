@@ -156,7 +156,15 @@
         }
       };
       for (const btn of tabs) btn.addEventListener('click', () => select(btn));
-      view.sides.set(side, { tabs, select });
+      const restoreChoice = btn => {
+        if (btn.getAttribute('aria-pressed') !== 'true') return select(btn);
+        // Keep the displayed image (including its original alt), but supersede any pending choice.
+        ++request;
+        for (const tab of tabs) tab.classList.remove('pending');
+        group.dataset.state = 'ready';
+        status.textContent = '';
+      };
+      view.sides.set(side, { tabs, restoreChoice });
     }
 
     if (fig.dataset.cmpKey) addCopyLink(fig, view);
@@ -246,10 +254,10 @@
     const wanted = parseView(hash);
     const view = wanted && views.get(wanted.key);
     if (!view) return;
-    for (const [side, { tabs, select }] of view.sides) {
+    for (const [side, { tabs, restoreChoice }] of view.sides) {
       const btn = wanted[side] && tabs.find(tab => tab.dataset.key === wanted[side]);
       // An unknown key requests nothing; the current choice already shown stays.
-      if (btn && btn.getAttribute('aria-pressed') !== 'true') select(btn);
+      if (btn) restoreChoice(btn);
     }
     if (wanted.pos !== null && /^\d{1,3}(\.\d+)?$/.test(wanted.pos) && Number(wanted.pos) <= 100) view.setPos(Number(wanted.pos));
     if (!scroll) return;
