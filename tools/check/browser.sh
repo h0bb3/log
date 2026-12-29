@@ -4,7 +4,7 @@
 #   tools/check/browser.sh [suite...]        (default: every suite below)
 #
 # Suites: search (with tags, archive-filter and quick-jump) post-code (with post-anchors and post-copy-link)
-# post-images-viewer (with post-image-copies, project-images and media-budget) post-toc post-series (with
+# post-images-viewer (with post-image-copies, project-images, play-card and media-budget) post-toc post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
 # (a deliberately failing fixture, never in the default list).
 # Needs the locked Ruby bundle (README), Node 22.12+ with
@@ -101,8 +101,10 @@ run() {
       VIEWER_SCREENSHOT_DIR="$out" node_suite post-images-viewer.mjs "$base" &&
       COPIES_SCREENSHOT_DIR="$out/copies" node_suite post-image-copies.mjs "$base" &&
       PROJECT_SCREENSHOT_DIR="$out/projects" node_suite project-images.mjs "$base" &&
+      PLAY_CARD_SCREENSHOT_DIR="$out/play-card" node_suite play-card.mjs "$base" &&
       media_budget "$out" ;;
     post-image-copies) COPIES_SCREENSHOT_DIR="$out" node_suite post-image-copies.mjs "$base" ;;
+    play-card) PLAY_CARD_SCREENSHOT_DIR="$out" node_suite play-card.mjs "$base" ;;
     media-budget) media_budget "$out" ;;
     project-images) PROJECT_SCREENSHOT_DIR="$out" node_suite project-images.mjs "$base" ;;
     post-toc) TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" ;;

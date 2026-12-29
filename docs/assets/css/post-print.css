@@ -6,7 +6,7 @@
   *, *::before, *::after { animation: none !important; transition: none !important; text-shadow: none !important; box-shadow: none !important; }
   .site-head, .site-foot, .back-to-top, .skip, .progress, .post-toc, .post-foot, .post-head .tags, .read-time,
   .post-code-bar, .post-anchor-tools, .post-anchor-manual, .post-copy, .post-copy-manual, .post-image-viewer, .prose button, .cmp-bar, .cmp-tools, .cmp-share, .cmp-knob, .cmp-divider,
-  .youtube-player, .youtube-fallback, .prose video, .prose iframe { display: none !important; }
+  .youtube-player, .youtube-fallback, .play-card-stage, .play-card-alone, .prose video, .prose iframe { display: none !important; }
   .post-image-viewer::backdrop { display: none !important; }
   /* Section links (t343): the heading prints as an ordinary heading with its own margins. */
   .prose .post-heading { display: contents; }
@@ -34,7 +34,7 @@
   .prose th, .prose td { overflow-wrap: anywhere; word-break: break-word; white-space: normal; padding: .35em .5em; border: 1px solid #bbb; font-size: 9pt; }
   .prose thead { display: table-header-group; }
   .prose tr { break-inside: avoid; }
-  .prose p:has(> img), .prose figure, .prose .cmp { margin-inline: 0; break-inside: avoid; page-break-inside: avoid; }
+  .prose p:has(> img), .prose figure, .prose .cmp, .prose .play-card { margin-inline: 0; break-inside: avoid; page-break-inside: avoid; }
   .prose img { width: auto !important; height: auto !important; max-width: 100%; max-height: 200mm; object-fit: contain; margin-inline: auto; border-radius: 0; outline: none; }
   .prose p:has(> img) > em, .prose .cmp figcaption { padding-inline: 0; font-size: 9pt; }
   .prose .cmp-stage { display: flex; flex-direction: column; position: static; overflow: visible; background: transparent; border-radius: 0; }

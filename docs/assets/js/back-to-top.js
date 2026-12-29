@@ -5,10 +5,15 @@
   const btn = document.querySelector('.back-to-top');
   if (!btn) return;
 
+  // A page opened inside the post (play-card.js) has buttons of its own, also in its lower right corner.
+  const onCard = () => [...document.querySelectorAll('.is-open .play-card-stage')].some(stage => {
+    const { top, right, bottom } = stage.getBoundingClientRect();
+    return right > innerWidth - 120 && bottom > innerHeight - 64 && top < innerHeight - 8;
+  });
   const shouldShow = () =>
     window.innerHeight > 0 &&
     window.scrollY > window.innerHeight * 1.2 &&
-    !document.fullscreenElement;
+    !document.fullscreenElement && !onCard();
 
   let queued = false;
   function sync() {
@@ -41,6 +46,7 @@
   window.addEventListener('pageshow', sync);
   window.addEventListener('hashchange', sync);
   document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('play-card-open', sync);
 
   sync();
 })();

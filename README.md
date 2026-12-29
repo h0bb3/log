@@ -52,3 +52,8 @@ See [AGENTS.md](AGENTS.md) for individual browser checks and `CLIFFWING_CHROMIUM
 The Actions **Site checks** job runs the build, link and fixture checks on pushes
 and pull requests without a browser or GPU.
 GitHub Pages continues to publish `docs/` using its existing build service.
+
+## License
+
+[CC0 1.0](LICENSE). Not for `docs/assets/thesis/`: the two pages there are GPL version 3, since their methods are
+ported from [s4rdm3x](https://github.com/h0bb3/s4rdm3x) and Weka. [licenses.txt](docs/assets/thesis/licenses.txt) has all the texts.

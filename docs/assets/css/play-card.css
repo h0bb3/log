@@ -1,0 +1,24 @@
+/* A page of its own behind a poster, as wide as the images. The frame that replaces the poster has the same size,
+   and keeps its shape when the window gets narrower; in a really narrow one it is taller, so that there is room to do something in it.
+   Where the link opens the page instead, the words stand under the image, so that large text never covers it. */
+.play-card { margin-inline: min(0px, (var(--measure) - min(100vw - 2.5rem, 58rem)) / 2); }
+.prose > .play-card { margin-block: 2em; }
+.play-card-stage { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow-lg); }
+.play-card-stage iframe { position: absolute; inset: 0; height: 100%; border: 0; }
+.play-card-open { position: relative; display: block; height: 100%; border-radius: inherit; color: #fff; text-decoration: none; }
+.play-card-open img { height: 100%; object-fit: cover; box-shadow: none; }
+.play-card-label { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 .8em; min-height: 48px; padding: .5em .8em; border-radius: 0 0 var(--r) var(--r); background: #16161ee8; font: 400 .92rem/1.4 var(--sans); }
+.play-card-go { font-weight: 650; font-size: 1.05rem; }
+.prose .play-card-open:hover { color: #fff; }
+.play-card-open:hover .play-card-go { text-decoration: underline; text-underline-offset: 3px; }
+.play-card-open:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+.play-card-alone { margin: .5em 0 0; font-size: .85em; text-align: right; }
+@media (max-width: 55.99rem), (pointer: coarse) {
+  .play-card:not(.is-open) .play-card-alone { display: none; }
+  .play-card:not(.is-open) .play-card-stage { aspect-ratio: auto; }
+  .play-card-open { height: auto; }
+  .play-card-open img { height: auto; aspect-ratio: 16 / 9; border-radius: var(--r) var(--r) 0 0; }
+  .play-card-label { position: static; background: #16161e; }
+}
+@media (max-width: 47.99rem) { .is-open .play-card-stage { aspect-ratio: auto; height: min(100vh - 4rem, 36rem); } }
+@media (max-width: 29.99rem) { .is-open .play-card-stage, .is-open .play-card-stage iframe { border-radius: 0; } .is-open .play-card-stage { margin-inline: max(-1.25rem, -6.25cqw); } }

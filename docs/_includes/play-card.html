@@ -1,0 +1,17 @@
+{%- comment -%}
+A page of its own (a film you play, a talk) behind a poster. Nothing of it is fetched before the click.
+On a computer play-card.js opens it here in the post; on a phone, and without JavaScript, the link opens the page.
+src: its folder, with / at both ends. query: what the page needs to know that the click has been made.
+title: names the frame. label and note: the words on the poster. alone: the link under it. poster: a .jpg with WebP copies beside it.
+{%- endcomment -%}
+<div class="play-card">
+  <div class="play-card-stage">
+    <a class="play-card-open" href="{{ include.src | append: include.query | relative_url }}" data-title="{{ include.title | escape }}">
+      <img src="{{ include.poster | relative_url }}" {% assign poster_path = include.poster | remove: '.jpg' %}{% include image-sources.html path=poster_path widths=include.poster_widths %} alt="{{ include.alt | escape }}" width="{{ include.width }}" height="{{ include.height }}" loading="lazy" decoding="async">
+      <span class="play-card-label"><span class="play-card-go"><span aria-hidden="true">▶</span> {{ include.label }}</span> <span class="play-card-note">{{ include.note }}</span></span>
+    </a>
+  </div>
+  <p class="play-card-alone"><a href="{{ include.src | relative_url }}">{{ include.alone }}</a></p>
+  {% assign play_card_poster = include.poster | relative_url %}{% assign play_card_src = include.src | relative_url %}{% capture play_card_label %}{{ include.label }}: {{ include.note }}{% endcapture %}
+  {% include print-media.html src=play_card_src poster=play_card_poster label=play_card_label %}
+</div>

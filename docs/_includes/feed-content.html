@@ -3,8 +3,8 @@ Feed variant of a rendered post (t337). A feed reader shows <content> without
 the site's CSS and JavaScript and often ignores xml:base, so:
 - a WASM demo between <!-- feed-demo: sentence --> and <!-- /feed-demo -->
   becomes that sentence plus a link to the article;
-- scripts, styles, iframes and the YouTube player/fallback are removed; the
-  existing print-media block (poster + link) becomes a linked poster and link;
+- scripts, styles, iframes, the YouTube player/fallback and the play card are
+  removed; their print-media block (poster + link) becomes a linked poster and link;
 - an image comparison (.cmp) becomes both visible images with their labels;
 - an image keeps only its original src, without srcset and sizes;
 - a video keeps its markup and gets a plain link to the file after it;
@@ -38,6 +38,8 @@ The article page itself is unchanged. Result in fc_html.
 {%- include feed-strip.html html=fs_out open='<iframe' close='</iframe>' -%}
 {%- include feed-strip.html html=fs_out open='<div class="youtube-player">' close='</div>' -%}
 {%- include feed-strip.html html=fs_out open='<p class="youtube-fallback">' close='</p>' -%}
+{%- include feed-strip.html html=fs_out open='<div class="play-card-stage">' close='</div>' -%}
+{%- include feed-strip.html html=fs_out open='<p class="play-card-alone">' close='</p>' -%}
 {%- assign fc_html = fs_out -%}
 
 {%- comment -%} The legacy iframe frame has height 0 in an inline style {%- endcomment -%}
@@ -75,6 +77,9 @@ The article page itself is unchanged. Result in fc_html.
       {%- else -%}
         {%- assign fc_text = fc_label -%}
         {%- assign fc_alt = 'Video: ' | append: fc_label | replace: '"', '&quot;' -%}
+        {%- comment -%} A folder is a page of its own (play-card.html), not a film file {%- endcomment -%}
+        {%- assign fc_last = fc_link | slice: -1 -%}
+        {%- if fc_last == '/' -%}{%- assign fc_alt = fc_label | replace: '"', '&quot;' -%}{%- endif -%}
       {%- endif -%}
       {%- if fc_poster != '' -%}<p><a href="{{ fc_link }}"><img src="{{ fc_poster }}" alt="{{ fc_alt }}"></a></p>{%- endif -%}
       <p><a href="{{ fc_link }}">▶ {{ fc_text }}</a></p>
