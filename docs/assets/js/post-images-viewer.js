@@ -188,14 +188,25 @@
   // and the reader stays in the article. The entry holds two numbers: the image that opened the
   // viewer, where focus returns, and the image shown, which Forward opens again.
   let back, lost, leaving = false;
-  const mark = (how, pair) => history[how]({ ...history.state, postImageViewer: pair }, '');
+  // Before the entry is added, the one it is added to stops restoring its scroll position. The
+  // browser otherwise scrolls to where the image was opened, or to the address's fragment, when
+  // the reader steps back out, although nothing has moved. The viewer's own entry keeps
+  // restoring, so a reload with an image open comes back to the same place.
+  const mark = (how, pair) => {
+    if (how === 'pushState') history.scrollRestoration = 'manual';
+    history[how]({ ...history.state, postImageViewer: pair }, '');
+    if (how === 'pushState') history.scrollRestoration = 'auto';
+  };
   function entry() {
     const at = history.state?.postImageViewer;
     return Array.isArray(at) && at.length === 2 && at.every(n => Number.isInteger(n) && images[n]) ? at : null;
   }
-  function settle(at) {
-    if (at.focus?.isConnected && at.focus !== document.body) at.focus.focus({ preventScroll: true });
+  function refocus(target) {
+    if (target?.isConnected && target !== document.body) target.focus({ preventScroll: true });
     else document.activeElement?.blur(); // nothing had focus, and the browser may have given it to a heading
+  }
+  function settle(at) {
+    refocus(at.focus);
     window.scrollTo({ left: at.x, top: at.y, behavior: 'instant' });
   }
   // The Back of a close never arrived: a frame in the page (a film, a player) had added a step
@@ -228,16 +239,22 @@
       if (dialog.open) dialog.close();
       cleanup(true);
     }
-    // When the address has a fragment, the browser goes on to that heading and focuses it
-    // after this event, also on a step between two entries of the same address. Those are
-    // always the viewer's own (also one that a reload or a late Back left behind), so such a
-    // step never moves the reader: what holds now is put back in the next frame. Now, not when
-    // the viewer closed, since the reader may have scrolled on while the Back was on its way.
+    // Two entries with one address are always the viewer's own, also one that a reload or a late
+    // Back left behind, and a step between them never moves the reader. The entry stepped back
+    // to does not restore its scroll (see mark), so only focus needs care: with a fragment in
+    // the address the browser gives it to that heading after this event. It goes back in the
+    // next frame, and the entry restores its scroll again from then on, for a return from
+    // another page. An entry entered again by Forward was left restoring: there the browser
+    // also scrolls, and what holds now is put back whole.
     if (!same) return;
+    const manual = history.scrollRestoration === 'manual';
     const now = { focus: document.activeElement, x: scrollX, y: scrollY };
     requestAnimationFrame(() => {
       if (opener) window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
-      else settle(now);
+      else if (manual) {
+        refocus(now.focus);
+        history.scrollRestoration = 'auto';
+      } else settle(now);
     });
   });
   // Loaded anew on the viewer's entry (a reload): the viewer is closed, so the entry becomes an

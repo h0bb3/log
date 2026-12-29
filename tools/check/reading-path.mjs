@@ -589,7 +589,13 @@ try {
       assert.equal(now.entry, null, `${name}: no viewer entry after a reload`);
       assert.equal(now.path, article.path, `${name}: a reload stays in the article`);
       // The price of not stepping back during the load: one Back that changes nothing, then out.
-      const reloaded = (await settled()).y;
+      // The browser restores the place smoothly after a reload: wait until the page stands still.
+      let reloaded = -1;
+      for (let last = -2; last !== reloaded;) {
+        last = reloaded;
+        await sleep(300);
+        reloaded = await page.evaluate(() => Math.round(scrollY));
+      }
       await page.goBack();
       now = await settled();
       assert.equal(now.path, article.path, `${name}: the first Back after a reload stays on the article`);
