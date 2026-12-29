@@ -1,5 +1,5 @@
 {
-  "commit": "5217162c5d06dafa45f060157838a62c1972558c",
+  "commit": "fa6ba76f91c5dd0f60200a6bf87d80468c062aaa",
   "base": "http://127.0.0.1:18792/log/",
   "profile": {
     "viewport": "390x844",
@@ -30,9 +30,10 @@
           "youtubeRequests": 0
         },
         "cards-visible": {
-          "baselineBytes": 814927,
-          "budgetBytes": 831226,
+          "baselineBytes": 936076,
+          "budgetBytes": 954798,
           "media": [
+            "/log/assets/img/projects/armada-1280.webp",
             "/log/assets/img/projects/armada-fleet-1280.webp",
             "/log/assets/img/projects/avatar-studio-1280.webp",
             "/log/assets/img/projects/butterfly-hero-1440.webp",
@@ -40,7 +41,8 @@
             "/log/assets/img/projects/dust-art-1672.webp",
             "/log/assets/img/projects/image-forge-demo-1280.webp",
             "/log/assets/img/projects/noatun-whale-1280.webp",
-            "/log/assets/img/projects/twtpb-1280.webp"
+            "/log/assets/img/projects/twtpb-1280.webp",
+            "/log/assets/img/projects/wreckwright-break-1280.webp"
           ],
           "dynamicMedia": {
             "selector": ".latest img",
