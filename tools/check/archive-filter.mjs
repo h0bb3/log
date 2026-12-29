@@ -84,7 +84,7 @@ async function checkLayout(page, label) {
     const root = document.documentElement;
     const problems = [];
     if (root.scrollWidth > root.clientWidth) problems.push('horizontal overflow');
-    for (const el of document.querySelectorAll('.archive-filter *, .years a, #archive .list a')) {
+    for (const el of document.querySelectorAll('.archive-filter *, .years a, .series a, #archive .list a')) {
       const box = el.getBoundingClientRect();
       if (box.left < -1 || box.right > root.clientWidth + 1) problems.push('clipped ' + el.outerHTML);
     }

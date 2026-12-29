@@ -373,6 +373,8 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .thumb span { font: 800 3rem/1 var(--mono); color: #fff9; letter-spacing: -.06em; }
 .card-body { padding: 1.05rem 1.25rem 1.25rem; }
 .card time { font: .75rem var(--mono); color: var(--green); }
+.card .card-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .8rem; font: .75rem/1.5 var(--mono); letter-spacing: -.02em; }
+.card-meta time { line-height: inherit; }
 .card h3 { font: 700 1.08rem/1.3 var(--mono); letter-spacing: -.03em; margin: .4rem 0 .45rem; }
 .card p { margin: 0; font-size: .92rem; color: var(--muted); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
@@ -452,12 +454,15 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 }
 #archive .years { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: .5rem; margin-bottom: 1.3rem; }
 #archive .years:has(a[hidden]) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); }
-#archive .years a {
+.series { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .9rem; }
+.series span { margin-right: .5rem; font: 600 .85rem/1.5 var(--mono); }
+#archive :is(.years, .series) a {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem; min-height: 44px; padding: .4rem .5rem;
   font: 600 .85rem/1.5 var(--mono); color: var(--magenta); background: var(--card); border: 1px solid var(--line); border-radius: 5px; text-decoration: none;
 }
-#archive .years small { font-size: .75rem; font-weight: 400; color: var(--muted); }
-#archive .years a:hover { color: var(--cyan); border-color: var(--cyan); }
+#archive :is(.years, .series) small { font-size: .75rem; font-weight: 400; color: var(--muted); }
+#archive :is(.years, .series) a:hover { color: var(--cyan); border-color: var(--cyan); }
+#archive .series a { flex-wrap: nowrap; }
 #archive .year:has(:target) { animation: none; }
 #archive .year h3 { place-self: start; }
 

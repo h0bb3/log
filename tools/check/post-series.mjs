@@ -77,6 +77,67 @@ try {
   console.log('PASS 320px no-JS native details and following Next; unrelated article has no series');
   await page.close();
 
+  // Home: the archive's series links and the label on the recent cards (t1465).
+  const keys = { 'Iron Tide': 'iron-tide', 'Noatun Neural': 'noatun-neural', 'Building an AI Avatar': 'ai-avatar', 'Games inside Armada': 'armada-games' };
+  const labels = new Map(Object.entries(series).flatMap(([name, chain]) => chain.map((path, index) =>
+    [new URL(path, base).href, `${name}, part ${index + 1} of ${chain.length}`])));
+  for (const js of [true, false]) for (const [width, standard] of [[1440, 16], [1024, 16], [390, 16], [320, 16], [320, 32]]) {
+    const p = await browser.newPage();
+    const run = `home ${width}px ${standard * 100 / 16}% ${js ? 'JS' : 'no JS'}`;
+    await p.setJavaScriptEnabled(js);
+    await p.setViewport({ width, height: 844 });
+    await (await p.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard, fixed: standard === 32 ? 26 : 13 } });
+    await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await p.goto(base.href, { waitUntil: 'domcontentloaded' });
+    const links = await p.$$eval('#archive .series a', els => els.map(el => [el.textContent, el.ariaLabel, el.href]));
+    assert.deepEqual(links, Object.entries(series).map(([name, chain]) =>
+      [`${name} ${chain.length}`, `${name}, ${chain.length} parts`, new URL(`search.html?series=${keys[name]}`, base).href]), run);
+    const problems = await p.evaluate(() => {
+      const box = el => el.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const issues = [];
+      for (const el of document.querySelectorAll('.series a')) {
+        const link = box(el), count = box(el.querySelector('small'));
+        if (link.height < 44 || link.left < 0 || link.right > width || el.scrollWidth > el.clientWidth) issues.push(`link ${el.textContent}`);
+        const text = document.createRange();
+        text.selectNodeContents(el.firstChild);
+        const name = box(text);
+        if (count.left < name.right || count.bottom < name.top || count.top > name.bottom) issues.push(`count not beside ${el.textContent}`);
+      }
+      for (const card of document.querySelectorAll('.latest .card')) {
+        const body = box(card.querySelector('.card-body')), date = box(card.querySelector('time')), title = box(card.querySelector('h3'));
+        const label = card.querySelector('.card-meta span');
+        // The date starts every card at the same place, with or without a label.
+        const place = [date.left - body.left, date.top - body.top].map(Math.round).join();
+        const first = document.querySelector('.latest .card'), at = [box(first.querySelector('time')), box(first.querySelector('.card-body'))];
+        if (place !== [at[0].left - at[1].left, at[0].top - at[1].top].map(Math.round).join()) issues.push(`date moved to ${place}`);
+        if (label && (box(label).right > body.right || box(label).bottom > title.top)) issues.push(`label ${label.textContent}`);
+      }
+      return issues;
+    });
+    assert.deepEqual(problems, [], run);
+    const cards = await p.$$eval('.latest .card', els => els.map(el => [el.href, el.querySelector('.card-meta span')?.textContent ?? '']));
+    assert.equal(cards.length, 3);
+    for (const [url, label] of cards) assert.equal(label, labels.get(url) ?? '', `${run}: ${url}`);
+    await p.close();
+  }
+  console.log('PASS home: four series links and card labels, 320-1440px and 200% text, with and without JavaScript');
+  for (const [name, chain] of Object.entries(series)) {
+    const p = await browser.newPage();
+    await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await p.goto(base.href, { waitUntil: 'load' });
+    const link = `.series a[href$="series=${keys[name]}"]`;
+    await p.$eval(link, el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+    await Promise.all([p.waitForNavigation(), p.tap(link)]);
+    await p.waitForSelector('#search-results li');
+    assert.equal(await p.$eval('#search-series', el => el.value), keys[name]);
+    const results = await p.$$eval('#search-results h2 a', els => els.map(el => el.href));
+    assert.deepEqual(results, chain.map(path => new URL(path, base).href), `${name}: reading order in search`);
+    await p.close();
+  }
+  console.log('PASS home: every series link opens its parts in reading order in search');
+
   // .series-links and .pager stack by text size (35rem = 560px at 100% text, t894).
   for (const [name, path, selector] of [
     ['series-links', chain[6], '.series-links'],

@@ -1,0 +1,15 @@
+{%- comment -%}
+Sets series_parts to the published, nonfuture posts of the series include.key in reading
+order: full publication date, then URL. Shared by the article's series box and the home page.
+{%- endcomment -%}
+{%- assign series_candidates = site.posts | where: 'series', include.key | where_exp: 'part', 'part.published != false' | where_exp: 'part', 'part.date <= site.time' | where_exp: 'part', "part.path contains '_posts/'" | sort: 'date' -%}
+{%- assign series_parts = '' | split: '' -%}
+{%- assign series_group_date = nil -%}
+{%- comment -%}Sort equal dates by URL explicitly; do not rely on sort stability.{%- endcomment -%}
+{%- for part in series_candidates -%}
+  {%- unless part.date == series_group_date -%}
+    {%- assign same_date = series_candidates | where_exp: 'candidate', 'candidate.date == part.date' | sort: 'url' -%}
+    {%- assign series_parts = series_parts | concat: same_date -%}
+    {%- assign series_group_date = part.date -%}
+  {%- endunless -%}
+{%- endfor -%}

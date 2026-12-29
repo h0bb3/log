@@ -8,17 +8,7 @@ global pager can omit links that the series already offers.
 {%- if page.series -%}
   {%- assign series_config = site.data.series[page.series] -%}
   {%- if series_config.name -%}
-    {%- assign series_candidates = site.posts | where: 'series', page.series | where_exp: 'part', 'part.published != false' | where_exp: 'part', 'part.date <= site.time' | where_exp: 'part', "part.path contains '_posts/'" | sort: 'date' -%}
-    {%- assign series_parts = '' | split: '' -%}
-    {%- assign series_group_date = nil -%}
-    {%- comment -%}Sort equal dates by URL explicitly; do not rely on sort stability.{%- endcomment -%}
-    {%- for part in series_candidates -%}
-      {%- unless part.date == series_group_date -%}
-        {%- assign same_date = series_candidates | where_exp: 'candidate', 'candidate.date == part.date' | sort: 'url' -%}
-        {%- assign series_parts = series_parts | concat: same_date -%}
-        {%- assign series_group_date = part.date -%}
-      {%- endunless -%}
-    {%- endfor -%}
+    {%- include series-parts.html key=page.series -%}
     {%- assign series_index = nil -%}
     {%- for part in series_parts -%}
       {%- if part.url == page.url -%}{%- assign series_index = forloop.index0 -%}{%- endif -%}

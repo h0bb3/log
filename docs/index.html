@@ -35,7 +35,15 @@ description: Mostly rants on software development and coding, you have been warn
     <a class="card reveal" href="{{ post.url | relative_url }}">
       <div class="thumb">{% if card_image != '' %}<img src="{{ card_image | escape }}" alt="" loading="lazy" decoding="async">{% else %}<span>h0</span>{% endif %}</div>
       <div class="card-body">
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
+        <p class="card-meta"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
+        {%- assign series_name = site.data.series[post.series].name -%}
+        {%- if series_name -%}
+          {%- include series-parts.html key=post.series -%}
+          {%- for part in series_parts -%}
+            {%- if part.url == post.url %} <span>{{ series_name | escape }}, part {{ forloop.index }} of {{ series_parts.size }}</span>{% endif -%}
+          {%- endfor -%}
+        {%- endif -%}
+        </p>
         <h3>{{ post.title }}</h3>
         <p>{{ post.description | default: post.excerpt | strip_html | normalize_whitespace | truncatewords: 40 }}</p>
       </div>
@@ -58,6 +66,23 @@ description: Mostly rants on software development and coding, you have been warn
     </div>
   </div>
   <div class="archive">
+  {%- capture series_links -%}
+  {%- for s in site.data.series -%}
+    {%- if s[1].name -%}
+      {%- assign series_key = s[0] -%}
+      {%- include series-parts.html key=series_key -%}
+      {%- if series_parts.size > 0 %}
+    <a href="{{ '/search.html' | relative_url }}?series={{ s[0] | url_encode }}" aria-label="{{ s[1].name | escape }}, {{ series_parts.size }} part{% unless series_parts.size == 1 %}s{% endunless %}">{{ s[1].name | escape }} <small>{{ series_parts.size }}</small></a>
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+  {%- if series_links != '' %}
+  <nav class="series" aria-labelledby="archive-series">
+    <span id="archive-series">Series</span>
+    {{- series_links }}
+  </nav>
+  {%- endif -%}
   {%- assign years = site.posts | group_by_exp: "p", "p.date | date: '%Y'" -%}
   {%- if years.size > 0 -%}
   <div class="archive-filter">

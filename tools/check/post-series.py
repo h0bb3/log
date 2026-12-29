@@ -29,6 +29,29 @@ class Series(HTMLParser):
     def handle_data(self, text):
         if self.active: self.text += text
 
+class Home(HTMLParser):
+    """Series links in the archive and the meta line of each recent card."""
+    def __init__(self):
+        super().__init__()
+        self.nav = False
+        self.series = []
+        self.meta = []
+        self.into = None
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'nav': self.nav = attrs.get('class') == 'series'
+        if tag == 'a' and self.nav:
+            self.series.append([attrs['href'], attrs['aria-label'], ''])
+            self.into = self.series[-1]
+        if tag == 'p' and attrs.get('class') == 'card-meta':
+            self.meta.append([''])
+            self.into = self.meta[-1]
+    def handle_endtag(self, tag):
+        if tag == 'nav': self.nav = False
+        if tag in ('a', 'p'): self.into = None
+    def handle_data(self, text):
+        if self.into: self.into[-1] += text
+
 cases = [
     ('2020-01-01-first', {'series': 'sample', 'date': '2020-01-01 00:00:00 +0000'}),
     ('2020-01-01-unrelated', {'date': '2020-01-01 12:00:00 +0000'}),
@@ -54,8 +77,9 @@ with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
     for folder in ['_includes', '_layouts']:
         shutil.copytree(repo / 'docs' / folder, source / folder)
     (source / '_data').mkdir()
-    (source / '_data/series.yml').write_text('sample:\n  name: "Sample & series"\nother:\n  name: Other\nsingle:\n  name: Singleton\n')
+    (source / '_data/series.yml').write_text('sample:\n  name: "Sample & series"\nother:\n  name: Other\nsingle:\n  name: Singleton\nnone:\n  name: No posts yet\n')
     (source / '_config.yml').write_text('url: https://h0bb3.github.io\nbaseurl: /log\ntitle: Fixture\n')
+    shutil.copy(repo / 'docs/index.html', source)
     (source / '_posts').mkdir()
     (source / '_drafts').mkdir()
     for name, metadata in cases:
@@ -83,4 +107,13 @@ with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
             page = Series(); page.feed((output / name).read_text()); assert not page.present
         page = Series(); page.feed((output / '2020/01/04/single.html').read_text())
         assert page.present and page.details == 0 and not page.links and 'Part 1 of 1' in page.text
+        # The home page counts the same parts, also in a preview with drafts and future posts.
+        home = Home(); home.feed((output / 'index.html').read_text())
+        assert home.series == [
+            ['/log/search.html?series=sample', 'Sample & series, 4 parts', 'Sample & series 4'],
+            ['/log/search.html?series=other', 'Other, 2 parts', 'Other 2'],
+            ['/log/search.html?series=single', 'Singleton, 1 part', 'Singleton 1'],
+        ], home.series
+        labels = [text.strip().partition(' 20')[2][3:] for text, in home.meta]
+        assert labels == (['', '', ''] if flags else ['', '', 'Singleton, part 1 of 1']), home.meta
         print('PASS: chronological chains of two interleaved series, URL ties, unrelated post, singleton, missing/unknown/empty series, baseurl, links; ' + ('draft/future/unpublished preview' if flags else 'normal publication'))
