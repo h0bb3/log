@@ -48,6 +48,28 @@ on its own port and runs the browser suites. Logs, counts and screenshots go to
 - `tools/check/browser.sh wasm-demos` checks all four demos against the built
   `/log/assets/wasm-demos/`.
 
+### WebKit and Firefox
+
+The optional reader check uses the same Ruby and Node setup. Install the two
+browsers once using the Playwright version locked in this repository. On Linux
+the browsers also need their runtime libraries and H.264 playback support.
+
+```sh
+tools/check/node_modules/.bin/playwright-core install webkit firefox
+```
+
+Build and run all four reader checks locally with one command.
+
+```sh
+tools/check/browser.sh reading-engines
+```
+
+To test an existing deployment, include the trailing slash.
+
+```sh
+node tools/check/reading-engines.mjs https://h0bb3.github.io/log/
+```
+
 See [AGENTS.md](AGENTS.md) for individual browser checks and `CLIFFWING_CHROMIUM`.
 The Actions **Site checks** job runs the build, link and fixture checks on pushes
 and pull requests without a browser or GPU.

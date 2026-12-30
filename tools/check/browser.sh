@@ -6,7 +6,7 @@
 # Suites: search (with tags, archive-filter and quick-jump) post-code (with post-anchors and post-copy-link)
 # post-images-viewer (with post-image-copies, post-previews, project-images, play-card and media-budget) post-toc (with reading-path and reading-details) post-series (with
 # read-next) post-print comments not-found a11y comparisons wasm-demos, plus selftest-fail
-# (a deliberately failing fixture, never in the default list).
+# (a deliberately failing fixture) and reading-engines (Playwright), both opt-in.
 # Needs the locked Ruby bundle (README), Node 22.12+ with
 # `npm ci --prefix tools/check`, Python 3 with PyMuPDF for post-print, and
 # Chromium at $CLIFFWING_CHROMIUM (default /usr/bin/chromium).
@@ -114,6 +114,7 @@ run() {
       TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" &&
       READING_PATH_SCREENSHOT_DIR="$out/reading-path" node_suite reading-path.mjs "$base" &&
       READING_DETAILS_SCREENSHOT_DIR="$out/reading-details" node_suite reading-details.mjs "$base" ;;
+    reading-engines) node_suite reading-engines.mjs "$base" ;;
     reading-path) READING_PATH_SCREENSHOT_DIR="$out" node_suite reading-path.mjs "$base" ;;
     reading-details) READING_DETAILS_SCREENSHOT_DIR="$out" node_suite reading-details.mjs "$base" ;;
     post-series)  # also Read next: both are the article footer's navigation

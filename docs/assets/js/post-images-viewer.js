@@ -235,13 +235,24 @@
     current = history.state;
   }
   window.addEventListener('hashchange', () => { current = history.state; });
+  // With a fragment, WebKit can focus the heading and Firefox can blur the
+  // reader's link before popstate. The new state is already visible at blur.
+  let displaced;
+  document.addEventListener('focusout', event => {
+    if (dialog.open || displaced) return;
+    const dest = history.state;
+    if ((current?.[UNDER] != null && current[UNDER] === dest?.[OF]) ||
+        (current?.[OF] != null && current[OF] === dest?.[UNDER])) displaced = event.target;
+  });
   window.addEventListener('popstate', () => {
+    const focus = displaced;
+    displaced = null;
     const at = entry(), left = leaving, from = current;
     current = history.state;
     leaving = false;
     clearTimeout(lost);
     if (at) {
-      if (!dialog.open) open(at[0], at[1]); // Forward, back into it
+      if (!dialog.open) open(at[0], at[1], focus); // Forward, back into it
       else if (index !== at[1]) select(at[1]);
     } else if (left && dialog.open) {
       // Opened again while its own Back was on the way: the viewer stays and gets a new entry.
@@ -252,7 +263,11 @@
     }
     if (opener) {
       // Entered by Forward: the browser may go to the address's fragment behind the viewer.
-      requestAnimationFrame(() => { if (opener) window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' }); });
+      // WebKit can start the fragment scroll after the first frame.
+      const keepPlace = () => {
+        if (opener) window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
+      };
+      requestAnimationFrame(() => { keepPlace(); requestAnimationFrame(keepPlace); });
       return;
     }
     // Out of the viewer's entry, to the one under it. That one does not restore its scroll, so
@@ -266,6 +281,7 @@
     const under = history.state?.[UNDER];
     const own = under != null && (from?.[OF] === under || from?.[SPENT] === under);
     if (!own && !manual) return;
+    if (own && left && focus) refocus(focus);
     const now = { focus: document.activeElement, x: scrollX, y: scrollY };
     requestAnimationFrame(() => {
       if (opener) return;
@@ -400,14 +416,14 @@
     else updatePanState();
   });
 
-  function open(start, show) {
+  function open(start, show, focus) {
     if (dialog.open) return;
     // No entry while the Back of the last close is on the way: popstate adds it.
     if (show === undefined && !leaving) mark('pushState', [start, start]);
     opener = images[start];
     // Entered again by Forward, the reader may be elsewhere in the article by now: focus returns
     // to where it was, not to an image screens away.
-    back = show === undefined ? opener : document.activeElement;
+    back = show === undefined ? opener : focus ?? document.activeElement;
     savedScroll = { x: scrollX, y: scrollY };
     savedOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
