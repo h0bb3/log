@@ -39,7 +39,7 @@
   .prose p:has(> img) > em, .prose .cmp figcaption { padding-inline: 0; font-size: 9pt; }
   .prose .cmp-stage { display: flex; flex-direction: column; position: static; overflow: visible; background: transparent; border-radius: 0; }
   .prose .cmp-stage img { position: static !important; inset: auto; width: auto !important; height: auto !important; max-height: 85mm; clip-path: none !important; }
-  .cmp-tag { position: static; max-width: none; white-space: normal; overflow: visible; text-overflow: clip; background: #fff; color: #111; border: 0 !important; border-radius: 0; padding: .4em 0; font-size: 9pt; backdrop-filter: none; }
+  .cmp-tag { position: static; display: block; -webkit-line-clamp: unset; box-shadow: none; max-width: none; white-space: normal; overflow: visible; text-overflow: clip; background: #fff; color: #111; border: 0 !important; border-radius: 0; padding: .4em 0; font-size: 9pt; backdrop-filter: none; }
   .cmp-tag.left { order: 0; }
   .cmp-before { order: 1; }
   .cmp-tag.right { order: 2; }

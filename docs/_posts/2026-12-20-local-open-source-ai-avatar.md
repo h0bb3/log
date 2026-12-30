@@ -37,14 +37,14 @@ The first design choice was resisting photorealism. I already had a stylized por
 - **SadTalker:** lower resolution, and its optional GFPGAN face enhancer pushes paintings toward blurry photography.
 - **Hallo 2/3 & EchoMimic V3:** full-frame video diffusion estimated at hours per video minute on local hardware.
 - **MuseTalk:** pulls in `mmcv` / `mmpose` dependencies that complicate local ROCm builds.
-- **FLOAT:** carries a non-commercial, no-derivatives licence (`CC BY-NC-ND 4.0`).
+- **FLOAT:** carries a non-commercial, no-derivatives licence (CC BY-NC-ND 4.0).
 
 That left two real contenders to benchmark head-to-head: **Ditto alone**, and **Ditto followed by LatentSync 1.6** for lower-face diffusion repainting.
 
 ![Zoomed comparison at 2.40 seconds showing Ditto alone with crisp oil brushwork on the left versus Ditto plus LatentSync 1.6 with a blurred chin and dark mouth cavity on the right](/log/assets/img/avatar-ditto-vs-latentsync.jpg){: {% include image-sources.html path="/assets/img/avatar-ditto-vs-latentsync" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *Frame-for-frame at 2.40 s. Ditto alone kept the painted chin and lip contours crisp; LatentSync softened the yellow teeth at an extra 46 minutes per video minute while blurring the chin and darkening the mouth interior.*
 
-Ditto warps the source painting in LivePortrait motion space rather than repainting the canvas. It peaked at **1.48–1.49 GB VRAM** (`6.4–7.1 min/min`) on the laptop's RTX 4050, and averaged **~9.9 min/min** (7.2–8.2 GB peak) on the shared AMD box. LatentSync added **+46 min/min** and ~18 GB of GPU memory just to soften the brushwork. An independent Codex review compared both renders frame by frame and picked Ditto alone without hesitation.
+Ditto warps the source painting in LivePortrait motion space rather than repainting the canvas. It peaked at **1.48–1.49 GB VRAM** (6.4–7.1 min/min) on the laptop's RTX 4050, and averaged **~9.9 min/min** (7.2–8.2 GB peak) on the shared AMD box. LatentSync added **+46 min/min** and ~18 GB of GPU memory just to soften the brushwork. An independent Codex review compared both renders frame by frame and picked Ditto alone without hesitation.
 
 ### Three virtual environments on AMD ROCm 7.2
 
@@ -69,13 +69,13 @@ First, I recorded 63 seconds of relaxed English speech in a quiet room on my pho
 
 Once the English clone was working, we removed Swedish mode and the Nordic reference file, translated the remaining documentation to English, and wrote English-only into `AGENTS.md` as a permanent rule so every future agent sees it at startup.
 
-Out of the box, Chatterbox's default `0.50 / 0.50` settings sounded slightly rushed and drifted from my cadence. Sweeping the weights landed on **`cfg_weight=0.65`, `exaggeration=0.40`, `seed=3`**, with 12 ms edge micro-fades between sentences and a small pronunciation lexicon (`VR -> vee-are`, `FFmpeg -> eff-eff-em-peg`, `MediaPipe -> media pipe`, `MuseTalk -> muse talk`).
+Out of the box, Chatterbox's default 0.50 / 0.50 settings sounded slightly rushed and drifted from my cadence. Sweeping the weights landed on **`cfg_weight=0.65`, `exaggeration=0.40`, `seed=3`**, with 12 ms edge micro-fades between sentences and a small pronunciation lexicon (`VR -> vee-are`, `FFmpeg -> eff-eff-em-peg`, `MediaPipe -> media pipe`, `MuseTalk -> muse talk`).
 
 ## When Chatterbox hallucinated a movie-trailer bass horn
 
 Even with convincing voice likeness, neural TTS has a sneaky failure mode: trailing hallucinations.
 
-At first, we verified every generated sentence with Whisper `large-v3-turbo` using plain word error rate (WER). That caught garbled takes, yet short extra words tacked onto the end — `"Walking."`, `"Um"`, `"Apps"`, `"Wave"` — only moved WER on a 15-word sentence by `1/15 = 6.7%`, slipping right underneath a 14% cutoff. Adding a trailing-token guard caught those filler words.
+At first, we verified every generated sentence with Whisper `large-v3-turbo` using plain word error rate (WER). That caught garbled takes, yet short extra words tacked onto the end — "Walking.", "Um", "Apps", "Wave" — only moved WER on a 15-word sentence by 1/15 = 6.7%, slipping right underneath a 14% cutoff. Adding a trailing-token guard caught those filler words.
 
 We thought audio was solved until I watched an earlier cut of our Dust Protocol documentary and noticed something bizarre at 04:40. Right after the sentence *"Why did that happen?"*, there was a quiet gap — and then a dramatic, rising tonal swell that sounded like a movie-trailer bass horn. In another chapter, Chatterbox invented a synth chime.
 
@@ -84,8 +84,8 @@ We thought audio was solved until I watched an earlier cut of our Dust Protocol 
 
 Plain transcription cannot catch non-speech audio. The real fix was switching Whisper to **`word_timestamps=True`** so it estimates when every word ends, and checking the raw audio energy after `last_word.end`:
 
-1. Score each take for WER, trailing filler/extra tokens (`+0.60`), and non-speech bursts inside &gt;0.60 s mid-sentence pauses (`+0.80`), retrying up to five seeds (`3..7`).
-2. **Conditional tail trim:** if absolute peak exceeds `0.025` past `last_word.end + 140 ms`, or more than 350 ms of audio remains after `last_word.end`, slice cleanly at `last_word.end + 160 ms` with a 35 ms raised-cosine fade.
+1. Score each take for WER, trailing filler/extra tokens (+0.60), and non-speech bursts inside &gt;0.60 s mid-sentence pauses (+0.80), retrying up to five seeds (3 to 7).
+2. **Conditional tail trim:** if absolute peak exceeds 0.025 past `last_word.end + 140 ms`, or more than 350 ms of audio remains after `last_word.end`, slice cleanly at `last_word.end + 160 ms` with a 35 ms raised-cosine fade.
 3. **Opening lead-in pads:** insert 0.65 s of silence before Chapter 1 (0.30 s before later chapters) so opening fade-ins never clip the first syllable.
 4. **Always listen by ear.** Automated ASR still misses subtle mispronunciations (like `MediaPipe` coming out as *"Medi-appa-pipe"* or `Putting` sounding like *"Gooding"*). Auditing newly generated takes by ear before spending GPU hours on animation caught every remaining pronunciation slip.
 
@@ -96,10 +96,10 @@ Once the audio was under control, the visual flaw in raw Ditto stood out immedia
 ![Before and after zoomed mouth frames at 1.53s, 2.23s, 2.40s and 11.00s showing raw Ditto amber lower teeth on top and clean warm ivory teeth after mouth_fix.py on the bottom](/log/assets/img/avatar-mouth-fix.jpg){: {% include image-sources.html path="/assets/img/avatar-mouth-fix" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *Top row: raw Ditto open vowels. Bottom row: after `narrator/mouth_fix.py` — local CIE Lab refinement inside a feathered inner-mouth mask, without a second diffusion pass.*
 
-Instead of paying LatentSync's `+46 min/min` to repaint the entire lower face, we wrote **245 lines of CPU Python in `narrator/mouth_fix.py`**:
+Instead of paying LatentSync's +46 min/min to repaint the entire lower face, we wrote **245 lines of CPU Python in `narrator/mouth_fix.py`**:
 
 - MediaPipe's face landmarker tracks the 20-point inner lip contour on every frame with exponential smoothing (`alpha = 0.72`) so the mask edges never flicker.
-- An open-mouth aspect-ratio gate (`>= 0.08`) leaves closed frames untouched.
+- An open-mouth aspect-ratio gate (0.08 or more) leaves closed frames untouched.
 - Strictly inside the eroded, Gaussian-feathered inner-mouth mask, the script converts pixels to CIE Lab, pulls yellowed `b*` pixels toward warm painterly ivory, gently deepens the oral cavity, and applies light bilateral smoothing.
 - Runtime: **~7 seconds on a 24-second clip** and **~35–40 seconds per 90-second chapter** on CPU, leaving the surrounding oil painting intact.
 

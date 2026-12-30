@@ -99,11 +99,17 @@
 .cmp-knob:focus-visible { outline: 2px solid #9ece6a; outline-offset: 3px; }
 .cmp-tag {
   position: absolute; top: .75rem; z-index: 2; pointer-events: none;
-  padding: .28rem .62rem; border-radius: 6px;
+  /* The room below the text is a transparent border and the hairline a shadow: lines after the second are clipped at the
+     padding edge, and with bottom padding the tops of a third line showed in it. */
+  padding: .28rem .62rem 0; border: 0 solid transparent; border-bottom-width: .28rem; border-radius: 6px;
   font: 600 .74rem/1.2 var(--mono); letter-spacing: .01em; color: #f1f5f9;
-  background: #16161ec8; border: 1px solid #ffffff26;
+  background: #16161ec8; box-shadow: 0 0 0 1px #ffffff26;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  text-shadow: 0 1px 4px #000a; max-width: 46%; overflow-wrap: anywhere; /* a long label takes a second line; cut short it lost its point (t1509) */
+  text-shadow: 0 1px 4px #000a;
+  /* A long label takes a second line; cut after one it lost its point (t1509). Never more than two: with large text
+     six lines covered the picture and ran out of it. Each stops .85rem short of the middle, clear of the other and of the divider. */
+  max-width: calc(50% - 1.6rem); overflow-wrap: anywhere; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .cmp-tag.left { left: .75rem; border-left: 3px solid #f7768e; }
 .cmp-tag.right { right: .75rem; border-right: 3px solid #7dcfff; }
@@ -115,6 +121,6 @@
   .cmp-hint { display: none; }
   .prose .cmp-tabs button { padding: .26rem .5rem; font-size: .71rem; }
   .cmp-bar:has(.cmp-tabs[data-side="right"]) .cmp-lbl { min-width: 2.9rem; font-size: .72rem; }
-  .cmp-tag { font-size: .66rem; padding: .22rem .48rem; top: .5rem; }
+  .cmp-tag { font-size: .66rem; padding: .22rem .48rem 0; border-bottom-width: .22rem; top: .5rem; }
   .cmp-knob { width: 36px; height: 36px; }
 }

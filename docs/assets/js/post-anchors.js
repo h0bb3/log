@@ -18,7 +18,8 @@
   };
 
   // Clean article URL (no #fragment or ?query) copied from .post-head .meta (t1284).
-  // The layout renders the button disabled; without this script it stays hidden (CSS).
+  // The layout renders the button disabled. CSS hides it when no script runs at all, and it stays disabled
+  // when only this script fails to arrive.
   const meta = article.querySelector('.post-head .meta');
   const button = meta?.querySelector('.post-copy-link');
   if (button && !button.dataset.bound) {

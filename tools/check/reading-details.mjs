@@ -1,8 +1,8 @@
 // Browser checks for the smaller things a reader met (t1509): nothing in an article moves when its
 // scripts arrive, the date line never starts a row with a loose dot, Read next says which series a
 // post belongs to and shows its whole picture, no project text ends mid-sentence, a two-part series
-// has no list of its two parts, code words that break are closed on both lines, and the header
-// links, the tags and the choices of a comparison are taller under a finger.
+// has no list of its two parts, code words stay inside their column and plain measurements are no
+// code, and the header links, the tags and the choices of a comparison are taller under a finger.
 //
 //   node tools/check/reading-details.mjs [base-URL]
 //   READING_DETAILS_SCREENSHOT_DIR   optional directory for screenshots
@@ -229,10 +229,14 @@ try {
   console.log('PASS Read next: cards carry the series and part of their post, and pictures keep 16:9 on a phone too');
 
   // 6. Project tiles: no text is cut, the small tiles show the short text and the others the full one.
-  for (const [width, percent, touch] of [[390, 100, true], [320, 200, true], [768, 100, true], [1001, 100, false], [1100, 100, false], [1440, 100, false], [2400, 100, false]]) {
+  // wider: the text as a wider system font sets it. CI and readers have other fonts than this machine, and
+  // Adwaita Sans and Noto Sans gave the short texts a third line. Nothing may be cut then either.
+  for (const [width, percent, touch, wider] of [[390, 100, true], [320, 200, true], [768, 100, true], [1001, 100, false], [1100, 100, false], [1440, 100, false], [2400, 100, false],
+    [768, 100, true, true], [1001, 100, false, true], [1024, 100, false, true], [1440, 100, false, true]]) {
     const { page } = await setupPage({ width, height: 900, touch });
     await textSize(page, percent);
     await page.goto(at(''), { waitUntil: 'networkidle2' });
+    if (wider) await page.addStyleTag({ content: '.tile .blurb { letter-spacing: .06em; }' });
     await page.$eval('#projects', el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await shot(page, `tiles-${width}-${percent}`);
     const tiles = await page.$$eval('.bento .tile', els => els.map(tile => {
@@ -253,7 +257,7 @@ try {
       // One column, and the wide tiles of the other layouts, have the full text.
       const small = tile.which !== 'only' && tile.width < widest * .7 && !(i === 0);
       if (tile.which !== 'only') assert.equal(tile.which, small ? 'blurb-short' : 'blurb-full', `${width}px: ${tile.name} (${tile.width} px of ${widest})`);
-      if (small && percent === 100) assert(tile.lines <= 2, `${width}px: the short text of ${tile.name} takes ${tile.lines} lines`);
+      if (small && percent === 100 && !wider) assert(tile.lines <= 2, `${width}px: the short text of ${tile.name} takes ${tile.lines} lines`);
     }
     if (width === 390) {
       assert(tiles.every(tile => tile.which !== 'blurb-short'), 'a phone shows a short text');
@@ -264,7 +268,7 @@ try {
     assert(overflow <= 0, `${width}px ${percent}%: the home page is ${overflow} px too wide`);
     await page.close();
   }
-  console.log('PASS project tiles: every text is whole at 320 to 2400 px; small tiles show the short one in two lines, a phone the full one');
+  console.log('PASS project tiles: every text is whole at 320 to 2400 px, also in a wider font; small tiles show the short one in two lines, a phone the full one');
 
   // 7. A series of two parts has its other part as a link and no list; a longer one keeps the list.
   {
@@ -297,13 +301,17 @@ try {
         const over = Math.max(...[...el.getClientRects()].map(rect => rect.right)) - right;
         if (over > 0.5) out.push(`${el.textContent} by ${over.toFixed(1)}px`);
       }
-      return { count: all.length, broken: all.filter(el => el.getClientRects().length > 1).length, out };
+      // A plain measurement (40 ms, +46 min/min, 1/15 = 6.7%) or a quoted word is ordinary text, not code.
+      const plain = all.map(el => el.textContent).filter(text =>
+        /^[+\-−~<>=≥≤]*\s*[\d.,–\-\/ =%]+\s*(ms|s|min\/min|GB|MB|LUFS|dBTP|dBFS|LU|°|%|frames?)?$/.test(text) || /^["“].*["”]$/.test(text));
+      return { count: all.length, broken: all.filter(el => el.getClientRects().length > 1).length, out, plain };
     });
+    if (url === avatarURL) assert.deepEqual(code.plain, [], 'measurements and quoted words set as code');
     assert(code.count > 20 && code.broken > 0, `${url}: has code words, some on two lines`);
     assert.deepEqual(code.out, [], `${url}: code words inside their column`);
     await page.close();
   }
-  console.log('PASS inline code: a code word on two lines stays inside its text column');
+  console.log('PASS inline code: a code word on two lines stays inside its text column; measurements are ordinary text');
 
   // 9. Under a finger: the header's links, the tags and the choices of a comparison.
   {
@@ -357,7 +365,53 @@ try {
     }
     await page.close();
   }
-  console.log('PASS touch: header links, tags and comparison choices are taller under a finger; comparison labels are whole');
+  // With 200% text at 320 px the menu has two rows, and labels have little room on the picture.
+  {
+    const { page } = await setupPage({ width: 320 });
+    await textSize(page, 200);
+    await page.goto(at('tags.html'), { waitUntil: 'networkidle2' });
+    // Every point of a control in the menu belongs to that control: the theme button's target reached up into Tags.
+    const strays = await page.$$eval('.site-head nav a, .theme-toggle', els => els.filter(el => el.getClientRects().length).flatMap(el => {
+      const box = el.getBoundingClientRect();
+      const out = [];
+      for (const fx of [.1, .3, .5, .7, .9]) for (const fy of [.1, .3, .5, .7, .9]) {
+        const hit = document.elementFromPoint(box.left + box.width * fx, box.top + box.height * fy);
+        if (hit !== el && !el.contains(hit)) out.push(`${el.textContent.trim() || el.className} at ${fx},${fy} is ${hit?.className || hit?.tagName}`);
+      }
+      return out;
+    }));
+    assert.deepEqual(strays, [], 'a tap inside one control of the two-row menu lands on another');
+    const rows = await page.$$eval('.site-head nav a', els => new Set(els.filter(el => el.getClientRects().length).map(el => Math.round(el.getBoundingClientRect().top))).size);
+    assert.equal(rows, 2, 'the menu has two rows at 320 px with 200% text');
+
+    await page.goto(at('2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html'), { waitUntil: 'networkidle2' });
+    const figures = await page.$$eval('.cmp', els => els.length);
+    assert(figures >= 3);
+    let longest = 0;
+    for (let n = 0; n < figures; n++) {
+      await page.evaluate(n => document.querySelectorAll('.cmp')[n].scrollIntoView({ block: 'center', behavior: 'instant' }), n);
+      const labels = await page.evaluate(n => [...document.querySelectorAll('.cmp')[n].querySelectorAll('.cmp-tag')].map(tag => {
+        const box = tag.getBoundingClientRect(), stage = tag.parentElement.getBoundingClientRect(), style = getComputedStyle(tag);
+        const inner = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+        return { text: tag.textContent, left: box.left, right: box.right, lines: Math.round(inner / parseFloat(style.lineHeight)),
+          inside: box.top >= stage.top && box.bottom <= stage.bottom && box.left >= stage.left && box.right <= stage.right,
+          share: box.height / stage.height, middle: stage.left + stage.width / 2 };
+      }), n);
+      assert.equal(labels.length, 2, `comparison ${n + 1} has two labels`);
+      for (const label of labels) {
+        assert(label.inside, `comparison ${n + 1}: the label «${label.text}» runs out of the picture`);
+        assert(label.lines <= 2, `comparison ${n + 1}: the label «${label.text}» takes ${label.lines} lines`);
+        assert(label.share <= .5, `comparison ${n + 1}: the label «${label.text}» is ${Math.round(label.share * 100)}% of the picture's height`);
+        longest = Math.max(longest, label.text.length);
+      }
+      const [a, b] = labels.sort((x, y) => x.left - y.left);
+      assert(a.right < a.middle - 4 && b.left > b.middle + 4, `comparison ${n + 1}: the labels keep clear of the divider and of each other`);
+      if (n === 2) await shot(page, 'comparison-label-320-200');
+    }
+    assert(longest >= 20, 'no long label to try');
+    await page.close();
+  }
+  console.log('PASS touch: header links, tags and comparison choices are taller under a finger; comparison labels are whole, two lines at most with large text; a tap in the two-row menu lands where it is put');
 } finally {
   await browser.close();
 }

@@ -28,8 +28,10 @@ try {
       const listed = chain.length > 2;
       assert.equal((await page.$$('.post-series details')).length, listed ? 1 : 0);
       if (listed) assert.equal(await page.$eval('.post-series details', el => el.open), false);
-      const links = listed ? await page.$$eval('.post-series ol a', els => els.map(el => el.href)) : chain.map(path => new URL(path, base).href);
-      assert.deepEqual(links, chain.map(path => new URL(path, base).href));
+      const listLinks = await page.$$eval('.post-series ol a', els => els.map(el => el.href));
+      assert.deepEqual(listLinks, listed ? chain.map(path => new URL(path, base).href) : []);
+      // What the box offers in all: the list, or for two parts the article and its one neighbour (checked by rel below).
+      const links = chain.map(path => new URL(path, base).href);
       if (listed) assert.equal(await page.$eval('.post-series [aria-current="page"]', el => el.href), page.url());
       for (const [rel, target] of [['prev', chain[index - 1]], ['next', chain[index + 1]]]) {
         assert.deepEqual(await page.$$eval(`.post-series [rel="${rel}"]`, els => els.map(el => el.href)), target ? [new URL(target, base).href] : []);
