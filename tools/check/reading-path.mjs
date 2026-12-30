@@ -688,6 +688,38 @@ try {
     assert.deepEqual(own(errors), []);
     await page.close();
   }
+  // Two visits to the viewer leave two pairs of entries. A step from one pair's entry to the
+  // other's is the reader's own, between two sections here, and goes where the browser takes it.
+  {
+    const { page, errors } = await setupPage({ width: 1440, height: 900, touch: false, reduced: true });
+    await page.goto(worldsURL + '#how-one-geometry-stream-feeds-four-worlds', { waitUntil: 'networkidle2' });
+    const shut = () => page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]') && history.state?.postImageViewer == null);
+    const images = await page.$$('.prose img[role="button"]');
+    await images[0].evaluate(image => image.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await images[0].click();
+    await page.waitForSelector('dialog.post-image-viewer[open]');
+    await page.reload({ waitUntil: 'networkidle2' });
+    await page.click('[data-post-toc] a[href="#honest-trade-offs--what-comes-next"]');
+    await frames(page);
+    const second = (await page.$$('.prose img[role="button"]'))[1];
+    await second.evaluate(image => image.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const there = await page.evaluate(() => Math.round(scrollY));
+    await second.click();
+    await page.waitForSelector('dialog.post-image-viewer[open]');
+    await page.click('dialog.post-image-viewer [data-action="close"]');
+    await shut();
+    await frames(page);
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#how-one-geometry-stream-feeds-four-worlds');
+    await frames(page);
+    await sleep(300);
+    await page.goForward();
+    await page.waitForFunction(() => location.hash === '#honest-trade-offs--what-comes-next');
+    await page.waitForFunction(y => Math.abs(scrollY - y) < 2, { timeout: 5000 }, there)
+      .catch(async () => assert.fail(`Forward between two sections after two viewer visits: at ${await page.evaluate(() => Math.round(scrollY))}, the place there was ${there}`));
+    assert.deepEqual(own(errors), []);
+    await page.close();
+  }
   console.log('PASS image viewer: Back closes it in place (also at a section link), Forward reopens it, Close leaves no entry, focus returns to the opener');
 } finally {
   await browser.close();
