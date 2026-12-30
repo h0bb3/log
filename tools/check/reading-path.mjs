@@ -626,6 +626,68 @@ try {
       await page.close();
     }
   }
+  // The viewer's care for its own steps must not reach the reader's. Choosing the section the
+  // address already names is a step at the same address too, and it must still go there.
+  {
+    const { page, errors } = await setupPage({ width: 1440, height: 900, touch: false, reduced: true });
+    await page.goto(worldsURL, { waitUntil: 'networkidle2' });
+    const link = '[data-post-toc] a[href="#honest-trade-offs--what-comes-next"]';
+    const heading = () => page.evaluate(() => Math.round(document.getElementById('honest-trade-offs--what-comes-next').getBoundingClientRect().top));
+    await page.click(link);
+    await frames(page);
+    const landed = await heading();
+    assert(landed >= 0 && landed < 400, `contents link: the heading is at the top (${landed})`);
+    await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click(link);
+    await frames(page);
+    await sleep(200);
+    assert.equal(await heading(), landed, 'contents link: choosing the same section again goes there again');
+    // With an image opened and closed in between as well.
+    await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('.prose img[role="button"]');
+    await page.waitForSelector('dialog.post-image-viewer[open]');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]') && history.state?.postImageViewer == null);
+    await frames(page);
+    await page.click(link);
+    await frames(page);
+    await sleep(200);
+    assert.equal(await heading(), landed, 'contents link: and after an image has been opened and closed');
+    assert.deepEqual(own(errors), []);
+    await page.close();
+  }
+  // The entry under the viewer's restores its scroll again once the reader is back on it, also
+  // when a section's # has put a fragment in the address without a step: a return from another
+  // page must find the place.
+  {
+    const { page, errors } = await setupPage({ reduced: true });
+    await page.goto(worldsURL, { waitUntil: 'networkidle2' });
+    await page.evaluate(() => {
+      const mark = document.querySelector('.post-heading a');
+      mark.scrollIntoView({ block: 'center', behavior: 'instant' });
+      mark.click();
+    });
+    assert.notEqual(await page.evaluate(() => location.hash), '', 'section #: the address names the section');
+    await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    for (const how of ['close', 'back']) {
+      await (await page.$('.prose img[role="button"]')).tap();
+      await page.waitForSelector('dialog.post-image-viewer[open]');
+      assert.equal(await page.evaluate(() => history.scrollRestoration), 'auto', `${how}: the viewer's entry restores its scroll (a reload)`);
+      if (how === 'close') await page.click('dialog.post-image-viewer [data-action="close"]');
+      else await page.goBack();
+      await page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]') && history.state?.postImageViewer == null);
+      await frames(page);
+      await sleep(100);
+      assert.equal(await page.evaluate(() => history.scrollRestoration), 'auto', `${how}: the article's entry restores its scroll again after the viewer`);
+    }
+    const place = await page.evaluate(() => Math.round(scrollY));
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goto(base.href)]);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.goBack()]);
+    await page.waitForFunction(y => Math.abs(scrollY - y) < 2, { timeout: 5000 }, place)
+      .catch(async () => assert.fail(`back from another page: at ${await page.evaluate(() => Math.round(scrollY))}, was at ${place}`));
+    assert.deepEqual(own(errors), []);
+    await page.close();
+  }
   console.log('PASS image viewer: Back closes it in place (also at a section link), Forward reopens it, Close leaves no entry, focus returns to the opener');
 } finally {
   await browser.close();

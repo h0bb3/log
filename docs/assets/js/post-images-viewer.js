@@ -186,19 +186,28 @@
   }
   // The open viewer is an entry of its own in the tab's history, so the phone's Back closes it
   // and the reader stays in the article. The entry holds two numbers: the image that opened the
-  // viewer, where focus returns, and the image shown, which Forward opens again.
-  let back, lost, leaving = false;
-  // Before the entry is added, the one it is added to stops restoring its scroll position. The
-  // browser otherwise scrolls to where the image was opened, or to the address's fragment, when
-  // the reader steps back out, although nothing has moved. The viewer's own entry keeps
+  // viewer, where focus returns, and the image shown, which Forward opens again. The entry it
+  // is added to is marked as the one under it, and an entry that has been the viewer's and is
+  // no longer (after a reload) is marked as spent: a step back between such a pair is the
+  // viewer's own and must not move the reader. Any other step is left to the browser.
+  const VIEW = 'postImageViewer', UNDER = 'postImageViewerUnder', SPENT = 'postImageViewerSpent';
+  let back, lost, leaving = false, current = history.state;
+  // The entry under the viewer's stops restoring its scroll position until the reader is back
+  // on it: the browser otherwise scrolls to where the image was opened, or to the address's
+  // fragment, on the step back out, although nothing has moved. The viewer's own entry keeps
   // restoring, so a reload with an image open comes back to the same place.
-  const mark = (how, pair) => {
-    if (how === 'pushState') history.scrollRestoration = 'manual';
-    history[how]({ ...history.state, postImageViewer: pair }, '');
+  function mark(how, pair) {
+    const { [VIEW]: was, [UNDER]: under, [SPENT]: spent, ...rest } = history.state ?? {};
+    if (how === 'pushState') {
+      history.replaceState({ ...rest, [UNDER]: true }, '');
+      history.scrollRestoration = 'manual';
+    }
+    history[how]({ ...rest, [VIEW]: pair }, '');
     if (how === 'pushState') history.scrollRestoration = 'auto';
-  };
+    current = history.state;
+  }
   function entry() {
-    const at = history.state?.postImageViewer;
+    const at = history.state?.[VIEW];
     return Array.isArray(at) && at.length === 2 && at.every(n => Number.isInteger(n) && images[n]) ? at : null;
   }
   function refocus(target) {
@@ -219,14 +228,14 @@
     else if (entry()) unmark();
   }
   function unmark() {
-    const { postImageViewer, ...rest } = history.state;
-    history.replaceState(rest, '');
+    const { [VIEW]: was, ...rest } = history.state;
+    history.replaceState({ ...rest, [SPENT]: true }, '');
+    current = history.state;
   }
-  let here = location.href;
-  window.addEventListener('hashchange', () => { here = location.href; });
+  window.addEventListener('hashchange', () => { current = history.state; });
   window.addEventListener('popstate', () => {
-    const at = entry(), left = leaving, same = location.href === here;
-    here = location.href;
+    const at = entry(), left = leaving, from = current, wasOpen = dialog.open;
+    current = history.state;
     leaving = false;
     clearTimeout(lost);
     if (at) {
@@ -239,29 +248,36 @@
       if (dialog.open) dialog.close();
       cleanup(true);
     }
-    // Two entries with one address are always the viewer's own, also one that a reload or a late
-    // Back left behind, and a step between them never moves the reader. The entry stepped back
-    // to does not restore its scroll (see mark), so only focus needs care: with a fragment in
-    // the address the browser gives it to that heading after this event. It goes back in the
-    // next frame, and the entry restores its scroll again from then on, for a return from
-    // another page. An entry entered again by Forward was left restoring: there the browser
-    // also scrolls, and what holds now is put back whole.
-    if (!same) return;
+    if (opener) {
+      // Entered by Forward: the browser may go to the address's fragment behind the viewer.
+      requestAnimationFrame(() => { if (opener) window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' }); });
+      return;
+    }
+    // Out of the viewer's entry, to the one under it. That one does not restore its scroll, so
+    // the browser scrolls nowhere, but with a fragment in the address it gives focus to that
+    // heading after this event. Focus that the browser moved goes back in the next frame (not
+    // focus the reader has moved on since), and the entry restores its scroll again from then
+    // on, for a return from another page. Only an entry that the reader has left by Forward
+    // and come back to restores already: there the browser also scrolls, and the place the
+    // reader has when the step arrives is put back.
     const manual = history.scrollRestoration === 'manual';
+    const own = history.state?.[UNDER] && (left || wasOpen || from?.[VIEW] || from?.[SPENT]);
+    if (!own && !manual) return;
     const now = { focus: document.activeElement, x: scrollX, y: scrollY };
     requestAnimationFrame(() => {
-      if (opener) return window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
-      // Only focus that the browser moved goes back: the reader may have moved it on since.
+      if (opener) return;
       const target = document.querySelector(':target');
-      if (target && target !== now.focus && document.activeElement === target) refocus(now.focus);
+      if (own && target && target !== now.focus && document.activeElement === target) refocus(now.focus);
       if (manual) history.scrollRestoration = 'auto';
       else window.scrollTo({ left: now.x, top: now.y, behavior: 'instant' });
     });
   });
   // Loaded anew on the viewer's entry (a reload): the viewer is closed, so the entry becomes an
   // ordinary one. That costs the reader one Back that changes nothing; stepping back here would
-  // start the browser's jump to a fragment while the page is still loading.
+  // start the browser's jump to a fragment while the page is still loading. Loaded on an entry
+  // that was left not restoring (the reader skipped over it), it restores again from now on.
   if (entry()) unmark();
+  else if (history.state?.[UNDER]) history.scrollRestoration = 'auto';
   function close() { dialog.close(); cleanup(); }
   function move(step) {
     select((index + step + images.length) % images.length);
