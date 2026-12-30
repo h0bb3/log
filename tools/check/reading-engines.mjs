@@ -77,7 +77,10 @@ async function read(browser, width) {
     // Keep the fragment but read elsewhere. A second traversal can restore the fragment
     // instead of the reading position, or lose focus before popstate.
     await first(image).evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await first(image).evaluate(e => e.decode());
+    await page.waitForFunction(selector => {
+      const img = document.querySelector(selector);
+      return img.complete && img.naturalWidth > 0;
+    }, image);
     const here = await position();
     await press(image);
     await page.waitForSelector(open + ' img:visible');
@@ -139,6 +142,9 @@ async function read(browser, width) {
     await press('.site-head a[data-key="4"]');
     await page.waitForURL(url('search.html'));
     await page.fill('#search-query', 'python solana');
+    // Typing works during the index fetch, but Enter cannot submit a disabled button.
+    await page.waitForSelector('#search-form [type=submit]:enabled');
+    assert.equal(await page.inputValue('#search-query'), 'python solana');
     await page.press('#search-query', 'Enter');
     const result = '#search-results h2 a';
     await page.waitForSelector(result + ' mark');
