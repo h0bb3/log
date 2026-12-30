@@ -2,7 +2,7 @@
 layout: post
 title: "AI made me realize I'm a bad game designer"
 description: "AI agents gave me the technical skill to build a game in a few days. A game that is fun to play turned out to be something else, and that part is not easy."
-date: 2026-12-30 14:15:00 +0100
+date: 2026-12-30 15:50:00 +0100
 tags: [ai, agents, gamedev, aigamedev, webgl]
 series: armada-games
 image: assets/img/fleet-war-hero.jpg
