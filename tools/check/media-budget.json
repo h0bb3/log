@@ -337,7 +337,9 @@
           "budgetBytes": 504256,
           "media": [
             "/log/assets/img/irontide-w6-approach-poster.jpg",
-            "/log/assets/img/irontide-w6-dusk-poster.jpg",
+            "/log/assets/img/irontide-w6-dusk-poster.jpg"
+          ],
+          "optionalMedia": [
             "/log/assets/img/irontide-w6-water.jpg"
           ],
           "youtubeRequests": 0

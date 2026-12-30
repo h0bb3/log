@@ -3,7 +3,8 @@
 // iframe, a missing measurement phase and dynamic recent-card media rules
 // (rotated card, eager leak at top, over max, stray image, unfetched card, too
 // heavy card, card from another host and no cards at all), images far apart on the
-// way (`pass`, without the changing Read next cards) and a film that loads on its own.
+// way (`pass`, without the changing Read next cards), a film that loads on its own and a picture
+// that may load or not (`optionalMedia`).
 // Each must give its own verdict: pass (0), over budget (1) or broken run (2).
 // No external network is used: budget runs resolve YouTube hosts to nothing.
 import assert from 'node:assert/strict';
@@ -79,6 +80,7 @@ const phases = (media, dynamicMedia) => ({
   top: { baselineBytes: 0, budgetBytes: 20000, media, youtubeRequests: 0 },
   'cards-visible': { baselineBytes: 0, budgetBytes: 20000, media, ...(dynamicMedia ? { dynamicMedia } : {}), youtubeRequests: 0 },
 });
+const optional = (expected, optionalMedia) => Object.fromEntries(Object.entries(expected).map(([name, limits]) => [name, { ...limits, optionalMedia }]));
 const both = ['/log/card.png', '/log/small.png'];
 const fixedOnly = ['/log/small.png'];
 const latestDyn = { selector: '.latest img', min: 1, max: 3 };
@@ -102,6 +104,11 @@ cases.push(
   ['image passed on the way', 'pass.html', { ...phases(fixedOnly), 'cards-visible': phases(both.with(0, '/log/stray.png'))['cards-visible'] }, 0, /PASS .*pass\.html cards-visible: own \d+\/20000 bytes, 2 media/, { pass: 'p > img' }],
   ['image not passed', 'pass.html', { ...phases(fixedOnly), 'cards-visible': phases(both.with(0, '/log/stray.png'))['cards-visible'] }, 1, /OVER .*pass\.html cards-visible[\s\S]*expected media not fetched \/log\/stray\.png/],
   ['film loading on its own', 'film-eager.html', phases(fixedOnly), 1, /OVER .*film-eager\.html top[\s\S]*unexpected media \/log\/film\.mp4/],
+  // A picture at the edge of the fetch-ahead distance may load or not; every other picture is still required or unexpected.
+  ['optional image fetched', 'ok.html', optional(phases(fixedOnly), ['/log/card.png']), 0, /PASS .*ok\.html top: own \d+\/20000 bytes, 2 media/],
+  ['optional image not fetched', 'ok.html', optional(phases(both), ['/log/stray.png']), 0, /PASS .*ok\.html top: own \d+\/20000 bytes, 2 media/],
+  ['optional image beside a missing one', 'ok.html', optional(phases([...both, '/log/large.png']), ['/log/stray.png']), 1, /OVER .*ok\.html top[\s\S]*expected media not fetched \/log\/large\.png/],
+  ['optional image beside a stray one', 'ok.html', optional(phases(fixedOnly), ['/log/stray.png']), 1, /OVER .*ok\.html top[\s\S]*unexpected media \/log\/card\.png/],
 );
 const run = budget => new Promise(resolve => execFile(process.execPath,
   [new URL('media-network.mjs', import.meta.url).pathname, base, '--budget', budget],

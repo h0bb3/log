@@ -7,7 +7,7 @@
 //
 // Budget mode judges only deterministic things per page and phase: same-origin
 // bytes of completed responses, the exact set of same-origin images/media
-// fetched (fixed `media`, plus `min` to `max` images from any phase
+// fetched (fixed `media`, with or without the phase's `optionalMedia`, plus `min` to `max` images from any phase
 // `dynamicMedia` selector such as the rotating recent-post cards in
 // `cards-visible`, never from another host), and zero YouTube
 // requests before activation. Third-party analytics is reported separately and
@@ -175,6 +175,14 @@ function dynamicProblems(dyn, phase) {
   return problems;
 }
 
+// Lazy pictures that stand at the edge of the distance within which Chromium fetches ahead (1250 px below the window):
+// fetched in one system font and not in a wider one, so a phase neither requires nor forbids them. Their bytes are
+// in the baseline when the machine that wrote it fetched them. The first picture of The Engine Room stands 141 px
+// inside the distance on homarchy and outside it in CI (t1509).
+const edgeMedia = {
+  '2026/07/27/the-engine-room.html': { top: ['/log/assets/img/irontide-w6-water.jpg'] },
+};
+
 const defaults = [
   { path: '', scroll: '.latest', phase: 'cards-visible',
     dynamicMedia: { 'cards-visible': { selector: '.latest img', min: 1, max: 3 } } },
@@ -226,11 +234,15 @@ if (!judged) {
         process.exit(2);
       }
       const dynSet = new Set(p.dynamicMedia || []);
-      const fixedMedia = dyn ? p.media.filter(m => topMedia.has(m) || !dynSet.has(m)) : p.media;
+      const optional = edgeMedia[path]?.[p.phase] || [];
+      const notFetched = optional.filter(m => !p.media.includes(m));
+      if (notFetched.length) console.error(`NOTE ${result.url} ${p.phase}: optional media not fetched here, so its bytes are not in the baseline: ${notFetched.join(', ')}`);
+      const fixedMedia = (dyn ? p.media.filter(m => topMedia.has(m) || !dynSet.has(m)) : p.media).filter(m => !optional.includes(m));
       phaseEntries[p.phase] = {
         baselineBytes: p.ownBytes,
         budgetBytes: Math.ceil(p.ownBytes * (1 + headroom)),
         media: fixedMedia,
+        ...(optional.length ? { optionalMedia: optional } : {}),
         ...(dyn ? { dynamicMedia: dyn } : {}),
         youtubeRequests: 0,
       };
@@ -263,7 +275,8 @@ if (!judged) {
         problems.push(...dynamicProblems(dyn, actual));
         expectedMedia = [...new Set([...limits.media, ...(actual.dynamicMedia || [])])].sort();
       }
-      const extra = actual.media.filter(m => !expectedMedia.includes(m));
+      const optional = limits.optionalMedia || [];
+      const extra = actual.media.filter(m => !expectedMedia.includes(m) && !optional.includes(m));
       const missing = expectedMedia.filter(m => !actual.media.includes(m));
       if (extra.length) problems.push(`unexpected media ${extra.join(', ')}`);
       if (missing.length) problems.push(`expected media not fetched ${missing.join(', ')}`);
