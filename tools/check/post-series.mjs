@@ -7,7 +7,7 @@ const series = {
   'Iron Tide': ['2026/07/19/one-week-at-full-sail.html', '2026/07/20/the-long-watch.html', '2026/07/21/the-deep-end.html', '2026/07/22/the-shallows.html', '2026/07/24/the-glass-falls.html', '2026/07/27/the-engine-room.html', '2026/07/28/the-agent-points-the-camera.html', '2026/07/29/the-wind-has-an-opinion.html', '2026/08/15/the-sea-gets-its-close-up.html'],
   'Noatun Neural': ['2026/12/03/teaching-a-diffusion-model-to-read-a-g-buffer.html', '2026/12/07/noatun-neural-stage-3-seamless-g-buffer-rendering.html', '2026/12/10/one-engine-four-worlds.html'],
   'Building an AI Avatar': ['2026/12/20/local-open-source-ai-avatar.html', '2026/12/23/sir-avatar.html'],
-  'Games inside Armada': ['2026/12/23/twenty-games-for-a-decided-battle.html', '2026/12/24/two-games-i-dont-understand.html']
+  'Games inside Armada': ['2026/12/23/twenty-games-for-a-decided-battle.html', '2026/12/24/two-games-i-dont-understand.html', '2026/12/30/armada-fleet-pure-grind.html']
 };
 const chain = series['Iron Tide'];
 const browser = await puppeteer.launch({ executablePath: process.env.CLIFFWING_CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-audio-output'] });

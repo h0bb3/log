@@ -156,9 +156,9 @@ try {
         ['Armada', 'https://h0bb3.github.io/armada/', '2026/12/23/twenty-games-for-a-decided-battle.html'],
         ['Wreckwright', 'https://h0bb3.github.io/wreckwright/', '2026/12/24/two-games-i-dont-understand.html'],
         ['T.W.T.P.B.', 'https://h0bb3.github.io/twtpb/', '2026/12/26/the-ending-nobody-found.html'],
+        ['Armada Fleet', 'https://h0bb3.github.io/armada/fleet/', '2026/12/30/armada-fleet-pure-grind.html'],
       ]) assert.deepEqual(links[name], { url, text: 'Read the story', href: new URL(post, base).href }, name);
       for (const [name, url, source] of [
-        ['Armada Fleet', 'https://h0bb3.github.io/armada/fleet/', 'https://github.com/h0bb3/armada/tree/fleet'],
         ['Avatar Studio', 'https://h0bb3.github.io/avatar-studio/', 'https://github.com/h0bb3/avatar-studio'],
       ]) assert.deepEqual(links[name], { url, text: 'Source', href: source }, name);
       // The post tile: the newest post of the archive, with the card's date, and a way on to the other posts.

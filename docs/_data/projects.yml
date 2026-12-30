@@ -127,6 +127,7 @@
   short: A roguelike deck builder where you draw warships.
   url: https://h0bb3.github.io/armada/fleet/
   source: https://github.com/h0bb3/armada/tree/fleet
+  post: /2026/12/30/armada-fleet-pure-grind.html
   image: /assets/img/armada-fleet.jpg
   image_width: 1600
   image_height: 900

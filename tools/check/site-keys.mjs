@@ -78,6 +78,7 @@ async function navInfo(page) {
 const between = [['Newer post', 'n'], ['Older post', 'p']];
 // The articles used for the image viewer are both the last part of a series.
 const lastPart = [['Newer post', 'n'], ['Previous part in series', 'p']];
+const middlePart = [['Next part in series', 'n'], ['Previous part in series', 'p']];
 
 async function checkHelp(page, label, viewer, neighbours = []) {
   const chord = await page.evaluate(() => /Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl+K');
@@ -714,7 +715,7 @@ try {
     await page.goto(new URL('2026/12/24/two-games-i-dont-understand.html', base).href);
     assert.equal((await page.$$('.post-image-open')).length, 1);
     await page.keyboard.press('?');
-    await checkHelp(page, 'shortcuts-single', 'single', lastPart);
+    await checkHelp(page, 'shortcuts-single', 'single', middlePart);
     await page.keyboard.press('Escape');
     await page.goto(new URL('2024/07/31/python-and-solana.html', base).href);
     await page.keyboard.press('?');
