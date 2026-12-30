@@ -552,6 +552,25 @@ try {
       now = await settled();
       assert.equal(now.y, onward, `${name}: scrolling on right after Close is not pulled back`);
 
+      // Nor does focus that the reader has moved on come back: Enter on the next image opens that one.
+      if (images.length > 1) {
+        await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await sleep(fragment ? 400 : 0);
+        await tap(images[0]);
+        await opened();
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('dialog.post-image-viewer[open]'), { timeout: 5000 });
+        await images[1].evaluate(image => image.focus({ preventScroll: true }));
+        await frames(page);
+        await page.keyboard.press('Enter');
+        await opened();
+        assert.equal(await page.evaluate(() => document.querySelector('.post-image-count')?.textContent.trim().split(' ')[0]), '2',
+          `${name}: Enter on the next image right after Escape opens that image`);
+        await page.keyboard.press('Escape');
+        await closed();
+        await settled();
+      }
+
       // A frame in the page can take the Back of a close (a film that added a step of its own).
       // The entry is then put right without a second Back, and the next image gets its own again.
       await page.evaluate(() => document.querySelector('.prose img[role="button"]').scrollIntoView({ block: 'center', behavior: 'instant' }));

@@ -250,11 +250,12 @@
     const manual = history.scrollRestoration === 'manual';
     const now = { focus: document.activeElement, x: scrollX, y: scrollY };
     requestAnimationFrame(() => {
-      if (opener) window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
-      else if (manual) {
-        refocus(now.focus);
-        history.scrollRestoration = 'auto';
-      } else settle(now);
+      if (opener) return window.scrollTo({ left: savedScroll.x, top: savedScroll.y, behavior: 'instant' });
+      // Only focus that the browser moved goes back: the reader may have moved it on since.
+      const target = document.querySelector(':target');
+      if (target && target !== now.focus && document.activeElement === target) refocus(now.focus);
+      if (manual) history.scrollRestoration = 'auto';
+      else window.scrollTo({ left: now.x, top: now.y, behavior: 'instant' });
     });
   });
   // Loaded anew on the viewer's entry (a reload): the viewer is closed, so the entry becomes an
