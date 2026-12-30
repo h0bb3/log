@@ -54,7 +54,12 @@ try {
       assert.equal(await card.evaluate(node => node.href), new URL(post.path, base).href);
       assert.equal((await card.$$('img')).length, post.card ? 1 : 0, post.path);
       if (post.card) {
-        await page.waitForFunction(node => node.querySelector('img').complete, {}, card);
+        // Asked from here: without JavaScript the page runs no frames or timers, so waitForFunction looks once and
+        // never again, and in CI the picture was not complete at that first look (t1522).
+        for (const deadline = Date.now() + 30000; !await card.evaluate(node => node.querySelector('img').complete);) {
+          assert.ok(Date.now() < deadline, mode + ': the picture of card ' + (index + 1) + ' did not load');
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
       }
       const state = await card.evaluate(card => {
         const image = card.querySelector('img');
