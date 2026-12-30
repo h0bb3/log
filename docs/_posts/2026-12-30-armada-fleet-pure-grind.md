@@ -1,7 +1,7 @@
 ---
 layout: post
-title: "I played my own game almost a hundred times. It was pure grind."
-description: "Two buttons were enough to play my card game on the Armada engine. What almost a hundred games showed, what the measurements said, and how they turned it into a war with an end."
+title: "AI made me realize I'm a bad game designer"
+description: "AI agents gave me the technical skill to build a game in a few days. A game that is fun to play turned out to be something else, and that part is not easy."
 date: 2026-12-30 14:15:00 +0100
 tags: [ai, agents, gamedev, aigamedev, webgl]
 series: armada-games
@@ -16,31 +16,39 @@ thumbnail: assets/img/fleet-war-thumb.webp
 
 That was my review of my own game on 28 December, after almost a hundred games of it. My best run had 96 won battles in it.
 
-This is the third part about games on [Armada](https://h0bb3.github.io/armada/), my space battle that plays itself. First four AI models [pitched twenty games]({% post_url 2026-12-23-twenty-games-for-a-decided-battle %}) for it. Then agents built the winner and an idea of my own, and [I could not play either]({% post_url 2026-12-24-two-games-i-dont-understand %}). On Christmas Eve I asked for a third one: the most straightforward thing you can do on that engine, made for the phone first. You build a fleet out of cards and send it into battle.
+Four days earlier I had asked AI agents to build it. They did, and it worked. It was also no fun.
+
+Those are two different problems. AI gives me the technical skill: with agents I can have a working game in days. A game that is fun to play is something else, and that part is not easy. It was also my part.
+
+This is the third post about games on [Armada](https://h0bb3.github.io/armada/), my space battle that plays itself. First four AI models [pitched twenty games]({% post_url 2026-12-23-twenty-games-for-a-decided-battle %}) for it. Then agents built the winner and an idea of my own, and [I could not play either]({% post_url 2026-12-24-two-games-i-dont-understand %}). On Christmas Eve I asked for a third one: the most straightforward thing you can do on that engine, made for the phone first. You build a fleet out of cards and send it into battle.
 
 It is called [Armada Fleet](https://h0bb3.github.io/armada/fleet/) and it is free in the browser. This one I could play. That turned out to be the problem.
 
-## Two buttons
+## What I asked for
 
 Your warships are a deck of cards. Before each battle the deck is shuffled and you are dealt a hand, five ships to begin with. You place them in a front row and a back row, press Attack and watch the fight. If your flagship falls, the game is over.
 
-There is also a button called Auto that places the hand for you. And the enemy grew with me: it got stronger when I played well, and went easy on me when I didn't. So a good choice was hard to notice, and a bad game went on anyway. Auto and Attack were enough, and when I lost it felt like bad luck.
+There is also a button called Auto that places the hand for you. And the enemy grew with me: it got stronger when I played well, and went easy on me when I didn't. So a good choice was hard to notice, and a bad game went on anyway.
 
 The game also had no end. Sector followed sector, and that is how one run can hold 96 won battles.
 
+None of this was a bug. Each piece worked. Together they made a game where Auto and Attack were enough, and where a loss felt like bad luck. It took me almost a hundred games to say so.
+
 So I asked for a run with an end, 15 to 25 battles and 45 to 90 minutes, and for one more thing: "you also need to feel that it was your mistakes that made you fail – not just bad luck". The plan that came out of it was a war in three acts, with a boss in each and a final boss after them. I wrote "Ok lets go for it then".
 
-## The numbers decide
+## The part AI is good at
 
 In the [first part]({% post_url 2026-12-23-twenty-games-for-a-decided-battle %}) the models found that an Armada battle is staged. A coin picks the winner, and the shots are planned afterwards to make it look earned.
 
 Fleet turns that around. The rules settle the battle in numbers, in under a millisecond: who fires at whom, when it hits and what it costs. Then the engine draws that battle. The win chance you see on the board is 1,200 such battles, played out of sight.
 
-That also means an agent can let simulated players play whole wars and count what happens. Most of what follows comes from that. The complaints are mine. The causes are measured, and they were often not the ones we guessed.
+That also means an agent can let simulated players play whole wars and count what happens. This is the technical skill I mean. I complain in a sentence, and an agent builds a tool that measures the complaint.
+
+Most of what follows comes from that. The complaints are mine. The causes are measured, and they were often not the ones that looked obvious.
 
 ## Auto was not the problem
 
-Was Auto really as good as a player who thinks? An agent wrote a tool that placed the same hand in many ways against each enemy. Auto won 54 percent of the battles. A thought-out line-up won 78.
+I had said that Auto and Attack were enough. So was Auto really as good as a player who thinks? An agent wrote a tool that placed the same hand in many ways against each enemy. Auto won 54 percent of the battles. A thought-out line-up won 78.
 
 So thinking did pay. The game just never showed it. Making Auto worse would not have helped. The game got better at telling me things instead:
 
@@ -107,14 +115,14 @@ On the easiest level a careful simulated player now wins about half of the wars:
 
 A won war was 27 battles in that measurement. I asked for 15 to 25. It was 22 until the boss had to travel across the map to reach you.
 
-And all of these players are simulated. Whether it is fun is a question for people. I have played it. Now I would like to hear from you.
+And all of these players are simulated. They can tell me how often a war is won. They cannot tell me whether it is fun.
 
 ## What I take with me
 
-1. **Play your own game a lot.** No simulated player wrote "pure grind". It took almost a hundred games before I did.
-2. **Measure before you fix.** Auto looked like the problem, and it wasn't. The snowball looked like the cause, and it wasn't either.
-3. **Test the screen, not only the rules.** The rules always had a move for me. The button was somewhere else.
+1. **Building is no longer the hard part.** I asked for the game on Christmas Eve. Everything in this post had happened by 30 December.
+2. **Fun does not show up in the numbers.** A tool could say that 83 percent of the hands had a chance below 5 or above 95. No simulated player wrote "pure grind". Somebody has to play the game and complain.
+3. **Design is a skill of its own, and I am not good at it yet.** I got what I asked for, and I needed almost a hundred games to see that it was a grind. Then the thing I pointed at, Auto, was not the problem. And the war is still longer than I asked for.
 
-[Armada Fleet](https://h0bb3.github.io/armada/fleet/) works on a phone or a computer, with no account. It also has a tech tree now, and a Daily run that is the same war for everyone that day. Can you beat The Devourer? Tell me in the comments where you got stuck.
+[Armada Fleet](https://h0bb3.github.io/armada/fleet/) works on a phone or a computer, with no account. It also has a tech tree now, and a Daily run that is the same war for everyone that day. Can you beat The Devourer? And is it any fun? That is the part I can't measure, so tell me in the comments.
 
 *The game and the first draft of this post were made by AI agents. The quotes are what I wrote to them while I played. The figures come from simulated players in the game's own tools, not from people. The pictures are from the game as it was published on 30 December: the two battles were fought for this post, and the two maps were set up the way the game's tests do it.*
