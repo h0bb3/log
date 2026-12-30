@@ -742,6 +742,10 @@ try {
     const [newer, older] = between;
     await page.goto(base.href);
     const archive = await page.$$eval('#archive .list a', links => links.map(a => a.href));
+    // The newest post has nothing newer. When it is a later part of a series, p follows the series box
+    // to the part before it, which need not be the post before it in the archive (t1514).
+    await page.goto(archive[0]);
+    const newestPart = await page.$eval('main', m => m.querySelector('#post-series a[rel="prev"]')?.href ?? null);
     const cases = [
       // The first and last parts fall back to the global neighbour in the free direction.
       ['2026/07/19/one-week-at-full-sail.html', [nextPart, older], '2026/07/20/the-long-watch.html', '2026/05/11/the-ghost-grows-up.html'],
@@ -753,7 +757,7 @@ try {
       // Both in the pager, then both only as Read next cards (also with an embedded demo).
       ['2026/11/07/the-editor-retires.html', between, '2026/11/22/noatun-sunken-gardens.html', '2026/08/15/the-sea-gets-its-close-up.html'],
       ['2025/09/15/plasma.html', between, '2025/11/15/interference.html', '2025/09/12/random-noise-wasm.html'],
-      [archive[0], [older], null, archive[1]],
+      [archive[0], [newestPart ? previousPart : older], null, newestPart ?? archive[1]],
       [archive.at(-1), [newer], archive.at(-2), null],
     ];
     for (const [path, expected, next, prev] of cases) {
