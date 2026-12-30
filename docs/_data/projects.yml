@@ -1,5 +1,7 @@
 # Projects for the front page; published: false keeps an entry off the site.
 # The first published project is the big tile.
+# blurb is the whole text, shown where a tile has room for it (the wide tiles, and every tile on a phone)
+# and matched by search. short stands in for it in the small tiles and must fit their two lines whole.
 - name: Dust Protocol
   kind: WebGL · browser game
   blurb: Drive out of Garage 07 into a procedural desert, scavenge parts from wrecks and sleeping machines, and bolt them onto your car. The machines kept the water. You kept the car.
@@ -32,6 +34,7 @@
 - name: "Noatun: Sunken Gardens"
   kind: VR · Meta Quest 3
   blurb: A diving garden in VR. Kelp forests, coral, sunken ruins and a humpback, running natively on the headset. Every seed grows a new seabed.
+  short: A diving garden in VR that runs on the headset.
   url: https://h0bb3.github.io/noatun/
   post: /2026/11/22/noatun-sunken-gardens.html
   image: /assets/img/noatun-whale.jpg
@@ -46,6 +49,7 @@
 - name: CoreCAD
   kind: CAD · browser
   blurb: CAD in the browser, for you and your agent over MCP. Constrain a sketch, move parts on their joints, make workshop drawings, and export STEP, 3MF or GLB.
+  short: CAD in the browser, for you and your agent over MCP.
   url: https://corecad.vibedit.app/
   post: /2026/12/03/corecad.html
   image: /assets/img/corecad.jpg
@@ -60,6 +64,7 @@
 - name: Image Forge
   kind: Tool · browser
   blurb: Cuts the views out of a generated character or object sheet, removes the background and exports them ready for image-to-3D. The chore I kept doing by hand.
+  short: Cuts the views out of a generated character sheet.
   url: https://h0bb3.github.io/image-forge/
   post: /2026/11/24/image-forge.html
   image: /assets/img/image-forge-demo.jpg
@@ -74,6 +79,7 @@
 - name: Armada
   kind: WebGL · browser
   blurb: Two fleets jump in, fight for just under three minutes and leave a lot of wreckage. Scrub, fly the camera and share a battle as a link.
+  short: Two fleets fight for just under three minutes.
   url: https://h0bb3.github.io/armada/
   post: /2026/12/23/twenty-games-for-a-decided-battle.html
   image: /assets/img/armada-pitch-exhibit-a.jpg
@@ -88,6 +94,7 @@
 - name: Wreckwright
   kind: Game · browser
   blurb: Smash ships and weld their parts onto yours. A card builder where every card is a spaceship you rebuild with salvaged parts, on a phone or a computer.
+  short: Smash ships and weld their parts onto yours.
   url: https://h0bb3.github.io/wreckwright/
   post: /2026/12/24/two-games-i-dont-understand.html
   image: /assets/img/wreckwright-break.jpg
@@ -102,6 +109,7 @@
 - name: T.W.T.P.B.
   kind: Arcade · browser
   blurb: They Want Their Planet Back. My old bullet hell shooter from Spell of Play Studios, now in the browser. Ten levels, ten bosses and one ending you cannot shoot your way to.
+  short: My old bullet hell shooter, now in the browser.
   url: https://h0bb3.github.io/twtpb/
   post: /2026/12/26/the-ending-nobody-found.html
   image: /assets/img/twtpb-hero.jpg
@@ -116,6 +124,7 @@
 - name: Armada Fleet
   kind: Game · browser
   blurb: A roguelike deck builder where you draw warships, fit them with modules and fight your way past the bosses of three acts. Unlock modules in a tech tree, or try the Daily run, the same for everyone.
+  short: A roguelike deck builder where you draw warships.
   url: https://h0bb3.github.io/armada/fleet/
   source: https://github.com/h0bb3/armada/tree/fleet
   image: /assets/img/armada-fleet.jpg
@@ -130,6 +139,7 @@
 - name: Avatar Studio
   kind: 3D · browser
   blurb: Shape a lifelike 3D head with sliders for face, skin and hair, or start from photos. It talks, makes faces and exports to GLB, and AI agents can work the controls over MCP.
+  short: Shape a lifelike 3D head with sliders, or from photos.
   url: https://h0bb3.github.io/avatar-studio/
   source: https://github.com/h0bb3/avatar-studio
   image: /assets/img/avatar-studio.jpg
@@ -145,6 +155,7 @@
   published: false
   kind: WebGPU · WebXR
   blurb: Leap from an alpine cliff and carve through granite ravines, pine forests and glacial fjords in a wingsuit. WebGPU on desktop, 72 Hz WebGL2 with fixed foveation on Quest. One 176 KB file, everything procedural.
+  short: Leap from an alpine cliff in a wingsuit.
   url: https://h0bb3.github.io/log/wingsuit/
   image: /assets/img/cliffwing-hero.jpg
   image_width: 1600

@@ -63,7 +63,7 @@ async function open(url, { width = 1440, height = 900, touch = false, js = true,
     request.continue();
   });
   await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 });
-  if (js && post) await page.waitForSelector('.post-copy-link', { timeout: 10000 });
+  if (js && post) await page.waitForSelector('.post-copy-link:not(:disabled)', { timeout: 10000 });
   return { page, errors, scripts };
 }
 
@@ -117,10 +117,11 @@ const buttonContrast = (page, spanSelector) => page.evaluate(sel => {
 }, spanSelector);
 
 try {
-  // 1. No JavaScript: no dead button or fallback field on any article type.
+  // 1. No JavaScript: no dead button or fallback field on any article type. The button is in the page (t1509) and not shown.
   for (const [label, url] of [['long', plasma], ['series', series], ['no-headings', noHeadings]]) {
     const { page, errors } = await open(url, { js: false });
-    assert.equal(await page.$$eval('.post-copy, .post-copy-link, .post-copy-manual', xs => xs.length), 0, `no-JS ${label}`);
+    assert.equal(await page.$$eval('.post-copy, .post-copy-link, .post-copy-manual', xs => xs.filter(x => x.getClientRects().length).length), 0, `no-JS ${label}`);
+    assert.equal(await page.$eval('.post-copy-link', button => button.disabled), true, `no-JS ${label}: the hidden button is not disabled`);
     assert.deepEqual(errors, []);
     await page.close();
   }

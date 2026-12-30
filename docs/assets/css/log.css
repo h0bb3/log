@@ -114,7 +114,11 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
   cursor: pointer; white-space: nowrap; transition: background .2s, color .2s;
 }
 @media (hover: hover) { .theme-toggle:hover { color: var(--fg); background: var(--bg2); } }
-@media (pointer: coarse) { .theme-toggle::after { content: ""; position: absolute; inset: -.45rem 0; } }
+/* A finger gets the full height of the bar on every control in it, the links too (t1509). */
+@media (pointer: coarse) {
+  .site-head nav a { position: relative; }
+  .site-head nav a::after, .theme-toggle::after { content: ""; position: absolute; inset: -.45rem 0; }
+}
 :root:not([data-theme]) .theme-toggle :is(.t-dark, .t-light),
 :root[data-theme="dark"] .theme-toggle :is(.t-auto, .t-light),
 :root[data-theme="light"] .theme-toggle :is(.t-auto, .t-dark) { display: none; }
@@ -151,6 +155,8 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
   .site-head nav a:nth-child(4) { grid-column: 2; grid-row: 2; }
   .theme-toggle { grid-column: 3; grid-row: 2; justify-self: center; }
   .site-head nav svg { width: 1em; height: 1em; }
+  /* Two rows of links: the taller touch targets would reach into the other row. */
+  .site-head nav a::after { content: none; }
 }
 @container page (width < 10rem) {
   .site-head nav { display: flex; justify-content: center; }
@@ -347,9 +353,19 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .tile h3 a::after { content: ""; position: absolute; inset: 0; z-index: 0; }  /* whole tile clickable */
 .tile p.blurb { margin: 0 0 1.1rem; color: #c0caf5e0; font-size: .98rem; line-height: 1.55; max-width: 34em; }
 .tile:not(.feature) p.blurb { font-size: .9rem; margin-bottom: .85rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-/* The wide tiles have room for the whole text. */
+/* The wide tiles have room for the whole text. A small tile shows the project's short text instead,
+   which fits its two lines, so no tile ends in the middle of a sentence (t1509). */
 .bento .tile:nth-child(2) .blurb { -webkit-line-clamp: 3; max-width: 38em; }
-@media (width > 62.5rem) { .bento .tile:nth-child(n+9) .blurb { -webkit-line-clamp: 3; max-width: 38em; } }
+.blurb-short { display: none; }
+@media (width > 35rem) {
+  .bento .tile:nth-child(n+3) .blurb-short { display: inline; }
+  .bento .tile:nth-child(n+3) .blurb-full { display: none; }
+}
+@media (width > 62.5rem) {
+  .bento .tile:nth-child(n+9) .blurb { -webkit-line-clamp: 3; max-width: 38em; }
+  .bento .tile:nth-child(n+9) .blurb-short { display: none; }
+  .bento .tile:nth-child(n+9) .blurb-full { display: inline; }
+}
 .actions { display: flex; align-items: center; gap: .7rem 1rem; flex-wrap: wrap; margin: 0; position: relative; z-index: 1; }
 .btn { display: inline-flex; align-items: center; gap: .45rem; background: var(--blue); color: var(--accent-ink); font: 700 .85rem/1 var(--mono);
   padding: .62rem 1rem; border-radius: 6px; text-decoration: none; transition: filter .2s, transform .25s var(--ease); }
@@ -368,7 +384,9 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 @media (max-width: 35rem) {
   .bento { grid-template-columns: 1fr; }
   .tile, .tile.feature, .bento .tile:nth-child(2), .bento .tile:nth-child(5):last-child { grid-column: auto; min-height: 22rem; }
-  .tile:not(.feature) p.blurb { -webkit-line-clamp: 3; }
+  /* One column has room for every text in full. A long one makes its tile taller instead of covering the whole picture. */
+  .tile:not(.feature) { padding-top: 5rem; }
+  .bento .tile:nth-child(n) p.blurb { -webkit-line-clamp: unset; }
 }
 @container page (width < 16rem) {
   .tile .kind { flex-wrap: wrap; line-height: 1.25; }
@@ -504,6 +522,12 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .tags a::before { content: "#"; color: var(--deco); }
 .tags a:hover { color: var(--cyan); border-color: var(--cyan); }
 .tags small { margin-left: .3rem; }
+/* Taller under a finger, and the gaps between the tags count as theirs (t1509). */
+@media (pointer: coarse) {
+  .tags { gap: .5rem; }
+  .tags a { position: relative; padding-block: .4rem; }
+  .tags a::after { content: ""; position: absolute; inset: -.25rem; }
+}
 .page-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.5rem; }
 .page-head h1 { font: 800 clamp(2.4rem, 6vw, 4rem)/1 var(--mono); letter-spacing: -.05em; margin: 0; }
 

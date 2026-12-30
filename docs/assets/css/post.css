@@ -1,7 +1,16 @@
 /* ---------- post ---------- */
 .post-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.2rem; }
-.post-head h1 { font: 800 clamp(2rem, 5vw, 3.2rem)/1.06 var(--mono); letter-spacing: -.05em; margin: .6rem 0 .9rem; }
+.post-head h1 { font: 800 clamp(2rem, 5vw, 3.2rem)/1.06 var(--mono); letter-spacing: -.05em; margin: .8rem 0 .9rem; }
 .meta { margin: 0; color: var(--muted); font: .8rem var(--mono); }
+/* The line breaks between its parts. Each dot sits in the left padding of the part it leads, and the row is
+   drawn that much further left with the overhang cut away, so a part that starts a line has no loose dot (t1509).
+   The cut stops 5px short of the text for a focus ring, and is far outside the other sides for the button's touch target.
+   On screen only: in a PDF the cut puts the date last in the page's text, after the article. */
+@media screen {
+  .post-head .meta { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: .25rem; margin-left: -3ch; clip-path: inset(-4rem -100vw -4rem calc(3ch - 5px)); }
+  .post-head .meta > * { padding-left: 3ch; }
+  .post-head .meta > * > [aria-hidden]:first-child { display: inline-block; width: 1ch; margin-left: -2ch; }
+}
 .meta time { color: var(--green); }
 .dek { font-size: 1.2rem; color: var(--muted); margin: 0; }
 .progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 6; transform-origin: 0 50%; transform: scaleX(0); background: var(--hypr); }
@@ -78,6 +87,8 @@
 .youtube-player iframe { width: 100%; height: 100%; border: 0; }
 .youtube-fallback { margin: .4em 0 0; font-size: .85em; text-align: right; }
 
+/* Its box is open where it breaks over two lines. box-decoration-break: clone closes it, but Chromium keeps no room
+   for the cloned padding when it breaks the line, and the box then sticks out of the column by up to 6px (t1509). */
 .prose :not(pre) > code { background: var(--code-bg); border: 1px solid var(--line); padding: .08em .35em; border-radius: 4px; color: light-dark(#8c4351, #f7768e); }
 
 /* buttons inside posts (the WASM demos) */

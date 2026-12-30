@@ -98,11 +98,13 @@ with tempfile.TemporaryDirectory(prefix='log-series-') as temporary:
             for index, route in enumerate(chain):
                 page = Series()
                 page.feed((output / route).read_text())
-                assert page.present and page.details == 1, route
+                # Two parts have each other as their one link and no list (t1509).
+                listed = len(chain) > 2
+                assert page.present and page.details == (1 if listed else 0), route
                 assert name in page.text
                 assert f'Part {index + 1} of {len(chain)}' in page.text
-                assert [link['href'] for link in page.links if 'rel' not in link] == ['/log/' + route for route in chain]
-                assert [link['href'] for link in page.links if link.get('aria-current') == 'page'] == ['/log/' + route]
+                assert [link['href'] for link in page.links if 'rel' not in link] == (['/log/' + route for route in chain] if listed else [])
+                assert [link['href'] for link in page.links if link.get('aria-current') == 'page'] == (['/log/' + route] if listed else [])
                 for rel, target in [('prev', chain[index - 1] if index else None), ('next', chain[index + 1] if index + 1 < len(chain) else None)]:
                     assert [link['href'] for link in page.links if link.get('rel') == rel] == (['/log/' + target] if target else [])
                 for link in page.links:

@@ -2,11 +2,12 @@
   const article = document.querySelector('article.post');
   const prose = article?.querySelector(':scope > .prose');
   const host = article?.querySelector('[data-post-toc]');
-  if (!prose || !host || host.firstElementChild) return;
+  if (!prose || !host || host.querySelector('nav')) return;
   const headings = [...prose.querySelectorAll('h2, h3')].filter(heading =>
     heading.textContent.trim() && heading.getClientRects().length &&
     !heading.closest('nav, aside, figure, [hidden], [aria-hidden="true"]'));
-  if (headings.length < 4) return;
+  // The layout put a closed box here if it counted four headings; take it away if they do not all count.
+  if (headings.length < 4) { host.hidden = true; host.replaceChildren(); return; }
 
   // Reserve every existing ID, including those outside the article. Old links
   // keep their exact targets; only headings without an ID get a new one.
@@ -63,7 +64,7 @@
   }
   nav.append(list);
   details.append(summary, nav);
-  host.append(details);
+  host.replaceChildren(details);
   host.hidden = false;
 
   // Wide screens show the list open in the margin (CSS makes it sticky). Below

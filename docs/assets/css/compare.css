@@ -60,6 +60,9 @@
 @media (pointer: coarse) {
   .prose .cmp-share .cmp-link { position: relative; z-index: 1; min-height: calc(44px - .9rem); }
   .cmp-link::after { content: ""; position: absolute; inset: -.3rem -1px auto; height: 44px; }
+  /* The choices are as tall as that row already is, and the gaps between them count as theirs (t1509). */
+  .prose .cmp-tabs > button { position: relative; min-height: calc(44px - .9rem); }
+  .cmp-tabs > button::after { content: ""; position: absolute; inset: -.17rem; }
 }
 .cmp-stage {
   position: relative; overflow: hidden; border-radius: var(--r);
@@ -100,7 +103,7 @@
   font: 600 .74rem/1.2 var(--mono); letter-spacing: .01em; color: #f1f5f9;
   background: #16161ec8; border: 1px solid #ffffff26;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  text-shadow: 0 1px 4px #000a; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 4px #000a; max-width: 46%; overflow-wrap: anywhere; /* a long label takes a second line; cut short it lost its point (t1509) */
 }
 .cmp-tag.left { left: .75rem; border-left: 3px solid #f7768e; }
 .cmp-tag.right { right: .75rem; border-right: 3px solid #7dcfff; }

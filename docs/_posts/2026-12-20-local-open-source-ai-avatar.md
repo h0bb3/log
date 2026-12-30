@@ -28,7 +28,7 @@ Everything in the rendering chain is open source and runs locally across two Lin
 | Speech QA | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | MIT | `faster-whisper` with `word_timestamps=True` on CPU `int8` to catch extra trailing words and trim non-speech tails |
 | Face animation | [Ditto TalkingHead](https://github.com/antgroup/ditto-talkinghead) | Apache-2.0 | Drives head motion, blinks, and lip-sync directly in LivePortrait motion space without redrawing the painting |
 | Mouth & teeth | [MediaPipe](https://github.com/google-ai-edge/mediapipe) + CIE Lab (`mouth_fix.py`) | Apache-2.0 (MediaPipe) + MIT (wrapper) | 245 lines of CPU math tracking the 20-point inner lip contour to fix yellowed teeth inside a feathered mask |
-| Compositing | [FFmpeg](https://ffmpeg.org/legal.html) | GPL/LGPL | Antique-gold beveled medallion, sidechain music ducking, 48 kHz stereo mastering (`-15.4 LUFS`, `-1.3 dBTP`) |
+| Compositing | [FFmpeg](https://ffmpeg.org/legal.html) | GPL/LGPL | Antique-gold beveled medallion, sidechain music ducking, 48 kHz stereo mastering (-15.4 LUFS, -1.3 dBTP) |
 
 ## Why stylization beat photorealism
 
@@ -44,7 +44,7 @@ That left two real contenders to benchmark head-to-head: **Ditto alone**, and **
 ![Zoomed comparison at 2.40 seconds showing Ditto alone with crisp oil brushwork on the left versus Ditto plus LatentSync 1.6 with a blurred chin and dark mouth cavity on the right](/log/assets/img/avatar-ditto-vs-latentsync.jpg){: {% include image-sources.html path="/assets/img/avatar-ditto-vs-latentsync" widths="720,1080,1440" %} loading="lazy" decoding="async" width="1440" height="810" }
 *Frame-for-frame at 2.40 s. Ditto alone kept the painted chin and lip contours crisp; LatentSync softened the yellow teeth at an extra 46 minutes per video minute while blurring the chin and darkening the mouth interior.*
 
-Ditto warps the source painting in LivePortrait motion space rather than repainting the canvas. It peaked at **1.48–1.49 GB VRAM** (`6.4–7.1 min/min`) on the laptop's RTX 4050, and averaged **~9.9 min/min** (`7.2–8.2 GB` peak) on the shared AMD box. LatentSync added **+46 min/min** and ~18 GB of GPU memory just to soften the brushwork. An independent Codex review compared both renders frame by frame and picked Ditto alone without hesitation.
+Ditto warps the source painting in LivePortrait motion space rather than repainting the canvas. It peaked at **1.48–1.49 GB VRAM** (`6.4–7.1 min/min`) on the laptop's RTX 4050, and averaged **~9.9 min/min** (7.2–8.2 GB peak) on the shared AMD box. LatentSync added **+46 min/min** and ~18 GB of GPU memory just to soften the brushwork. An independent Codex review compared both renders frame by frame and picked Ditto alone without hesitation.
 
 ### Three virtual environments on AMD ROCm 7.2
 
@@ -65,7 +65,7 @@ MIOPEN_FIND_MODE=FAST ./narrate --script examples/sample_script.txt --video bg.m
 
 Before settling on the voice, we made a classic detour: the earliest local test clips included both an English demo and a Swedish demo using a Nordic reference clip. The catch was simple — I never wanted to narrate videos in Swedish.
 
-First, I recorded 63 seconds of relaxed English speech in a quiet room on my phone with Google Recorder. A short FFmpeg wrapper (`scripts/prepare_voice.py`) applied an 80 Hz high-pass filter, trimmed leading and trailing silence, and normalized it to `-18 LUFS`, producing a clean **49.74-second, 24 kHz mono** reference file (kept outside git). Chatterbox Multilingual clones that voice zero-shot with no fine-tuning at all.
+First, I recorded 63 seconds of relaxed English speech in a quiet room on my phone with Google Recorder. A short FFmpeg wrapper (`scripts/prepare_voice.py`) applied an 80 Hz high-pass filter, trimmed leading and trailing silence, and normalized it to -18 LUFS, producing a clean **49.74-second, 24 kHz mono** reference file (kept outside git). Chatterbox Multilingual clones that voice zero-shot with no fine-tuning at all.
 
 Once the English clone was working, we removed Swedish mode and the Nordic reference file, translated the remaining documentation to English, and wrote English-only into `AGENTS.md` as a permanent rule so every future agent sees it at startup.
 
@@ -84,9 +84,9 @@ We thought audio was solved until I watched an earlier cut of our Dust Protocol 
 
 Plain transcription cannot catch non-speech audio. The real fix was switching Whisper to **`word_timestamps=True`** so it estimates when every word ends, and checking the raw audio energy after `last_word.end`:
 
-1. Score each take for WER, trailing filler/extra tokens (`+0.60`), and non-speech bursts inside `>0.60 s` mid-sentence pauses (`+0.80`), retrying up to five seeds (`3..7`).
-2. **Conditional tail trim:** if absolute peak exceeds `0.025` past `last_word.end + 140 ms`, or more than `350 ms` of audio remains after `last_word.end`, slice cleanly at `last_word.end + 160 ms` with a `35 ms` raised-cosine fade.
-3. **Opening lead-in pads:** insert `0.65 s` of silence before Chapter 1 (`0.30 s` before later chapters) so opening fade-ins never clip the first syllable.
+1. Score each take for WER, trailing filler/extra tokens (`+0.60`), and non-speech bursts inside &gt;0.60 s mid-sentence pauses (`+0.80`), retrying up to five seeds (`3..7`).
+2. **Conditional tail trim:** if absolute peak exceeds `0.025` past `last_word.end + 140 ms`, or more than 350 ms of audio remains after `last_word.end`, slice cleanly at `last_word.end + 160 ms` with a 35 ms raised-cosine fade.
+3. **Opening lead-in pads:** insert 0.65 s of silence before Chapter 1 (0.30 s before later chapters) so opening fade-ins never clip the first syllable.
 4. **Always listen by ear.** Automated ASR still misses subtle mispronunciations (like `MediaPipe` coming out as *"Medi-appa-pipe"* or `Putting` sounding like *"Gooding"*). Auditing newly generated takes by ear before spending GPU hours on animation caught every remaining pronunciation slip.
 
 ## 245 lines of CPU math vs. 46 min/min diffusion
@@ -103,14 +103,14 @@ Instead of paying LatentSync's `+46 min/min` to repaint the entire lower face, w
 - Strictly inside the eroded, Gaussian-feathered inner-mouth mask, the script converts pixels to CIE Lab, pulls yellowed `b*` pixels toward warm painterly ivory, gently deepens the oral cavity, and applies light bilateral smoothing.
 - Runtime: **~7 seconds on a 24-second clip** and **~35–40 seconds per 90-second chapter** on CPU, leaving the surrounding oil painting intact.
 
-We then warmed up Ditto's animation itself (`narrator/animate.py`): lowering the chin pitch slightly (`+6.5°` on the original portrait, `+2.0°` on the warmer bespectacled inventor portrait), blending subtle happy expression (`6–12%`), scaling relative head motion, holding keypoint conditioning across sentences (`fix_kp_cond=3`), scheduling blinks at natural speech pauses with a late-blink safeguard (eliminating a 6.8-second end stare), and advancing audio features by `+1 frame` (`40 ms` at 25 fps) to cancel a measured `33 ms` lip-sync lag from early demos.
+We then warmed up Ditto's animation itself (`narrator/animate.py`): lowering the chin pitch slightly (+6.5° on the original portrait, +2.0° on the warmer bespectacled inventor portrait), blending subtle happy expression (6–12%), scaling relative head motion, holding keypoint conditioning across sentences (`fix_kp_cond=3`), scheduling blinks at natural speech pauses with a late-blink safeguard (eliminating a 6.8-second end stare), and advancing audio features by +1 frame (40 ms at 25 fps) to cancel a measured 33 ms lip-sync lag from early demos.
 
 ## Four FFmpeg traps we hit in production
 
 Wrapping a talking-head video into a corner medallion sounded like the easy part until FFmpeg pushed back on four separate fronts:
 
 1. **Combined filtergraph stall:** Using `asplit` to feed both `sidechaincompress` and `amix` inside the same looped video filtergraph hung in non-interactive shells. Moving audio into a dedicated two-step pass (`vox.wav -> mix.wav`), feeding the mastered voice track twice instead of splitting it, and passing `-nostdin` to the compositor's FFmpeg calls eliminated hangs completely.
-2. **Limiter auto-gain to 0 dBFS:** FFmpeg's `alimiter` enables automatic makeup gain by default, pushing peaks right to `0 dBFS`. Adding `level=false` (`alimiter=limit=0.85:level=false`) locked our 48 kHz stereo masters cleanly around **`-15.4 LUFS`** and **`-1.3 dBTP`**.
+2. **Limiter auto-gain to 0 dBFS:** FFmpeg's `alimiter` enables automatic makeup gain by default, pushing peaks right to 0 dBFS. Adding `level=false` (`alimiter=limit=0.85:level=false`) locked our 48 kHz stereo masters cleanly around **-15.4 LUFS** and **-1.3 dBTP**.
 3. **The vanishing circle mask (raw square bug):** At some card-to-gameplay cuts in our first long documentary, the antique-gold medallion suddenly vanished and turned into a raw unmasked square. Concatenating still cards with video clips whose color-space or SAR tags differed slightly forced FFmpeg to re-initialize the filtergraph mid-stream, starving our single-frame `mask.png` and `ring.png` inputs. Passing `-loop 1` on both images with `:shortest=1` on `alphamerge`/overlays and normalizing every B-roll clip to uniform `bt709` + `setsar=1` kept the gold rim intact on every decoded frame.
 4. **Two-frame chapter flashes & AAC priming seams:** `-stream_loop 1` wrapped 20 ms back to frame 0 at chapter endings, and concatenating chapters with `-c:a copy` left AAC priming mismatches. Replacing loop wraparound with `tpad=stop_mode=clone`, re-encoding the concatenated audio in **one continuous 48 kHz AAC pass** (`aresample=async=1:first_pts=0`), and embedding `FFMETADATA1` chapter markers fixed every chapter transition.
 
@@ -146,7 +146,7 @@ Just as important: we never let the builder grade its own homework. An independe
 | Ditto speed & peak memory (laptop RTX 4050) | 6.4–7.1 min/min, 1.48–1.49 GB VRAM |
 | Ditto speed & peak memory (shared AMD box) | ~9.9 min/min, 7.2–8.2 GB peak |
 | `mouth_fix.py` CPU cost | ~7 s per 24 s clip · ~35–40 s per 90 s chapter |
-| Final documentary audio master | 48 kHz stereo AAC, `-15.4 LUFS`, `LRA 4.0 LU`, `-1.3 dBTP` |
+| Final documentary audio master | 48 kHz stereo AAC, -15.4 LUFS, LRA 4.0 LU, -1.3 dBTP |
 | Cloud voice or video APIs used | 0 |
 
 ## Take it

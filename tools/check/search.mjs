@@ -471,7 +471,10 @@ async function checkSeries() {
     assert.equal(await page.$eval('#search-projects', el => el.hidden), true);
     test.checkRequests();
     await page.goto(found[0][0], { waitUntil: 'domcontentloaded' });
-    const box = await page.$$eval('#post-series li a', links => links.map(a => a.href));
+    let box = await page.$$eval('#post-series li a', links => links.map(a => a.href));
+    // A series of two parts has no list: its box is the article and the one link to the other part (t1509).
+    if (!box.length) box = await page.$eval('#post-series .series-links a', link =>
+      link.rel === 'prev' ? [link.href, location.href.split('#')[0]] : [location.href.split('#')[0], link.href]);
     assert(box.length > 1);
     assert.deepEqual(found, box.map((href, i) => [href, `${name}, part ${i + 1} of ${box.length}`]));
     await test.context.close();
@@ -771,8 +774,9 @@ async function checkTagsSearch() {
         coarse: matchMedia('(pointer: coarse)').matches,
         wrapped: lr.top >= hr.bottom - 1,
         headHeight: headRect.height,
-        linkTop: lr.top, linkLeft: lr.left, linkWidth: lr.width, linkHeight: lr.height,
-        postTop: pr.top,
+        // Within the group: the cloud above is taller on touch screens (t1509), which moves every group down.
+        linkTop: lr.top - group.getBoundingClientRect().top, linkLeft: lr.left, linkWidth: lr.width, linkHeight: lr.height,
+        postTop: pr.top - group.getBoundingClientRect().top,
         afterContent: after.content,
       };
     }, id);
@@ -828,8 +832,8 @@ async function checkTagsSearch() {
             details[group.id] = {
               wrapped: lr.top >= hr.bottom - 1,
               headHeight: group.querySelector('.tag-head').getBoundingClientRect().height,
-              linkTop: lr.top, linkLeft: lr.left, linkWidth: lr.width, linkHeight: lr.height,
-              postTop: pr.top, afterHeight: ar.height, afterWidth: ar.width,
+              linkTop: lr.top - group.getBoundingClientRect().top, linkLeft: lr.left, linkWidth: lr.width, linkHeight: lr.height,
+              postTop: pr.top - group.getBoundingClientRect().top, afterHeight: ar.height, afterWidth: ar.width,
             };
           }
         }

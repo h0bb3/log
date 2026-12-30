@@ -43,10 +43,12 @@
 @media (pointer: coarse) {
   .prose .post-anchor::after { content: ""; position: absolute; left: 0; top: 50%; width: 44px; height: 44px; transform: translateY(-50%); }
 }
-/* Article copy-link button in .post-head .meta (t1284): created progressively by
-   post-anchors.js so there is no dead button without JS. Both "Copy link" and
-   "Copied ✓" share one grid cell so the receipt changes zero pixels of layout. */
+/* Article copy-link button in .post-head .meta (t1284): in the page from the start so that
+   nothing moves when post-anchors.js takes it over (t1509), and hidden without JavaScript.
+   Both "Copy link" and "Copied ✓" share one grid cell so the receipt changes zero pixels of layout. */
 .post-copy { white-space: nowrap; }
+:root:not([data-theme-ready]) .post-copy { display: none; }
+.post-copy-link:disabled { cursor: default; }
 .post-copy-link {
   position: relative; display: inline-grid; align-items: baseline; justify-items: center; vertical-align: baseline;
   max-width: 100%; margin: 0; padding: .1rem .45rem;

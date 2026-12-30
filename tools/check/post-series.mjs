@@ -24,10 +24,13 @@ try {
       await page.goto(new URL(chain[index], base).href, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.post-series');
       assert.match(await page.$eval('.series-heading', el => el.textContent), new RegExp(`${name}.*Part ${index + 1} of ${chain.length}`));
-      assert.equal(await page.$eval('.post-series details', el => el.open), false);
-      const links = await page.$$eval('.post-series ol a', els => els.map(el => el.href));
+      // Two parts have each other as their one link, and no list of all parts (t1509).
+      const listed = chain.length > 2;
+      assert.equal((await page.$$('.post-series details')).length, listed ? 1 : 0);
+      if (listed) assert.equal(await page.$eval('.post-series details', el => el.open), false);
+      const links = listed ? await page.$$eval('.post-series ol a', els => els.map(el => el.href)) : chain.map(path => new URL(path, base).href);
       assert.deepEqual(links, chain.map(path => new URL(path, base).href));
-      assert.equal(await page.$eval('.post-series [aria-current="page"]', el => el.href), page.url());
+      if (listed) assert.equal(await page.$eval('.post-series [aria-current="page"]', el => el.href), page.url());
       for (const [rel, target] of [['prev', chain[index - 1]], ['next', chain[index + 1]]]) {
         assert.deepEqual(await page.$$eval(`.post-series [rel="${rel}"]`, els => els.map(el => el.href)), target ? [new URL(target, base).href] : []);
       }
@@ -42,15 +45,20 @@ try {
       assert.equal(await page.$eval('.post-head .series-pos a', el => el.getAttribute('href')), '#post-series');
       assert.equal(await page.$eval('#post-series', el => el.matches('nav.post-series')), true);
       assert(await page.$$eval('.post-toc a', links => links.every(el => document.querySelector('.prose').contains(document.getElementById(decodeURIComponent(el.hash.slice(1)))))));
-      await page.focus('.post-series summary');
-      await page.keyboard.press('Enter');
-      assert(await page.$eval('.post-series details', el => el.open));
-      await page.keyboard.press('Tab');
-      assert(await page.evaluate(() => document.activeElement.matches('.post-series ol a')));
+      if (listed) {
+        await page.focus('.post-series summary');
+        await page.keyboard.press('Enter');
+        assert(await page.$eval('.post-series details', el => el.open));
+        await page.keyboard.press('Tab');
+        assert(await page.evaluate(() => document.activeElement.matches('.post-series ol a')));
+      } else {
+        await page.focus('.post-series [rel]');
+        assert(await page.evaluate(() => document.activeElement.matches('.post-series .series-links a')));
+      }
       assert(await page.$$eval('.post-series a, .post-series summary', els => els.every(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })));
       if (shots && (chain.length < 9 || [0, 3, 8].includes(index))) {
         await page.$eval('.post-series', el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
-        await page.waitForFunction(() => { const r = document.querySelector('.post-series summary').getBoundingClientRect(); return r.top >= 50 && r.bottom <= innerHeight; });
+        await page.waitForFunction(() => { const r = (document.querySelector('.post-series summary') || document.querySelector('.post-series [rel]')).getBoundingClientRect(); return r.top >= 50 && r.bottom <= innerHeight; });
         await page.screenshot({ path: `${shots}/${name.toLowerCase().replaceAll(' ', '-')}-${index + 1}.png` });
       }
       assert.deepEqual(errors, []);

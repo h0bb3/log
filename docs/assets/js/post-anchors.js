@@ -1,6 +1,6 @@
 // Article link button in .post-head .meta (t1284) and a small "#" after every
-// article h2/h3 (t343). Both are added progressively so there is no dead control
-// without JavaScript, and share a single manual-copy fallback field per article.
+// article h2/h3 (t343). The button is in the page from the start and hidden without
+// JavaScript; the "#" links are added here. They share one manual-copy field per article.
 (() => {
   const article = document.querySelector('article.post');
   if (!article) return;
@@ -18,53 +18,17 @@
   };
 
   // Clean article URL (no #fragment or ?query) copied from .post-head .meta (t1284).
+  // The layout renders the button disabled; without this script it stays hidden (CSS).
   const meta = article.querySelector('.post-head .meta');
-  if (meta && !meta.querySelector('.post-copy')) {
+  const button = meta?.querySelector('.post-copy-link');
+  if (button && !button.dataset.bound) {
+    button.dataset.bound = '';
+    button.disabled = false;
+    const status = meta.querySelector('.post-copy-status');
     const cleanUrl = () => {
       if (location.origin && location.origin !== 'null') return new URL(location.pathname, location.origin).href;
       return document.querySelector('link[rel="canonical"]')?.href || location.href.split(/[?#]/)[0];
     };
-    const host = document.createElement('span');
-    host.className = 'post-copy';
-    const sep = document.createElement('span');
-    sep.setAttribute('aria-hidden', 'true');
-    sep.textContent = '·';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'post-copy-link';
-    button.setAttribute('aria-label', 'Copy link');
-    const labelSpan = document.createElement('span');
-    labelSpan.className = 'post-copy-label';
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const icon = document.createElementNS(svgNS, 'svg');
-    icon.setAttribute('width', '13');
-    icon.setAttribute('height', '13');
-    icon.setAttribute('viewBox', '0 0 24 24');
-    icon.setAttribute('fill', 'none');
-    icon.setAttribute('stroke', 'currentColor');
-    icon.setAttribute('stroke-width', '2');
-    icon.setAttribute('stroke-linecap', 'round');
-    icon.setAttribute('stroke-linejoin', 'round');
-    icon.setAttribute('aria-hidden', 'true');
-    for (const d of [
-      'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71',
-      'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'
-    ]) {
-      const path = document.createElementNS(svgNS, 'path');
-      path.setAttribute('d', d);
-      icon.append(path);
-    }
-    labelSpan.append(icon, 'Copy link');
-    const doneSpan = document.createElement('span');
-    doneSpan.className = 'post-copy-done';
-    doneSpan.setAttribute('aria-hidden', 'true');
-    doneSpan.textContent = 'Copied ✓';
-    button.append(labelSpan, doneSpan);
-    const status = document.createElement('span');
-    status.className = 'post-copy-status';
-    status.setAttribute('role', 'status');
-    host.append(sep, ' ', button, status);
-    meta.append(' ', host);
 
     let busy = false, clear, manual;
     const reset = () => {

@@ -36,14 +36,17 @@ global pager can omit links that the series already offers.
     <a rel="next" data-nav="next" href="{{ next_part.url | relative_url }}"><small>Next in series</small>{{ next_part.title | escape }}</a>
         {%- endif -%}
   </div>
+        {%- comment -%}With two parts the link above already is the whole list (t1509).{%- endcomment -%}
+        {%- if series_parts.size > 2 %}
   <details>
     <summary>All {{ series_parts.size }} parts</summary>
     <ol>
-        {%- for part in series_parts %}
+          {%- for part in series_parts %}
       <li><a href="{{ part.url | relative_url }}"{% if part.url == page.url %} aria-current="page"{% endif %}>{{ part.title | escape }}</a></li>
-        {%- endfor %}
+          {%- endfor %}
     </ol>
   </details>
+        {%- endif -%}
       {%- endif %}
 </nav>
       {%- endif -%}

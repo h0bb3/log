@@ -63,7 +63,16 @@ would repeat a card.
     <a class="card"{% if post.url == page.next.url %} data-nav="next"{% elsif post.url == page.previous.url %} data-nav="prev"{% endif %} href="{{ post.url | relative_url }}">
       <div class="thumb">{% if card_image != '' %}<img src="{{ card_image | escape }}" alt="" loading="lazy" decoding="async">{% else %}<span>h0</span>{% endif %}</div>
       <div class="card-body">
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
+        <p class="card-meta"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
+        {%- comment -%}As on the home page: say that a card is a part of a series, and which (t1509).{%- endcomment -%}
+        {%- assign series_name = site.data.series[post.series].name -%}
+        {%- if series_name -%}
+          {%- include series-parts.html key=post.series -%}
+          {%- for part in series_parts -%}
+            {%- if part.url == post.url %} <span>{{ series_name | escape }}, part {{ forloop.index }} of {{ series_parts.size }}</span>{% endif -%}
+          {%- endfor -%}
+        {%- endif -%}
+        </p>
         <h3>{{ post.title }}</h3>
       </div>
     </a>

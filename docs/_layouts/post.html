@@ -19,6 +19,8 @@ layout: default
       <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>
       <span class="read-time"><span aria-hidden="true">·</span> {{ minutes }} min read</span>
       {% include post-series.html variant='head' %}
+      {%- comment -%}In the page from the start, so that it moves nothing when post-anchors.js takes it over (t1509).{%- endcomment %}
+      <span class="post-copy"><span aria-hidden="true">·</span> <button type="button" class="post-copy-link" aria-label="Copy link" disabled><span class="post-copy-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Copy link</span><span class="post-copy-done" aria-hidden="true">Copied ✓</span></button><span class="post-copy-status" role="status"></span></span>
     </p>
     <h1>{{ page.title }}</h1>
     {% if page.description %}<p class="dek">{{ page.description }}</p>{% endif %}
@@ -27,7 +29,18 @@ layout: default
     <ul class="tags">{% for tag in page.tags %}<li><a href="{{ '/tags.html' | relative_url }}#{{ tag | slugify }}">{{ tag }}</a></li>{% endfor %}</ul>
     {% endif %}
   </header>
+  {%- comment -%}
+  The closed contents box is in the page from the start when the text has four headings or more, so that
+  the text below does not move when post-toc.js fills it (t1509). Without JavaScript CSS hides it.
+  {%- endcomment -%}
+  {%- assign toc_h2 = content | split: '<h2' | size -%}
+  {%- assign toc_h3 = content | split: '<h3' | size -%}
+  {%- assign toc_count = toc_h2 | plus: toc_h3 | minus: 2 %}
+  {% if toc_count >= 4 -%}
+  <div class="post-toc wrap" data-post-toc><details inert><summary>On this page<span class="post-toc-count"> · {{ toc_count }} sections</span></summary></details></div>
+  {%- else -%}
   <div class="post-toc wrap" data-post-toc hidden></div>
+  {%- endif %}
   <div class="prose wrap">
 {% include post-print-content.html content=content %}
   </div>
@@ -51,9 +64,9 @@ layout: default
     {%- endif %}
   </footer>
 </article>
-<script src="{{ '/assets/js/post-toc.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/js/post-toc.js' | relative_url }}?v=2" defer></script>
 {% if content contains '<pre' %}<script src="{{ '/assets/js/post-code.js' | relative_url }}" defer></script>{% endif %}
-<script src="{{ '/assets/js/post-anchors.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/js/post-anchors.js' | relative_url }}?v=2" defer></script>
 <script src="{{ '/assets/js/post-scroll.js' | relative_url }}" defer></script>
 <script src="{{ '/assets/js/post-images-viewer.js' | relative_url }}" defer></script>
 {% if content contains '<video' %}<script src="{{ '/assets/js/post-media.js' | relative_url }}" defer></script>{% endif %}

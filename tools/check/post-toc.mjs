@@ -42,7 +42,14 @@ async function newPage(width, js = true, reduced = false) {
     const name = url.pathname.match(/\/(toc-\w+)\.html$/)?.[1];
     if (name in bodies) {
       const body = bodies[name];
-      return request.respond({ status: 200, contentType: 'text/html', body: template.replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + body) });
+      // As the layout does (t1509): the closed box from four headings on, counted in the markup, else the hidden host.
+      const count = (body.match(/<h[23]\b/g) || []).length;
+      const host = count >= 4
+        ? `<div class="post-toc wrap" data-post-toc><details inert><summary>On this page<span class="post-toc-count"> · ${count} sections</span></summary></details></div>`
+        : '<div class="post-toc wrap" data-post-toc hidden></div>';
+      return request.respond({ status: 200, contentType: 'text/html', body: template
+        .replace(/<div class="post-toc wrap" data-post-toc[\s\S]*?<\/div>(?=\s*<div class="prose wrap">)/, host)
+        .replace(/(<div class="prose wrap">)[\s\S]*?(?=<\/div>\s*<footer class="post-foot)/, '$1' + body) });
     }
     request.continue();
   });
@@ -555,7 +562,8 @@ try {
       }
     } else {
       await page.goto(real + '#how-one-geometry-stream-feeds-four-worlds', { waitUntil: 'networkidle2' });
-      assert(await page.$eval('[data-post-toc]', el => el.hidden));
+      // Without JavaScript the box that the layout renders is not shown (t1509).
+      assert(await page.$eval('[data-post-toc]', el => !el.getClientRects().length));
       await checkTarget(page, 'how-one-geometry-stream-feeds-four-worlds', false);
       assert.equal(await page.$$eval('.prose h2, .prose h3', els => els.length), 7);
       assert(await page.$eval('.progress', el => getComputedStyle(el).display === 'none'));
