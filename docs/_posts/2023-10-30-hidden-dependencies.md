@@ -3,7 +3,7 @@ layout: post
 title:  "Hidden Dependencies"
 description: "The Road to Hell is Paved with Good Intentions"
 author: "h0bb3"
-tags: "programming coding dev"
+tags: "programming development"
 ---
 
 In general, when some part (A) of code needs some other part (B) to work, we have a dependency. In its simplest form A and B are functions and A simply calls B. This is a basic construction available in most programming languages. In this case, the dependency is quite explicit - we can easily see the call in the code, if we use a compiler it will check that B exists and that the call is valid (parameters, etc), if we are in an interpreted environment the interpreter will let us know if things did not work out well with the call. We can even use some tools to trace these explicit dependencies and reason about the structure of the code in some sense.

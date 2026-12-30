@@ -110,7 +110,8 @@ try {
       await page.waitForSelector(option);
       await filter(page, 'game');
       await selection(page, 0);
-      assert.equal(await page.$eval(option + ' mark', el => el.textContent), 'game');
+      // The mark keeps the result's own spelling: the first hit was the tag `game` until it was merged into `games` (t1509).
+      assert.equal(await page.$eval(option + ' mark', el => el.textContent.toLowerCase()), 'game');
       await audit(page, `jump-${scheme}-${width}-${font}`);
       const last = (await page.$$(option)).length - 1;
       assert(last > 2);

@@ -4,7 +4,7 @@ title:  "An Audience of One"
 description: "A markdown reader, built almost entirely by an AI, for reading what the AI writes."
 author: "h0bb3"
 comments_id: 26
-tags: "programming rust ai-development bespoke markdown claude tooling"
+tags: "programming rust ai-development bespoke markdown claude tools"
 ---
 
 # An Audience of One: How AI Made Bespoke Software Free
