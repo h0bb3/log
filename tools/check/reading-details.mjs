@@ -257,7 +257,9 @@ try {
       // One column, and the wide tiles of the other layouts, have the full text.
       const small = tile.which !== 'only' && tile.width < widest * .7 && !(i === 0);
       if (tile.which !== 'only') assert.equal(tile.which, small ? 'blurb-short' : 'blurb-full', `${width}px: ${tile.name} (${tile.width} px of ${widest})`);
-      if (small && percent === 100 && !wider) assert(tile.lines <= 2, `${width}px: the short text of ${tile.name} takes ${tile.lines} lines`);
+      // Two lines in this machine's font and three in a wider one, so the limit is on the text itself, whatever the font.
+      if (small) assert(tile.text.length <= 56, `the short text of ${tile.name} is ${tile.text.length} characters: «${tile.text}»`);
+      if (small && percent === 100) assert(tile.lines <= 3, `${width}px: the short text of ${tile.name} takes ${tile.lines} lines`);
     }
     if (width === 390) {
       assert(tiles.every(tile => tile.which !== 'blurb-short'), 'a phone shows a short text');
@@ -268,7 +270,7 @@ try {
     assert(overflow <= 0, `${width}px ${percent}%: the home page is ${overflow} px too wide`);
     await page.close();
   }
-  console.log('PASS project tiles: every text is whole at 320 to 2400 px, also in a wider font; small tiles show the short one in two lines, a phone the full one');
+  console.log('PASS project tiles: every text is whole at 320 to 2400 px, also in a wider font; small tiles show the short one, a phone the full one');
 
   // 7. A series of two parts has its other part as a link and no list; a longer one keeps the list.
   {
@@ -363,6 +365,25 @@ try {
       }
       if (i === 2) await shot(page, 'comparison-label-390');
     }
+    // The longest labels of the site on a narrow phone: three lines hold every one of them.
+    await page.setViewport({ width: 375, height: 844, hasTouch: true, isMobile: true });
+    await page.goto(at('2026/12/10/one-engine-four-worlds.html'), { waitUntil: 'networkidle2' });
+    const count = await page.$$eval('.cmp', els => els.length);
+    let tried = 0, longestLabel = 0;
+    for (let n = 0; n < count; n++) {
+      const buttons = await page.evaluate(n => document.querySelectorAll('.cmp')[n].querySelectorAll('.cmp-tabs > button').length, n);
+      for (let i = 0; i < buttons; i++) {
+        await page.evaluate((n, i) => document.querySelectorAll('.cmp')[n].querySelectorAll('.cmp-tabs > button')[i].click(), n, i);
+        await page.waitForFunction((n, i) => document.querySelectorAll('.cmp')[n].querySelectorAll('.cmp-tabs > button')[i].getAttribute('aria-pressed') === 'true', {}, n, i);
+        const labels = await page.evaluate(n => [...document.querySelectorAll('.cmp')[n].querySelectorAll('.cmp-tag')].map(tag => ({ text: tag.textContent, cut: tag.scrollHeight > tag.clientHeight + 1 })), n);
+        for (const label of labels) {
+          assert(!label.cut, `375 px: the label «${label.text}» of comparison ${n + 1} is cut`);
+          longestLabel = Math.max(longestLabel, label.text.length);
+        }
+        tried++;
+      }
+    }
+    assert(tried >= 8 && longestLabel >= 28, `tried ${tried} choices, the longest label has ${longestLabel} characters`);
     await page.close();
   }
   // With 200% text at 320 px the menu has two rows, and labels have little room on the picture.
@@ -411,7 +432,7 @@ try {
     assert(longest >= 20, 'no long label to try');
     await page.close();
   }
-  console.log('PASS touch: header links, tags and comparison choices are taller under a finger; comparison labels are whole, two lines at most with large text; a tap in the two-row menu lands where it is put');
+  console.log('PASS touch: header links, tags and comparison choices are taller under a finger; comparison labels are whole at 375 and 390 px, two lines at most with large text; a tap in the two-row menu lands where it is put');
 } finally {
   await browser.close();
 }

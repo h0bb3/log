@@ -106,11 +106,13 @@
   background: #16161ec8; box-shadow: 0 0 0 1px #ffffff26;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   text-shadow: 0 1px 4px #000a;
-  /* A long label takes a second line; cut after one it lost its point (t1509). Never more than two: with large text
-     six lines covered the picture and ran out of it. Each stops .85rem short of the middle, clear of the other and of the divider. */
+  /* A long label takes the lines it needs, up to three; cut after one it lost its point (t1509). With large text on a
+     small screen two, below: six lines covered the picture and ran out of it. Each stops .85rem short of the middle,
+     clear of the other and of the divider. */
   max-width: calc(50% - 1.6rem); overflow-wrap: anywhere; overflow: hidden;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
 }
+@container page (width < 16rem) { .cmp-tag { -webkit-line-clamp: 2; } }
 .cmp-tag.left { left: .75rem; border-left: 3px solid #f7768e; }
 .cmp-tag.right { right: .75rem; border-right: 3px solid #7dcfff; }
 .prose .cmp figcaption {
