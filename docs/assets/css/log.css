@@ -524,11 +524,11 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .tags a::before { content: "#"; color: var(--deco); }
 .tags a:hover { color: var(--cyan); border-color: var(--cyan); }
 .tags small { margin-left: .3rem; }
-/* Taller under a finger, and the gaps between the tags count as theirs (t1509). */
+/* Under a finger half of the gap around a tag counts as its own (t1509). Drawn as before: a taller row of tags moves
+   the article down, and with it which pictures a phone fetches ahead. */
 @media (pointer: coarse) {
-  .tags { gap: .5rem; }
-  .tags a { position: relative; padding-block: .4rem; }
-  .tags a::after { content: ""; position: absolute; inset: -.25rem; }
+  .tags a { position: relative; }
+  .tags a::after { content: ""; position: absolute; inset: -.2rem; }
 }
 .page-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.5rem; }
 .page-head h1 { font: 800 clamp(2.4rem, 6vw, 4rem)/1 var(--mono); letter-spacing: -.05em; margin: 0; }

@@ -263,8 +263,9 @@ try {
     }
     if (width === 390) {
       assert(tiles.every(tile => tile.which !== 'blurb-short'), 'a phone shows a short text');
-      // The picture keeps room above the first words however long the text is.
-      for (const tile of tiles) assert(tile.clear >= 80, `390px: only ${tile.clear} px of ${tile.name}'s picture is above its text`);
+      // The picture keeps room above the first words however long the text is, in any font: the tile's 5rem and the
+      // text block's 2.2rem of top padding, and for the first tile its text block's 4rem (it has always shown its whole text).
+      for (const [i, tile] of tiles.entries()) assert(tile.clear >= (i ? 110 : 60), `390px: only ${tile.clear} px of ${tile.name}'s picture is above its text`);
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert(overflow <= 0, `${width}px ${percent}%: the home page is ${overflow} px too wide`);
@@ -337,7 +338,7 @@ try {
     const cloud = await page.$$eval('.cloud a, ul.tags a', els => els.length);
     assert(cloud > 40);
     const tag = await reach('.tags a', 5);
-    assert(tag.drawn >= 30 && tag.height >= 38, `a tag is ${tag.drawn} px high and takes a finger on ${tag.height} px`);
+    assert(tag.height >= tag.drawn + 5 && tag.height >= 31, `a tag is ${tag.drawn} px high and takes a finger on ${tag.height} px`);
     // No tag's target reaches into its neighbour.
     const owners = await page.$$eval('.tags a', els => els.slice(0, 30).every(el => {
       const box = el.getBoundingClientRect();

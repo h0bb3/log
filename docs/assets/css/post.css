@@ -1,13 +1,13 @@
 /* ---------- post ---------- */
 .post-head { padding: clamp(3rem, 8vw, 5.5rem) 0 1.2rem; }
-.post-head h1 { font: 800 clamp(2rem, 5vw, 3.2rem)/1.06 var(--mono); letter-spacing: -.05em; margin: .8rem 0 .9rem; }
+.post-head h1 { font: 800 clamp(2rem, 5vw, 3.2rem)/1.06 var(--mono); letter-spacing: -.05em; margin: .6rem 0 .9rem; }
 .meta { margin: 0; color: var(--muted); font: .8rem var(--mono); }
 /* The line breaks between its parts. Each dot sits in the left padding of the part it leads, and the row is
    drawn that much further left with the overhang cut away, so a part that starts a line has no loose dot (t1509).
    The cut stops 5px short of the text for a focus ring, and is far outside the other sides for the button's touch target.
    On screen only: in a PDF the cut puts the date last in the page's text, after the article. */
 @media screen {
-  .post-head .meta { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: .25rem; margin-left: -3ch; clip-path: inset(-4rem -100vw -4rem calc(3ch - 5px)); }
+  .post-head .meta { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -3ch; clip-path: inset(-4rem -100vw -4rem calc(3ch - 5px)); }
   .post-head .meta > * { padding-left: 3ch; }
   .post-head .meta > * > [aria-hidden]:first-child { display: inline-block; width: 1ch; margin-left: -2ch; }
 }
