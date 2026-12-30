@@ -9,6 +9,9 @@
 @media screen {
   .post-head .meta { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -3ch; clip-path: inset(-4rem -100vw -4rem calc(3ch - 5px)); }
   .post-head .meta > * { padding-left: 3ch; }
+  /* A link in the row above the button wins the shared pixel between the rows: the button's box is hit from the
+     whole pixel its top edge falls in, half a pixel into the link. */
+  .post-head .meta a { position: relative; z-index: 1; }
   .post-head .meta > * > [aria-hidden]:first-child { display: inline-block; width: 1ch; margin-left: -2ch; }
 }
 .meta time { color: var(--green); }

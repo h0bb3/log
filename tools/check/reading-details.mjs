@@ -338,7 +338,14 @@ try {
     const cloud = await page.$$eval('.cloud a, ul.tags a', els => els.length);
     assert(cloud > 40);
     const tag = await reach('.tags a', 5);
-    assert(tag.height >= tag.drawn + 5 && tag.height >= 31, `a tag is ${tag.drawn} px high and takes a finger on ${tag.height} px`);
+    assert(tag.height >= tag.drawn + 6 && tag.height >= 32, `a tag is ${tag.drawn} px high and takes a finger on ${tag.height} px`);
+    // Two neighbours in a row share the gap between them: its middle belongs to one of them.
+    const between = await page.$$eval('.tags a', els => {
+      const pair = els.map((el, i) => [el, els[i + 1]]).find(([a, b]) => b && Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 1);
+      const [a, b] = pair.map(el => el.getBoundingClientRect());
+      return [-1, 0, 1].map(dx => pair.includes(document.elementFromPoint((a.right + b.left) / 2 + dx, a.top + a.height / 2)));
+    });
+    assert(between.every(Boolean), `the gap between two tags belongs to neither (${between})`);
     // No tag's target reaches into its neighbour.
     const owners = await page.$$eval('.tags a', els => els.slice(0, 30).every(el => {
       const box = el.getBoundingClientRect();

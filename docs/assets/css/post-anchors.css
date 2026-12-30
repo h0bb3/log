@@ -73,11 +73,11 @@
 }
 .post-copy-manual { position: relative; z-index: 1; margin: .55rem 0 .2rem; }
 @media (pointer: coarse) {
-  /* Expand to a 44 px vertical hit target mostly downward into the gap above h1,
-     staying clear of any wrapped .series-pos link above it. */
+  /* Expand to a 44 px vertical hit target downward into the gap above h1. Nothing upward: the rows of the date line
+     stand close, and .15rem up took taps on the lower edge of a .series-pos link in the row above (t1509). */
   .post-copy-link::after {
     content: ""; position: absolute; left: -.25rem; right: -.25rem;
-    top: clamp(-.15rem, calc((100% - 44px) / 2), 0px); bottom: 0; min-height: 44px;
+    top: 0; bottom: 0; min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) { .prose .post-anchor, .post-copy-link { transition: none; } }

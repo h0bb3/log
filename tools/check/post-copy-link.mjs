@@ -413,9 +413,13 @@ try {
           let seriesHitOk = true;
           if (seriesLink) {
             const rects = [...seriesLink.getClientRects()].filter(sr => sr.width > 1 && sr.height > 1);
+            // The middle is the link's. Its lower edge is never the button's: the button's touch area in the row below
+            // took the last two pixels (t1509). Where the link wraps, the edge of one line may be the next line's text.
             seriesHitOk = rects.length > 0 && rects.every(sr => {
-              const hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
-              return hit === seriesLink || seriesLink.contains(hit);
+              const at = y => document.elementFromPoint(sr.left + sr.width / 2, y);
+              const middle = at(sr.top + sr.height / 2);
+              return (middle === seriesLink || seriesLink.contains(middle))
+                && [sr.bottom - 2, sr.bottom - 1, sr.bottom - .3].every(y => !btn.contains(at(y)));
             });
           }
           const btnHit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

@@ -133,6 +133,7 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass) {
         unfinished: requests.filter(r => !r.finished && !r.error).length,
         ownRequests: own.length, ownBytes: own.reduce((n, r) => n + (r.finished ? r.bytes : 0), 0),
         media: [...new Set(own.filter(r => r.type === 'image' || r.type === 'media').map(relative))].sort(),
+        mediaBytes: Object.fromEntries(own.filter(r => (r.type === 'image' || r.type === 'media') && r.finished).map(r => [relative(r), r.bytes])),
         ...(dynamic ? { dynamicCount: dynamic.count, dynamicMedia: dynamic.media, dynamicExternal: dynamic.external } : {}),
         youtube: youtube.map(r => r.url),
         thirdParty: external.filter(r => !youtubeHost.test(new URL(r.url).hostname))
@@ -175,13 +176,27 @@ function dynamicProblems(dyn, phase) {
   return problems;
 }
 
-// Lazy pictures that stand at the edge of the distance within which Chromium fetches ahead (1250 px below the window):
-// fetched in one system font and not in a wider one, so a phase neither requires nor forbids them. Their bytes are
-// in the baseline when the machine that wrote it fetched them. The first picture of The Engine Room stands 141 px
-// inside the distance on homarchy and outside it in CI (t1509).
+// Lazy pictures that stand at the edge of the distance within which Chromium fetches ahead (1250 px below the window
+// in this profile): fetched in one system font and not in a wider one, so a phase neither requires nor forbids them.
+// Their bytes count in that phase either way, see optionalBytes. The first picture of The Engine Room stands 141 px
+// inside the distance on homarchy; CI did not fetch it (t1509).
 const edgeMedia = {
   '2026/07/27/the-engine-room.html': { top: ['/log/assets/img/irontide-w6-water.jpg'] },
 };
+
+// The bytes of optional media a phase did not fetch, as a later phase measured them. They are added to that phase's
+// own bytes both when a baseline is written and when one is checked, so limit and verdict are the same on a machine
+// that fetches the picture early and on one that does not. One that no later phase fetched cannot be counted.
+function optionalBytes(phases, phase, optional) {
+  const later = phases.slice(phases.indexOf(phase) + 1);
+  const counted = [], never = [];
+  let bytes = 0;
+  for (const media of optional.filter(m => !phase.media.includes(m))) {
+    const found = later.find(p => p.mediaBytes[media] !== undefined);
+    if (found) { bytes += found.mediaBytes[media]; counted.push(media); } else never.push(media);
+  }
+  return { bytes, counted, never };
+}
 
 const defaults = [
   { path: '', scroll: '.latest', phase: 'cards-visible',
@@ -203,7 +218,7 @@ async function measureAll(pages, run) {
 if (!judged) {
   for (const { path, scroll, phase, pass } of defaults.filter(entry => args.includes('--home') ? !entry.path : entry.path)) {
     const { url, phases, requests } = await measure(path, scroll, phase, {}, pass);
-    const compact = phases.map(({ ownRequests, ownBytes, media, dynamicCount, dynamicMedia, dynamicExternal, youtube, thirdParty, broken, ...rest }) => rest);
+    const compact = phases.map(({ ownRequests, ownBytes, media, mediaBytes, dynamicCount, dynamicMedia, dynamicExternal, youtube, thirdParty, broken, ...rest }) => rest);
     console.log(JSON.stringify({ url, profile: '390x844 DPR3, cold cache, 200 kB/s down, 150 ms RTT, CPU 4x', phases: compact, requests }));
   }
 } else if (baselineFile) {
@@ -235,12 +250,17 @@ if (!judged) {
       }
       const dynSet = new Set(p.dynamicMedia || []);
       const optional = edgeMedia[path]?.[p.phase] || [];
-      const notFetched = optional.filter(m => !p.media.includes(m));
-      if (notFetched.length) console.error(`NOTE ${result.url} ${p.phase}: optional media not fetched here, so its bytes are not in the baseline: ${notFetched.join(', ')}`);
+      const later = optionalBytes(result.phases, p, optional);
+      if (later.never.length) {
+        console.error(`BROKEN ${result.url} ${p.phase}: optional media not fetched in a later phase either ${later.never.join(', ')}`);
+        process.exit(2);
+      }
+      if (later.counted.length) console.error(`NOTE ${result.url} ${p.phase}: counted ${later.bytes} bytes for optional media not fetched here: ${later.counted.join(', ')}`);
+      const bytes = p.ownBytes + later.bytes;
       const fixedMedia = (dyn ? p.media.filter(m => topMedia.has(m) || !dynSet.has(m)) : p.media).filter(m => !optional.includes(m));
       phaseEntries[p.phase] = {
-        baselineBytes: p.ownBytes,
-        budgetBytes: Math.ceil(p.ownBytes * (1 + headroom)),
+        baselineBytes: bytes,
+        budgetBytes: Math.ceil(bytes * (1 + headroom)),
         media: fixedMedia,
         ...(optional.length ? { optionalMedia: optional } : {}),
         ...(dyn ? { dynamicMedia: dyn } : {}),
@@ -268,14 +288,18 @@ if (!judged) {
       const actual = result.phases.find(p => p.phase === name);
       if (!actual) { if (!result.failure) { entry.broken = [...(entry.broken || []), `missing ${name} phase`]; broken++; } continue; }
       const problems = [];
-      if (actual.ownBytes > limits.budgetBytes) problems.push(`own bytes ${actual.ownBytes} > budget ${limits.budgetBytes} (baseline ${limits.baselineBytes})`);
+      const optional = limits.optionalMedia || [];
+      const later = optionalBytes(result.phases, actual, optional);
+      const judgedBytes = actual.ownBytes + later.bytes;
+      const notes = later.counted.length ? [`counted ${later.bytes} bytes for optional media not fetched here: ${later.counted.join(', ')}`] : [];
+      if (judgedBytes > limits.budgetBytes) problems.push(`own bytes ${actual.ownBytes}${later.bytes ? ` with ${later.bytes} for optional media` : ''} > budget ${limits.budgetBytes} (baseline ${limits.baselineBytes})`);
+      for (const media of later.never) problems.push(`optional media ${media} was not fetched in a later phase either, so its bytes cannot be counted`);
       const dyn = limits.dynamicMedia;
       let expectedMedia = limits.media;
       if (dyn) {
         problems.push(...dynamicProblems(dyn, actual));
         expectedMedia = [...new Set([...limits.media, ...(actual.dynamicMedia || [])])].sort();
       }
-      const optional = limits.optionalMedia || [];
       const extra = actual.media.filter(m => !expectedMedia.includes(m) && !optional.includes(m));
       const missing = expectedMedia.filter(m => !actual.media.includes(m));
       if (extra.length) problems.push(`unexpected media ${extra.join(', ')}`);
@@ -283,7 +307,7 @@ if (!judged) {
       if (actual.youtubeRequests > limits.youtubeRequests) problems.push(`YouTube requests before activation: ${actual.youtube.join(', ')}`);
       const status = actual.broken.length ? 'BROKEN' : problems.length ? 'OVER' : 'PASS';
       if (status === 'BROKEN') broken++; else if (status === 'OVER') overruns++;
-      entry.phases.push({ phase: name, status, ownBytes: actual.ownBytes, budgetBytes: limits.budgetBytes,
+      entry.phases.push({ phase: name, status, ownBytes: actual.ownBytes, ...(later.bytes ? { judgedBytes } : {}), notes, budgetBytes: limits.budgetBytes,
         baselineBytes: limits.baselineBytes, media: actual.media.length, youtubeRequests: actual.youtubeRequests,
         problems, broken: actual.broken, thirdParty: actual.thirdParty });
     }
@@ -291,7 +315,7 @@ if (!judged) {
     for (const phase of entry.phases) {
       console.error(`${phase.status} ${result.url} ${phase.phase}: own ${phase.ownBytes}/${phase.budgetBytes} bytes, `
         + `${phase.media} media, ${phase.youtubeRequests} YouTube, ${phase.thirdParty.length} third-party (not judged)`
-        + [...phase.problems, ...phase.broken].map(p => `\n  ${p}`).join(''));
+        + [...phase.notes, ...phase.problems, ...phase.broken].map(p => `\n  ${p}`).join(''));
     }
     for (const problem of entry.broken || []) console.error(`BROKEN ${result.url}: ${problem}`);
   }
