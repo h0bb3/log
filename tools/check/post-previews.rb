@@ -26,8 +26,10 @@ Dir.mktmpdir('log-previews-') do |dest|
       Jekyll::Renderer.new(site, post).run
       image = post.content[/<img src="([^"]+)"/, 1].to_s.gsub('&amp;', '&')
     end
+    # The home page's post tile shows the newest post's title and its whole description (t1522).
+    description = filters.invoke('normalize_whitespace', filters.invoke('strip_html', post.data['description'].to_s))
     { path: filters.invoke('relative_url', post.url), card: path.call(thumbnail.empty? ? image : thumbnail),
-      og: path.call(image) }
+      og: path.call(image), title: post.data['title'].to_s, description: description.empty? ? nil : description }
   end
   puts JSON.generate(origin: config.fetch('url'), posts: posts)
 end

@@ -4,12 +4,14 @@
 //   node media-network.mjs [base-URL] --budget FILE      check the budget file's pages
 //   node media-network.mjs [base-URL] --write-baseline FILE   measure the default pages
 //                                                        and write a new budget file
+//                                                        (with --home: the home page alone,
+//                                                        for the fixtures; never the checked-in file)
 //
 // Budget mode judges only deterministic things per page and phase: same-origin
 // bytes of completed responses, the exact set of same-origin images/media
 // fetched (fixed `media`, with or without the phase's `optionalMedia`, plus `min` to `max` images from any phase
 // `dynamicMedia` selector such as the rotating recent-post cards in
-// `cards-visible`, never from another host), and zero YouTube
+// `cards-visible` and the post tile at the `top`, never from another host), and zero YouTube
 // requests before activation. Third-party analytics is reported separately and
 // never decides pass/fail; wall-clock load time is not judged. A failed,
 // aborted or unfinished same-origin transfer, an HTTP error or a missing
@@ -112,16 +114,22 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass) {
     const relativeUrl = raw => { const u = new URL(raw); return decodeURI(u.pathname) + u.search; };
     const local = r => localUrl(r.url);
     const relative = r => relativeUrl(r.url);
-    const collectDynamic = async selector => {
-      if (!selector) return null;
-      const raw = await page.$$eval(selector, elements => elements.map(el =>
-        el.currentSrc || (el.getAttribute('src')?.trim() ? el.src : '')
-      ));
-      return {
-        count: raw.length,
-        media: [...new Set(raw.filter(u => u.startsWith('http') && localUrl(u)).map(relativeUrl))].sort(),
-        external: raw.filter(u => u.startsWith('http') && !localUrl(u)),
-      };
+    const collectDynamic = async selectors => {
+      if (!selectors?.length) return null;
+      // others: what the page's fixed images have loaded by now, those that no phase's selector matches.
+      // A changing image that a fixed one shows too (a card with the picture of its project's tile) stays
+      // in the baseline's fixed list; the post tile's picture, which the first card shows as well, does
+      // not. A lazy fixed image further down that has not loaded yet is no reason for the request either:
+      // counted at the top, it made the tile's picture a fixed one there, and the next post failed.
+      const { groups, others } = await page.evaluate((selectors, changing) => {
+        const source = el => el.currentSrc || (el.getAttribute('src')?.trim() ? el.src : '');
+        return { groups: selectors.map(selector => [...document.querySelectorAll(selector)].map(source)),
+          others: [...document.querySelectorAll('img')].filter(el => !el.matches(changing) && el.complete && el.naturalWidth > 0).map(source) };
+      }, selectors, Object.values(dynamicSelectors).flat().join(', '));
+      const own = urls => [...new Set(urls.filter(u => u.startsWith('http') && localUrl(u)).map(relativeUrl))].sort();
+      const media = own(groups.flat()), fixed = new Set(own(others));
+      return { media, shared: media.filter(m => fixed.has(m)),
+        groups: groups.map(raw => ({ count: raw.length, external: raw.filter(u => u.startsWith('http') && !localUrl(u)) })) };
     };
     const snapshot = (phase, dynamic) => {
       const external = requests.filter(r => !local(r));
@@ -134,7 +142,7 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass) {
         ownRequests: own.length, ownBytes: own.reduce((n, r) => n + (r.finished ? r.bytes : 0), 0),
         media: [...new Set(own.filter(r => r.type === 'image' || r.type === 'media').map(relative))].sort(),
         mediaBytes: Object.fromEntries(own.filter(r => (r.type === 'image' || r.type === 'media') && r.finished).map(r => [relative(r), r.bytes])),
-        ...(dynamic ? { dynamicCount: dynamic.count, dynamicMedia: dynamic.media, dynamicExternal: dynamic.external } : {}),
+        ...(dynamic ? { dynamicGroups: dynamic.groups, dynamicMedia: dynamic.media, dynamicShared: dynamic.shared } : {}),
         youtube: youtube.map(r => r.url),
         thirdParty: external.filter(r => !youtubeHost.test(new URL(r.url).hostname))
           .map(r => ({ url: r.url, bytes: r.bytes, status: r.status, error: r.error })),
@@ -166,21 +174,31 @@ async function measure(path, scroll, phaseName, dynamicSelectors = {}, pass) {
 
 // Own bytes exclude other hosts, so an external card would escape the budget;
 // without `min`, losing every card would only look like a smaller transfer.
+// A phase has one such group or a list of them, each with limits of its own: counted together, the post
+// tile's one picture hid the loss of every card's (t1522).
+const groupsOf = dyn => dyn ? [dyn].flat() : [];
+const selectorsOf = phases => Object.fromEntries(Object.entries(phases || {})
+  .map(([name, config]) => [name, groupsOf(config).map(group => group.selector).filter(Boolean)]).filter(([, selectors]) => selectors.length));
 function dynamicProblems(dyn, phase) {
-  if (!dyn) return [];
-  const { dynamicCount: count, dynamicExternal: external } = phase;
-  const problems = [];
-  if (count > dyn.max) problems.push(`dynamic media ${dyn.selector} count ${count} > max ${dyn.max}`);
-  if (count < dyn.min) problems.push(`dynamic media ${dyn.selector} count ${count} < min ${dyn.min}`);
-  if (external.length) problems.push(`dynamic media from another host ${external.join(', ')}`);
-  return problems;
+  return groupsOf(dyn).flatMap((group, index) => {
+    const { count, external } = phase.dynamicGroups[index];
+    const problems = [];
+    if (count > group.max) problems.push(`dynamic media ${group.selector} count ${count} > max ${group.max}`);
+    if (count < group.min) problems.push(`dynamic media ${group.selector} count ${count} < min ${group.min}`);
+    if (external.length) problems.push(`dynamic media from another host ${external.join(', ')}`);
+    return problems;
+  });
 }
 
 // Lazy pictures that stand at the edge of the distance within which Chromium fetches ahead (1250 px below the window
 // in this profile): fetched in one system font and not in a wider one, so a phase neither requires nor forbids them.
 // Their bytes count in that phase either way, see optionalBytes. The first picture of The Engine Room stands 141 px
 // inside the distance on homarchy; CI did not fetch it (t1509).
+// On the home page the fifth tile's picture (CoreCAD's) stands below the post tile, so how far down follows the newest
+// post's title and description: 1953 to 2047 px on homarchy with each of the archive's 54 posts as the newest, and
+// 1980 to 2096 px with letters .05em wider. The limit is 2094 px, and a description of fifty words passes it (t1522).
 const edgeMedia = {
+  '': { top: ['/log/assets/img/projects/corecad-1368.webp'] },
   '2026/07/27/the-engine-room.html': { top: ['/log/assets/img/irontide-w6-water.jpg'] },
 };
 
@@ -198,9 +216,12 @@ function optionalBytes(phases, phase, optional) {
   return { bytes, counted, never };
 }
 
+// The home page's recent cards and its post tile show the newest posts' pictures, which change with
+// every post. The tile's is within reach at the top; a post without a picture has a tile without one.
 const defaults = [
   { path: '', scroll: '.latest', phase: 'cards-visible',
-    dynamicMedia: { 'cards-visible': { selector: '.latest img', min: 1, max: 3 } } },
+    dynamicMedia: { top: { selector: '.bento .tile-post img', min: 0, max: 1 },
+      'cards-visible': [{ selector: '.latest img', min: 1, max: 3 }, { selector: '.bento .tile-post img', min: 0, max: 1 }] } },
   { path: '2026/12/10/one-engine-four-worlds.html', scroll: '.youtube-preview, iframe', phase: 'video-visible' },
   ...articles,
   ...filmPosts,
@@ -218,7 +239,7 @@ async function measureAll(pages, run) {
 if (!judged) {
   for (const { path, scroll, phase, pass } of defaults.filter(entry => args.includes('--home') ? !entry.path : entry.path)) {
     const { url, phases, requests } = await measure(path, scroll, phase, {}, pass);
-    const compact = phases.map(({ ownRequests, ownBytes, media, mediaBytes, dynamicCount, dynamicMedia, dynamicExternal, youtube, thirdParty, broken, ...rest }) => rest);
+    const compact = phases.map(({ ownRequests, ownBytes, media, mediaBytes, dynamicGroups, dynamicMedia, dynamicShared, youtube, thirdParty, broken, ...rest }) => rest);
     console.log(JSON.stringify({ url, profile: '390x844 DPR3, cold cache, 200 kB/s down, 150 ms RTT, CPU 4x', phases: compact, requests }));
   }
 } else if (baselineFile) {
@@ -228,13 +249,12 @@ if (!judged) {
   let commit = process.env.MEDIA_BUDGET_COMMIT;
   try { commit ||= execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { commit ||= 'unknown'; }
   const pages = [];
-  const results = await measureAll(defaults, ({ path, scroll, phase, dynamicMedia, pass }) => measure(path, scroll, phase,
-    Object.fromEntries(Object.entries(dynamicMedia || {}).map(([name, config]) => [name, config.selector])), pass));
-  for (const [index, { path, scroll, dynamicMedia, pass }] of defaults.entries()) {
+  const chosen = args.includes('--home') ? defaults.filter(entry => !entry.path) : defaults;
+  const results = await measureAll(chosen, ({ path, scroll, phase, dynamicMedia, pass }) => measure(path, scroll, phase, selectorsOf(dynamicMedia), pass));
+  for (const [index, { path, scroll, dynamicMedia, pass }] of chosen.entries()) {
     const result = results[index];
     const broken = result.failure || result.phases.flatMap(p => p.broken).join('; ');
     if (broken) { console.error(`BROKEN ${result.url}: ${broken}`); process.exit(2); }
-    const topMedia = new Set(result.phases[0]?.media || []);
     const phaseEntries = {};
     for (const p of result.phases) {
       const dyn = dynamicMedia?.[p.phase];
@@ -248,7 +268,7 @@ if (!judged) {
         console.error(`BROKEN ${result.url} ${p.phase}: dynamic media not fetched ${missingDyn.join(', ')}`);
         process.exit(2);
       }
-      const dynSet = new Set(p.dynamicMedia || []);
+      const dynSet = new Set(p.dynamicMedia || []), shared = new Set(p.dynamicShared || []);
       const optional = edgeMedia[path]?.[p.phase] || [];
       const later = optionalBytes(result.phases, p, optional);
       if (later.never.length) {
@@ -257,7 +277,7 @@ if (!judged) {
       }
       if (later.counted.length) console.error(`NOTE ${result.url} ${p.phase}: counted ${later.bytes} bytes for optional media not fetched here: ${later.counted.join(', ')}`);
       const bytes = p.ownBytes + later.bytes;
-      const fixedMedia = (dyn ? p.media.filter(m => topMedia.has(m) || !dynSet.has(m)) : p.media).filter(m => !optional.includes(m));
+      const fixedMedia = (dyn ? p.media.filter(m => !dynSet.has(m) || shared.has(m)) : p.media).filter(m => !optional.includes(m));
       phaseEntries[p.phase] = {
         baselineBytes: bytes,
         budgetBytes: Math.ceil(bytes * (1 + headroom)),
@@ -276,8 +296,7 @@ if (!judged) {
   const report = { budget: budgetFile, baselineCommit: budget.commit, profile, pages: [] };
   let overruns = 0, broken = 0;
   const results = await measureAll(budget.pages, ({ path, scroll, pass, phases: expected }) => measure(path, scroll, Object.keys(expected)[1],
-    Object.fromEntries(Object.entries(expected).filter(([, limits]) => limits.dynamicMedia?.selector)
-      .map(([name, limits]) => [name, limits.dynamicMedia.selector])), pass));
+    selectorsOf(Object.fromEntries(Object.entries(expected).map(([name, limits]) => [name, limits.dynamicMedia]))), pass));
   for (const [index, { phases: expected }] of budget.pages.entries()) {
     const names = Object.keys(expected);
     const result = results[index];

@@ -75,6 +75,22 @@ try {
       console.log(JSON.stringify({ mode, card: index + 1, ...state, ok: true }));
     }
     await page.waitForNetworkIdle();
+    // The post tile among the projects (t1522) is the newest post: its address, title and picture, fetched
+    // once for the tile and the card, and its description whole. A post without a picture has a tile
+    // without one; one without a description shows what its card shows, or no text.
+    const newest = expected[0], plain = text => text.replace(/\s+/g, ' ').trim();
+    const tiles = await page.$$eval('.bento .tile-post', tiles => tiles.map(tile => ({
+      href: tile.querySelector('h3 a').href, title: tile.querySelector('h3 a').textContent,
+      images: [...tile.querySelectorAll('img')].map(image => image.src), text: tile.querySelector('.blurb')?.textContent ?? '' })));
+    assert.equal(tiles.length, 1, `${mode}: one post tile`);
+    const [tile] = tiles;
+    assert.equal(tile.href, new URL(newest.path, base).href, `${mode}: the post tile opens the newest post`);
+    assert.equal(plain(tile.title), plain(newest.title));
+    assert.deepEqual(tile.images, newest.card ? [new URL(newest.card, base).href] : [], `${mode}: the post tile shows the picture of the newest post's card`);
+    if (newest.card) assert.equal(requests.filter(url => url === resource(newest.card)).length, 1, `${mode}: ${newest.card} is fetched once for the tile and the card`);
+    const cardText = await page.$eval('.latest .card .card-body > p:not(.card-meta)', node => node.textContent);
+    assert.equal(plain(tile.text), plain(newest.description ?? cardText), `${mode}: the post tile shows ${newest.description ? 'the whole description' : 'the text of the card'}`);
+    console.log(JSON.stringify({ mode, tile: newest.path, picture: newest.card, words: plain(tile.text).split(' ').length, ok: true }));
     // On mobile innerWidth can expand to include the overflow itself.
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(scrollWidth <= width, `${mode}: page width ${scrollWidth} exceeds ${width}px`);

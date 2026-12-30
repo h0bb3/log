@@ -321,9 +321,16 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 
 /* ---------- projects: tiled like a window manager ---------- */
 .bento { display: grid; gap: var(--gap); grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(17.5rem, auto); grid-auto-flow: dense; }
-.bento .tile:nth-child(2) { grid-column: span 2; }
-.bento .tile:nth-child(5):last-child { grid-column: span 4; min-height: 19rem; }
-@media (width > 62.5rem) { .bento .tile:nth-child(n+9) { grid-column: span 2; } }
+/* The top block: the first project, large, with the latest post and the second project beside it (t1522).
+   The tiles after them stand four in a row, and what is left over in the last row is widened to fill it:
+   one tile takes the whole row, two take half each, and of three the last takes half. */
+.bento .tile:nth-child(2), .bento .tile:nth-child(3) { grid-column: span 2; }
+@media (width > 62.5rem) {
+  .bento .tile:is(:nth-child(4n+4):nth-last-child(2), :nth-child(4n+5):last-child, :nth-child(4n+6):last-child) { grid-column: span 2; }
+  .bento .tile:nth-child(4n+4):last-child { grid-column: span 4; }
+  /* With one project the post stands alone beside it and takes both rows. */
+  .bento .tile:nth-child(2):last-child { grid-row: span 2; }
+}
 .tile { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r); background: #111; color: #fff; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; justify-content: flex-end; transition: transform .5s var(--ease); }
 .tile.feature { grid-column: span 2; grid-row: span 2; }
@@ -355,19 +362,29 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .tile:not(.feature) p.blurb { font-size: .9rem; margin-bottom: .85rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* The wide tiles have room for the whole text. A small tile shows the project's short text instead,
    which fits its two lines, so no tile ends in the middle of a sentence (t1509). */
-.bento .tile:nth-child(2) .blurb { -webkit-line-clamp: 3; max-width: 38em; }
+.bento .tile:nth-child(2) .blurb, .bento .tile:nth-child(3) .blurb { max-width: 38em; }
 .blurb-short { display: none; }
-/* A text written to fit is never cut: in a wider system font it takes a line more, and its row grows with it. */
-.bento .tile:nth-child(n) p.blurb:has(.blurb-short), .bento .tile:nth-child(2) p.blurb { -webkit-line-clamp: unset; }
+/* A text written to fit is never cut: in a wider system font it takes a line more, and its row grows with it.
+   The latest post's description is shown whole too. */
+.bento .tile:nth-child(n) p.blurb:has(.blurb-short), .bento .tile:nth-child(2) p.blurb, .bento .tile:nth-child(3) p.blurb { -webkit-line-clamp: unset; }
 @media (width > 35rem) {
-  .bento .tile:nth-child(n+3) .blurb-short { display: inline; }
-  .bento .tile:nth-child(n+3) .blurb-full { display: none; }
+  .bento .tile:nth-child(n+4) .blurb-short { display: inline; }
+  .bento .tile:nth-child(n+4) .blurb-full { display: none; }
+}
+/* The widened tiles of the last row have room for the whole text again. */
+@media (35rem < width <= 62.5rem) {
+  .bento .tile:nth-child(2n+4):last-child .blurb-short { display: none; }
+  .bento .tile:nth-child(2n+4):last-child .blurb-full { display: inline; }
 }
 @media (width > 62.5rem) {
-  .bento .tile:nth-child(n+9) .blurb { -webkit-line-clamp: 3; max-width: 38em; }
-  .bento .tile:nth-child(n+9) .blurb-short { display: none; }
-  .bento .tile:nth-child(n+9) .blurb-full { display: inline; }
+  .bento .tile:is(:nth-child(4n+4):nth-last-child(-n+2), :nth-child(4n+5):last-child, :nth-child(4n+6):last-child) .blurb { max-width: 38em; }
+  .bento .tile:is(:nth-child(4n+4):nth-last-child(-n+2), :nth-child(4n+5):last-child, :nth-child(4n+6):last-child) .blurb-short { display: none; }
+  .bento .tile:is(:nth-child(4n+4):nth-last-child(-n+2), :nth-child(4n+5):last-child, :nth-child(4n+6):last-child) .blurb-full { display: inline; }
 }
+/* The latest post among the projects (t1522): the same tile, with a mark of its own where a project says Live. */
+.fresh { flex: none; padding: .25rem .55rem; border-radius: 5px; font-weight: 600; color: #7dcfff; background: #7dcfff1f; }
+.tile-post:not(:has(img)) { background: linear-gradient(135deg, #1a1b26, #24283b 55%, #414868); }
+.tile-post h3 { text-wrap: balance; }
 .actions { display: flex; align-items: center; gap: .7rem 1rem; flex-wrap: wrap; margin: 0; position: relative; z-index: 1; }
 .btn { display: inline-flex; align-items: center; gap: .45rem; background: var(--blue); color: var(--accent-ink); font: 700 .85rem/1 var(--mono);
   padding: .62rem 1rem; border-radius: 6px; text-decoration: none; transition: filter .2s, transform .25s var(--ease); }
@@ -378,14 +395,21 @@ code, kbd, pre { font-family: var(--mono); font-size: .86em; }
 .tile .btn:hover { color: #16161e; background: #7dcfff; }
 .tile .link { color: #c0caf5; font: 500 .82rem var(--mono); text-decoration-color: #c0caf580; }
 .tile .link:hover { color: #7dcfff; text-decoration-color: #7dcfff; }
+/* A finger gets the height of the row the link stands in, not only the 17 px of its letters (t1522). */
+@media (pointer: coarse) {
+  .tile .link { position: relative; }
+  .tile .link::after { content: ""; position: absolute; inset: -.5rem -.35rem; }
+}
 /* rem, so that enlarged text gets fewer columns too (t835). project-image.html mirrors these widths. */
 @media (max-width: 62.5rem) {
   .bento { grid-template-columns: 1fr 1fr; }
-  .tile.feature, .bento .tile:nth-child(5):last-child { grid-column: span 2; grid-row: auto; min-height: 26rem; }
+  .tile.feature { grid-column: span 2; grid-row: auto; min-height: 26rem; }
 }
+/* Two in a row after the top block: an odd one out at the end takes the whole row. */
+@media (35rem < width <= 62.5rem) { .bento .tile:nth-child(2n+4):last-child { grid-column: span 2; } }
 @media (max-width: 35rem) {
   .bento { grid-template-columns: 1fr; }
-  .tile, .tile.feature, .bento .tile:nth-child(2), .bento .tile:nth-child(5):last-child { grid-column: auto; min-height: 22rem; }
+  .tile, .tile.feature, .bento .tile:nth-child(2), .bento .tile:nth-child(3) { grid-column: auto; min-height: 22rem; }
   /* One column has room for every text in full. A long one makes its tile taller instead of covering the whole picture. */
   .tile:not(.feature) { padding-top: 5rem; }
   .bento .tile:nth-child(n) p.blurb { -webkit-line-clamp: unset; }

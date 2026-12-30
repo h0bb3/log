@@ -42,8 +42,12 @@ try {
       return [r.left, r.top + scrollY, r.width, r.height];
     }));
     const before = await geometry();
+    // The second tile is the latest post (t1522); the others are the published projects.
+    const projects = await page.$$eval('.bento .tile', tiles => tiles.map(tile => !tile.classList.contains('tile-post')));
+    const projectCount = projects.filter(Boolean).length;
     if (!baseline) {
-      assert.equal(before.length, 10);
+      assert.equal(before.length, 11);
+      assert.deepEqual(projects.map((project, i) => project ? null : i).filter(i => i !== null), [1], 'the latest post is the second tile');
       // The tiles must fill the grid exactly: no lone tile and no hole in the last row (t1445).
       const grid = await page.$eval('.bento', el => {
         const r = el.getBoundingClientRect(), css = getComputedStyle(el);
@@ -66,18 +70,26 @@ try {
         });
         return item ? item.querySelector('b')?.textContent.trim() : null;
       });
-      assert.equal(liveStat, String(before.length), `hero live count (${liveStat}) must match visible project tiles (${before.length})`);
+      assert.equal(liveStat, String(projectCount), `hero live count (${liveStat}) must match visible project tiles (${projectCount})`);
       const liveCards = await page.$$eval('.bento .tile .live', els => els.length);
-      assert.equal(liveCards, before.length, `visible Live project badges (${liveCards}) must match project tiles (${before.length})`);
+      assert.equal(liveCards, projectCount, `visible Live project badges (${liveCards}) must match project tiles (${projectCount})`);
+      assert.equal(await page.$$eval('.bento .tile-post .live', els => els.length), 0, 'the post tile is not marked Live');
     }
     released = true;
     await Promise.all(pending.map(request => request.continue()));
     const selected = [];
     for (let i = 0; i < before.length; i++) {
       await page.$$eval('.bento .tile', (tiles, i) => tiles[i].scrollIntoView({ behavior: 'instant', block: 'center' }), i);
-      await waitFor(page, i => { const img = document.querySelectorAll('.bento img')[i]; return img.complete && img.naturalWidth > 0; }, i);
-      const data = await page.$$eval('.bento img', (imgs, i) => {
-        const img = imgs[i], rect = img.getBoundingClientRect();
+      // A post without a picture has a tile without one, and then its card has none either.
+      if (!projects[i]) {
+        const [tileSrc, cardSrc] = await page.evaluate(i => [document.querySelectorAll('.bento .tile')[i].querySelector('img')?.src ?? null,
+          document.querySelector('.latest .card img')?.src ?? null], i);
+        if (!baseline) assert.equal(tileSrc, cardSrc, 'the post tile and the first recent card show the same picture, or neither shows one');
+        if (!tileSrc) continue;
+      }
+      await waitFor(page, i => { const img = document.querySelectorAll('.bento .tile')[i].querySelector('img'); return img.complete && img.naturalWidth > 0; }, i);
+      const data = await page.$$eval('.bento .tile', (tiles, i) => {
+        const img = tiles[i].querySelector('img'), rect = img.getBoundingClientRect();
         let sizesWidth = null;
         if (img.sizes) {
           let depth = 0, start = 0;
@@ -111,6 +123,12 @@ try {
       assert.equal(data.alt, '');
       assert.equal(data.loading, i === 0 ? 'eager' : 'lazy');
       assert.equal(data.fit, 'cover');
+      if (!baseline && !projects[i]) {
+        // The post's picture is the one its card further down shows, so it is fetched once.
+        const card = await page.$eval('.latest .card', el => ({ href: el.href, src: el.querySelector('img')?.src }));
+        assert.equal(data.src, card.src, 'the post tile shows the picture of the first recent card');
+        continue;
+      }
       if (!baseline) {
         assert(Number(data.width) > 0 && Number(data.height) > 0);
         assert(data.sizes);
@@ -129,7 +147,7 @@ try {
     if (!baseline) {
       assert(selected.every(name => name.endsWith('.webp')), `all project tiles should select WebP candidates, got ${selected.join(', ')}`);
       assert.equal(requests.filter(url => url.endsWith('/corecad.jpg')).length, 0, 'CoreCAD tile uses responsive WebP candidates instead of corecad.jpg');
-      const links = await page.$$eval('.bento .tile', tiles => Object.fromEntries(tiles.map(tile => {
+      const links = await page.$$eval('.bento .tile:not(.tile-post)', tiles => Object.fromEntries(tiles.map(tile => {
         const link = tile.querySelector('.actions a.link');
         return [tile.querySelector('h3').textContent.trim(), { url: tile.querySelector('.actions a.btn').href, text: link?.textContent.trim(), href: link?.href }];
       })));
@@ -143,12 +161,109 @@ try {
         ['Armada Fleet', 'https://h0bb3.github.io/armada/fleet/', 'https://github.com/h0bb3/armada/tree/fleet'],
         ['Avatar Studio', 'https://h0bb3.github.io/avatar-studio/', 'https://github.com/h0bb3/avatar-studio'],
       ]) assert.deepEqual(links[name], { url, text: 'Source', href: source }, name);
+      // The post tile: the newest post of the archive, with the card's date, and a way on to the other posts.
+      const post = await page.$eval('.bento .tile-post', tile => ({
+        mark: tile.querySelector('.kind .fresh').textContent.trim(), date: tile.querySelector('.kind time').textContent.trim(),
+        title: tile.querySelector('h3 a').textContent.trim(), href: tile.querySelector('h3 a').href, read: tile.querySelector('.actions a.btn').href,
+        more: tile.querySelector('.actions a.link').getAttribute('href'),
+        cut: [...tile.querySelectorAll('.blurb')].some(blurb => blurb.scrollHeight > blurb.clientHeight + 1),
+        tracked: tile.querySelectorAll('[data-goatcounter-click]').length,
+      }));
+      const newest = await page.$eval('#archive .list a', a => a.href);
+      const card = await page.$eval('.latest .card', el => ({ href: el.href, title: el.querySelector('h3').textContent.trim(), date: el.querySelector('time').textContent.trim() }));
+      assert.deepEqual({ mark: post.mark, href: post.href, read: post.read, title: post.title, date: post.date, more: post.more, tracked: post.tracked },
+        { mark: 'Latest post', href: newest, read: newest, title: card.title, date: card.date, more: '#posts', tracked: 0 });
+      assert.equal(card.href, newest);
+      // Which words it shows is post-previews.mjs's to say (the post's own description, or none).
+      assert(!post.cut, `${width}px ${percent}%: the post tile's text is cut`);
     }
     if (shots && js && ((width === 390 && dpr === 3) || (width === 1440 && dpr === 1))) {
       await (await page.$('.bento')).screenshot({ path: `${shots}/${width}.png` });
     }
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ width, dpr, js, percent, selected, reservedGeometry: true, webpTiles: !baseline, ok: true }));
+    await context.close();
+  }
+  // The post's picture changes with every post, so its words must be readable over any picture (t1522).
+  // With a white picture behind them, every line is measured against the lightest pixel it is drawn on.
+  // Each size is measured with the post's own words and with a long title over a long text, which makes the tile
+  // taller than the window on a phone.
+  const longTitle = 'One Engine, Four Worlds: Swapping Art Direction with a Single Weight File';
+  const longText = 'A long description of forty words or so, the most that a stand-in from the first paragraph of a post may be, written here only to see that the words stay readable when they climb far up over the picture.';
+  for (const [width, percent, long] of baseline ? [] : [[390, 100], [320, 200], [768, 100], [1001, 100], [1440, 100]].flatMap(size => [[...size, false], [...size, true]])) {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
+    if (percent !== 100) await (await page.createCDPSession()).send('Page.setFontSizes', { fontSizes: { standard: 16 * percent / 100, fixed: Math.round(13 * percent / 100) } });
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.goto(base, { waitUntil: 'load' });
+    const tile = await page.$('.bento .tile-post');
+    await tile.evaluate(async (el, title, text) => {
+      if (title) {
+        el.querySelector('h3 a').textContent = title;
+        let blurb = el.querySelector('.blurb');
+        if (!blurb) { blurb = document.createElement('p'); blurb.className = 'blurb'; el.querySelector('.actions').before(blurb); }
+        blurb.textContent = text;
+      }
+      let img = el.querySelector('img');
+      if (!img) { img = document.createElement('img'); img.alt = ''; el.prepend(img); }
+      img.removeAttribute('loading');
+      img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="#fff"/></svg>');
+      await img.decode();
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, long && longTitle, longText);
+    const texts = await tile.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll('.fresh, .kind time, h3 a, .blurb, .actions a.link')].map(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return { name: { fresh: 'fresh', time: 'time', a: node.className || 'h3 a', p: 'blurb' }[node.className === 'fresh' ? 'fresh' : node.localName], color: getComputedStyle(node).color,
+          rects: [...range.getClientRects()].map(r => [r.left - box.left, r.top - box.top, r.width, r.height]) };
+      });
+    });
+    // The header and the Top button are drawn over the page: a tile taller than the window is captured in
+    // parts, and the header then lay across the mark and was measured in its place.
+    await page.addStyleTag({ content: '.tile-post * { color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; transition: none !important; }'
+      + ' .site-head, .back-to-top { visibility: hidden !important; }' });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const data = await tile.screenshot({ encoding: 'base64' });
+    const measured = await page.evaluate(async (data, texts) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0);
+      const luminance = rgb => rgb.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+      return texts.map(({ name, color, rects }) => {
+        const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+        let worst = Infinity, lightest = null;
+        for (const [x, y, w, h] of rects) {
+          const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y));
+          const x1 = Math.min(image.width, Math.ceil(x + w)), y1 = Math.min(image.height, Math.ceil(y + h));
+          if (x1 <= x0 || y1 <= y0) continue;
+          const pixels = context.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+          for (let i = 0; i < pixels.length; i += 4) {
+            const back = [pixels[i], pixels[i + 1], pixels[i + 2]];
+            const text = [r, g, b].map((v, c) => v * a + back[c] * (1 - a));
+            const [lighter, darker] = [luminance(text), luminance(back)].sort((a, b) => b - a);
+            const ratio = (lighter + .05) / (darker + .05);
+            if (ratio < worst) { worst = ratio; lightest = back; }
+          }
+        }
+        return { name, ratio: worst, lightest, lines: rects.length };
+      });
+    }, data, texts);
+    // A post without a description has no text in its tile.
+    assert.deepEqual(measured.map(text => text.name), ['fresh', 'time', 'h3 a', 'blurb', 'link'].filter(name => name !== 'blurb' || long || measured.length === 5),
+      'mark, date, title, text and link of the post tile');
+    for (const text of measured) {
+      assert(text.lines > 0 && text.lightest, `${width}px ${percent}%: ${text.name} of the post tile has no line to measure`);
+      assert(text.ratio >= 4.5, `${width}px ${percent}%${long ? ' long' : ''}: ${text.name} of the post tile is ${text.ratio.toFixed(2)}:1 over a white picture (on rgb ${text.lightest})`);
+    }
+    if (shots) await tile.screenshot({ path: `${shots}/post-white-${width}-${percent}${long ? '-long' : ''}.png` });
+    console.log(JSON.stringify({ width, percent, long, postTileOverWhite: Object.fromEntries(measured.map(text => [text.name, Math.round(text.ratio * 100) / 100])), ok: true }));
     await context.close();
   }
 } finally { await browser.close(); }

@@ -1,13 +1,37 @@
 {%- assign project = include.project -%}
+{%- comment -%}
+  The widths of log.css's grid (t1522): tiles 1 to 3 are half the grid on a wide screen and all of it on a
+  medium one; the others stand four or two in a row, and what is left over in the last row is widened.
+{%- endcomment -%}
+{%- assign tile_desk = 'quarter' -%}
+{%- assign tile_mid = 'half' -%}
+{%- if include.position <= 3 -%}
+  {%- assign tile_desk = 'half' -%}
+  {%- assign tile_mid = 'full' -%}
+{%- else -%}
+  {%- assign tiles_after = include.count | minus: 3 -%}
+  {%- assign tiles_over = tiles_after | modulo: 4 -%}
+  {%- assign tiles_odd = tiles_after | modulo: 2 -%}
+  {%- assign tiles_left = include.count | minus: include.position -%}
+  {%- if tiles_left == 0 -%}
+    {%- if tiles_over == 1 -%}{%- assign tile_desk = 'full' -%}{%- elsif tiles_over != 0 -%}{%- assign tile_desk = 'half' -%}{%- endif -%}
+    {%- if tiles_odd == 1 -%}{%- assign tile_mid = 'full' -%}{%- endif -%}
+  {%- elsif tiles_left == 1 and tiles_over == 2 -%}
+    {%- assign tile_desk = 'half' -%}
+  {%- endif -%}
+{%- endif -%}
 {%- capture project_sizes -%}
-  {%- if include.position == 5 and include.last -%}
-    (max-width: 20rem) 87.5vw, (max-width: 74.5rem) calc(100vw - 2.5rem), 72rem
-  {%- elsif include.position == 1 or include.position == 2 -%}
-    (max-width: 20rem) 87.5vw, (max-width: 62.5rem) calc(100vw - 2.5rem), (max-width: 74.5rem) calc((100vw - 2.5rem - 12px) / 2), calc((72rem - 12px) / 2)
-  {%- elsif include.position >= 9 -%}
-    (max-width: 20rem) 87.5vw, (max-width: 35rem) calc(100vw - 2.5rem), (max-width: 74.5rem) calc((100vw - 2.5rem - 12px) / 2), calc((72rem - 12px) / 2)
+  (max-width: 20rem) 87.5vw, {% if tile_mid == 'full' -%}
+    (max-width: 62.5rem) calc(100vw - 2.5rem)
   {%- else -%}
-    (max-width: 20rem) 87.5vw, (max-width: 35rem) calc(100vw - 2.5rem), (max-width: 62.5rem) calc((100vw - 2.5rem - 12px) / 2), (max-width: 74.5rem) calc((100vw - 2.5rem - 36px) / 4), calc((72rem - 36px) / 4)
+    (max-width: 35rem) calc(100vw - 2.5rem), (max-width: 62.5rem) calc((100vw - 2.5rem - 12px) / 2)
+  {%- endif -%}
+  {%- if tile_desk == 'full' -%}
+    , (max-width: 74.5rem) calc(100vw - 2.5rem), 72rem
+  {%- elsif tile_desk == 'half' -%}
+    , (max-width: 74.5rem) calc((100vw - 2.5rem - 12px) / 2), calc((72rem - 12px) / 2)
+  {%- else -%}
+    , (max-width: 74.5rem) calc((100vw - 2.5rem - 36px) / 4), calc((72rem - 36px) / 4)
   {%- endif -%}
 {%- endcapture -%}
-<img src="{{ project.image | relative_url }}" srcset="{% for candidate in project.image_sources %}{{ candidate.path | relative_url }} {{ candidate.width }}w{% unless forloop.last %}, {% endunless %}{% endfor %}" sizes="{{ project_sizes }}" width="{{ project.image_width }}" height="{{ project.image_height }}" alt="" loading="{% if include.position == 1 %}eager{% else %}lazy{% endif %}"{% if include.position == 1 %} fetchpriority="high"{% endif %} decoding="async">
+<img src="{{ project.image | relative_url }}" srcset="{% for candidate in project.image_sources %}{{ candidate.path | relative_url }} {{ candidate.width }}w{% unless forloop.last %}, {% endunless %}{% endfor %}" sizes="{{ project_sizes | strip }}" width="{{ project.image_width }}" height="{{ project.image_height }}" alt="" loading="{% if include.position == 1 %}eager{% else %}lazy{% endif %}"{% if include.position == 1 %} fetchpriority="high"{% endif %} decoding="async">

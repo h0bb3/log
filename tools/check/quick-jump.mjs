@@ -224,7 +224,7 @@ try {
   }
   {
     const { page } = await visit('');
-    const projects = await page.$$eval('#projects h3 a', links => links.map(a => [a.textContent, a.href]));
+    const projects = await page.$$eval('#projects .tile:not(.tile-post) h3 a', links => links.map(a => [a.textContent, a.href]));  // not the latest post's tile (t1522)
     await open(page);
     await page.waitForSelector(option);
     for (const [name] of projects) {

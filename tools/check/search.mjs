@@ -1233,7 +1233,7 @@ async function checkProjects() {
   let homeProjects;
   {
     const test = await open({ width: 1440, url: base.href });
-    homeProjects = await test.page.$$eval('#projects .tile', tiles => tiles.map(tile => ({
+    homeProjects = await test.page.$$eval('#projects .tile:not(.tile-post)', tiles => tiles.map(tile => ({
       name: tile.querySelector('h3 a').textContent.trim(),
       url: tile.querySelector('h3 a').href,
     })));

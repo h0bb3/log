@@ -9,9 +9,15 @@ description: Mostly rants on software development and coding, you have been warn
   <div class="section-head"><h2 class="section-title"><span class="ps">❯</span><span class="cmd">ls</span> projects/</h2><a href="https://github.com/{{ site.github }}">github →</a></div>
   <div class="bento">
   {%- assign published_projects = site.data.projects | where_exp: "project", "project.published != false" -%}
+  {%- comment -%} The latest post is the second tile, after the first project (t1522). {%- endcomment -%}
+  {%- assign latest_post = site.posts.first -%}
+  {%- assign tile_count = published_projects.size -%}
+  {%- if latest_post -%}{%- assign tile_count = tile_count | plus: 1 -%}{%- endif -%}
   {%- for p in published_projects -%}
+    {%- assign tile_position = forloop.index -%}
+    {%- if latest_post and forloop.index > 1 -%}{%- assign tile_position = forloop.index | plus: 1 -%}{%- endif -%}
     <article class="tile reveal{% if forloop.first %} feature{% endif %}">
-      {%- include project-image.html project=p position=forloop.index last=forloop.last -%}
+      {%- include project-image.html project=p position=tile_position count=tile_count -%}
       <div class="tile-body">
         <p class="kind"><span class="live">Live</span> {{ p.kind }}</p>
         <h3><a href="{{ p.url }}">{{ p.name }}</a></h3>
@@ -22,6 +28,27 @@ description: Mostly rants on software development and coding, you have been warn
         </p>
       </div>
     </article>
+    {%- if forloop.first and latest_post -%}
+    {%- assign tile_source = latest_post.thumbnail | default: latest_post.image -%}
+    {%- capture tile_image -%}{%- include post-image.html image=tile_source content=latest_post.content -%}{%- endcapture -%}
+    {%- comment -%} The post's own description is shown whole; only a stand-in from its first paragraph is cut. {%- endcomment -%}
+    {%- assign tile_text = latest_post.description | default: '' | strip_html | normalize_whitespace -%}
+    {%- if tile_text == '' -%}
+      {%- assign tile_text = latest_post.excerpt | strip_html | normalize_whitespace | truncatewords: 40 -%}
+    {%- endif -%}
+    <article class="tile tile-post reveal">
+      {%- if tile_image != '' %}<img src="{{ tile_image | escape }}" alt="" loading="lazy" decoding="async">{% endif -%}
+      <div class="tile-body">
+        <p class="kind"><span class="fresh">Latest post</span> <time datetime="{{ latest_post.date | date_to_xmlschema }}">{{ latest_post.date | date: "%-d %b %Y" }}</time></p>
+        <h3><a href="{{ latest_post.url | relative_url }}">{{ latest_post.title }}</a></h3>
+        {% if tile_text != '' %}<p class="blurb">{{ tile_text }}</p>{% endif %}
+        <p class="actions">
+          <a class="btn" href="{{ latest_post.url | relative_url }}">Read it <span class="arr" aria-hidden="true">→</span></a>
+          <a class="link" href="#posts">More posts</a>
+        </p>
+      </div>
+    </article>
+    {%- endif -%}
   {%- endfor -%}
   </div>
 </section>
@@ -45,7 +72,10 @@ description: Mostly rants on software development and coding, you have been warn
         {%- endif -%}
         </p>
         <h3>{{ post.title }}</h3>
-        <p>{{ post.description | default: post.excerpt | strip_html | normalize_whitespace | truncatewords: 40 }}</p>
+        {%- comment -%} As the post tile: a description that is empty once cleaned counts as none. {%- endcomment -%}
+        {%- assign card_text = post.description | default: '' | strip_html | normalize_whitespace -%}
+        {%- if card_text == '' -%}{%- assign card_text = post.excerpt | strip_html | normalize_whitespace -%}{%- endif %}
+        <p>{{ card_text | truncatewords: 40 }}</p>
       </div>
     </a>
   {%- endfor -%}

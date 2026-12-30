@@ -240,18 +240,20 @@ try {
     await page.$eval('#projects', el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await shot(page, `tiles-${width}-${percent}`);
     const tiles = await page.$$eval('.bento .tile', els => els.map(tile => {
-      const blurb = tile.querySelector('.blurb');
-      const shown = [...blurb.querySelectorAll('span')].filter(span => span.getClientRects().length);
+      // The latest post's tile (t1522) has its post's description, or no text at all; the rules for the wording are the projects'.
+      const blurb = tile.querySelector('.blurb'), post = tile.classList.contains('tile-post');
+      const shown = blurb ? [...blurb.querySelectorAll('span')].filter(span => span.getClientRects().length) : [];
       const body = tile.querySelector('.tile-body').getBoundingClientRect(), box = tile.getBoundingClientRect();
-      return { name: tile.querySelector('h3').textContent, cut: blurb.scrollHeight > blurb.clientHeight + 1,
-        which: blurb.children.length ? shown.map(span => span.className).join('+') : 'only', text: (shown[0] ?? blurb).textContent.trim(),
-        lines: Math.round(blurb.getBoundingClientRect().height / parseFloat(getComputedStyle(blurb).lineHeight)),
+      return { name: tile.querySelector('h3').textContent, post, cut: !!blurb && blurb.scrollHeight > blurb.clientHeight + 1,
+        which: blurb?.children.length ? shown.map(span => span.className).join('+') : 'only', text: blurb ? (shown[0] ?? blurb).textContent.trim() : '',
+        lines: blurb ? Math.round(blurb.getBoundingClientRect().height / parseFloat(getComputedStyle(blurb).lineHeight)) : 0,
         clear: Math.round(tile.querySelector('.kind').getBoundingClientRect().top - box.top), width: Math.round(box.width), bodyInside: body.top >= box.top - .5 };
     }));
-    assert.equal(tiles.length, 10);
+    assert.equal(tiles.filter(tile => !tile.post).length, 10);
+    assert.equal(tiles.filter(tile => tile.post).length, 1);
     for (const [i, tile] of tiles.entries()) {
       assert(!tile.cut, `${width}px ${percent}%: the text of ${tile.name} is cut`);
-      assert(/[.!?]$/.test(tile.text), `${width}px: the text of ${tile.name} does not end a sentence: «${tile.text}»`);
+      if (!tile.post) assert(/[.!?]$/.test(tile.text), `${width}px: the text of ${tile.name} does not end a sentence: «${tile.text}»`);
       assert(tile.bodyInside, `${width}px ${percent}%: the text of ${tile.name} is taller than its tile`);
       const widest = Math.max(...tiles.map(t => t.width));
       // One column, and the wide tiles of the other layouts, have the full text.
@@ -353,6 +355,18 @@ try {
     }));
     assert(owners, 'the middle of a tag belongs to another tag');
     await shot(page, 'tags-390');
+
+    // The small link beside a tile's button takes a finger on the height of its row, and the button stays its own (t1522).
+    await page.goto(at(''), { waitUntil: 'networkidle2' });
+    await page.$eval('.tile-post .actions', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const more = await reach('.tile-post .actions a.link');
+    assert(more.height >= more.drawn + 10 && more.height >= 30, `«More posts» is ${more.drawn} px high and takes a finger on ${more.height} px`);
+    const own = await page.$$eval('.tile .actions a', els => els.filter(el => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const box = el.getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) !== el;
+    }).map(el => el.textContent.trim()));
+    assert.deepEqual(own, [], 'the middle of a tile\'s button or link belongs to something else');
 
     await page.goto(sirURL, { waitUntil: 'networkidle2' });
     await page.$eval('.cmp', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
