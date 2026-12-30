@@ -237,12 +237,20 @@
   window.addEventListener('hashchange', () => { current = history.state; });
   // With a fragment, WebKit can focus the heading and Firefox can blur the
   // reader's link before popstate. The new state is already visible at blur.
+  function paired(under, viewer) {
+    const id = under?.[UNDER];
+    return id != null && (id === viewer?.[OF] || id === viewer?.[SPENT]);
+  }
   let displaced;
-  document.addEventListener('focusout', event => {
+  function rememberFocus(target) {
     if (dialog.open || displaced) return;
     const dest = history.state;
-    if ((current?.[UNDER] != null && current[UNDER] === dest?.[OF]) ||
-        (current?.[OF] != null && current[OF] === dest?.[UNDER])) displaced = event.target;
+    if (paired(current, dest) || paired(dest, current)) displaced = target;
+  }
+  document.addEventListener('focusout', event => rememberFocus(event.target));
+  // No focusout when nothing was focused. WebKit still focuses the fragment.
+  document.addEventListener('focusin', event => {
+    if (event.target.matches(':target')) rememberFocus(document.body);
   });
   window.addEventListener('popstate', () => {
     const focus = displaced;
@@ -278,10 +286,9 @@
     // and come back to restores already: there the browser also scrolls, and the place the
     // reader has when the step arrives is put back.
     const manual = history.scrollRestoration === 'manual';
-    const under = history.state?.[UNDER];
-    const own = under != null && (from?.[OF] === under || from?.[SPENT] === under);
+    const own = paired(current, from);
     if (!own && !manual) return;
-    if (own && left && focus) refocus(focus);
+    if (own && focus) refocus(focus);
     const now = { focus: document.activeElement, x: scrollX, y: scrollY };
     requestAnimationFrame(() => {
       if (opener) return;

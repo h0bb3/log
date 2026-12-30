@@ -92,18 +92,37 @@ async function read(browser, width) {
     assert.equal(await position(), here, 'Back keeps the reading position');
     assert(await first(image).evaluate(e => e === document.activeElement));
     const link = page.locator('.prose a[href]').last();
-    await link.evaluate(e => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.focus({ preventScroll: true }); });
-    const there = await position();
+    const focusLink = () => link.evaluate(e => {
+      e.scrollIntoView({ block: 'center', behavior: 'instant' });
+      e.focus({ preventScroll: true });
+    });
+    for (const focused of [true, false]) {
+      if (focused) await focusLink();
+      else await page.evaluate(() => document.activeElement.blur());
+      const there = await position();
+      await page.goForward();
+      await page.waitForSelector(open + ' img:visible');
+      await page.waitForTimeout(500);
+      assert.equal(await position(), there, 'Forward keeps the position behind the image');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.postImageViewer);
+      await page.waitForTimeout(500);
+      await fits(focused ? 'return' : 'return-unfocused');
+      assert.equal(await position(), there, 'Escape keeps the reading position');
+      if (focused) assert(await link.evaluate(e => e === document.activeElement), 'Escape returns focus to the link');
+      else assert(await page.evaluate(() => document.activeElement === document.body), 'Escape leaves focus off the old heading');
+    }
+
+    // Reload on the viewer entry. Back across the spent entry must leave a newly focused link alone.
     await page.goForward();
     await page.waitForSelector(open + ' img:visible');
+    await page.reload();
+    await page.waitForFunction(() => history.state?.postImageViewerSpent != null);
+    await focusLink();
+    await page.goBack();
+    await page.waitForFunction(() => history.state?.postImageViewerUnder != null);
     await page.waitForTimeout(500);
-    assert.equal(await position(), there, 'Forward keeps the position behind the image');
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.postImageViewer);
-    await page.waitForTimeout(500);
-    await fits('return');
-    assert.equal(await position(), there, 'Escape keeps the reading position');
-    assert(await link.evaluate(e => e === document.activeElement), 'Escape returns focus to the reader’s link');
+    assert(await link.evaluate(e => e === document.activeElement), 'Back after reload retains link focus');
 
     const figure = '[data-cmp-key="reef-c6"] ';
     const choice = figure + '[data-key="normals"]';

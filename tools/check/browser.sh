@@ -114,7 +114,7 @@ run() {
       TOC_SCREENSHOT_DIR="$out" node_suite post-toc.mjs "$base" &&
       READING_PATH_SCREENSHOT_DIR="$out/reading-path" node_suite reading-path.mjs "$base" &&
       READING_DETAILS_SCREENSHOT_DIR="$out/reading-details" node_suite reading-details.mjs "$base" ;;
-    reading-engines) node_suite reading-engines.mjs "$base" ;;
+    reading-engines) ENGINE_SHOTS="${ENGINE_SHOTS:-$out}" node_suite reading-engines.mjs "$base" ;;
     reading-path) READING_PATH_SCREENSHOT_DIR="$out" node_suite reading-path.mjs "$base" ;;
     reading-details) READING_DETAILS_SCREENSHOT_DIR="$out" node_suite reading-details.mjs "$base" ;;
     post-series)  # also Read next: both are the article footer's navigation
