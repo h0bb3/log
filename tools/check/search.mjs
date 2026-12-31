@@ -1099,11 +1099,16 @@ async function checkSections() {
     // Match inside the heading text itself (vesper -> #thursday--captain-vesper-is-becalmed),
     // with the excerpt clamped to the section start (no bleed from Wednesday).
     await submitQuery(page, 'vesper');
-    const vesper = await page.$eval('#search-results li', li => ({
-      href: li.querySelector('h2 a').href,
-      sec: li.querySelector('.search-section')?.textContent || null,
-      snippet: li.querySelector('p').textContent,
-    }));
+    // Newer posts may name Vesper too and rank first, so pick this article's own result.
+    const vesper = await page.$$eval('#search-results li', (items, path) => {
+      const li = items.find(item => new URL(item.querySelector('h2 a').href).pathname === path);
+      return li && {
+        href: li.querySelector('h2 a').href,
+        sec: li.querySelector('.search-section')?.textContent || null,
+        snippet: li.querySelector('p').textContent,
+      };
+    }, new URL(fullSail.url, base).pathname);
+    assert(vesper, 'the vesper search lists One week at full sail');
     assert.equal(vesper.href, new URL(fullSail.url, base).href + '#thursday--captain-vesper-is-becalmed');
     assert.equal(vesper.sec, 'Section: Thursday — Captain Vesper is becalmed');
     assert(vesper.snippet.startsWith('…Thursday — Captain Vesper'), vesper.snippet);
