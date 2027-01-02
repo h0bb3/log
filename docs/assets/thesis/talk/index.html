@@ -48,7 +48,7 @@
 html { height: 100%; -webkit-text-size-adjust: 100%; }
 body { margin: 0; height: 100%; overflow: hidden; background: var(--sea); color: var(--ink); font: 400 17px/1.45 Archivo, "Helvetica Neue", Arial, sans-serif; transition: background 1.1s, color .8s; overscroll-behavior: none; } .framed body { overscroll-behavior: auto; }
 canvas#sea { position: fixed; inset: 0; pointer-events: none; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 3px; }
 main:focus { outline: none; }
@@ -121,6 +121,8 @@ q { quotes: "“" "”"; }
 #ticks a:hover::after { height: 11px; margin-top: -5.5px; }
 #ticks a[aria-current]::before { content: ""; position: absolute; left: 50%; top: calc(50% - 15px); margin-left: -5px; border: 5px solid transparent; border-top: 7px solid var(--mark); border-bottom: 0; }
 #count { font-size: 13px; font-weight: 600; min-width: 4.2em; text-align: center; font-feature-settings: "tnum"; white-space: nowrap; }
+.idx-pick { display: none; }
+.open-index { background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
 /* Index and sources */
 dialog { border: 1px solid var(--ink); background: var(--paper); color: var(--ink); width: min(1080px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); padding: 0; overflow: auto; overscroll-behavior: contain; }
@@ -130,6 +132,7 @@ dialog::backdrop { background: color-mix(in srgb, var(--ink) 38%, transparent); 
 #index .top h2 { font-size: 24px; } #index .top button { height: 44px; padding: 0 16px; background: none; border: 1px solid var(--ink); border-radius: 3px; font-weight: 600; }
 #index section { padding: 18px 24px 8px; } #index h3 { margin: 0 0 6px; font-size: 17px; font-stretch: 108%; }
 #index ol { list-style: none; margin: 0; padding: 0; } #index li { border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); padding: 9px 0 10px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 4px 24px; }
+#index li.now { background: color-mix(in srgb, var(--mark) 8%, transparent); box-shadow: inset 3px 0 0 var(--mark); padding-left: 10px; }
 #index a { color: inherit; font-weight: 600; text-underline-offset: 3px; text-decoration-thickness: 1px; } #index li p { font-size: 14px; line-height: 1.45; color: var(--soft); }
 #index .refs { font-size: 14px; line-height: 1.5; } #index .refs li { display: block; }
 .nojs { position: fixed; inset: 40% 10% auto; font-size: 20px; }
@@ -144,7 +147,7 @@ dialog::backdrop { background: color-mix(in srgb, var(--ink) 38%, transparent); 
   h1 { font-size: clamp(40px, 12.4vw, 92px); font-stretch: 108%; } h2, .wide h2 { font-size: clamp(27px, 8.1vw, 56px); font-stretch: 104%; line-height: 1.04; }
   .lead { font-size: clamp(16px, 4.2vw, 24px); line-height: 1.38; } .copy > * + * { margin-top: 10px; }
   .isle { font-size: 13px; }
-  #rail { gap: 2px; padding: 0; } #ticks { gap: 2px; } #ticks li.act { margin-left: 5px; } #count { display: none; } #rail button { padding: 0 7px; font-size: 13px; }
+  #rail { gap: 4px; padding: 0; } #rail button { padding: 0 7px; font-size: 13px; }
   #notes { max-height: 46vh; font-size: 15.5px; padding: 14px 16px; }
   #index li { grid-template-columns: 1fr; } #index section { padding: 14px 16px 6px; } #index .top { padding: 10px 16px; gap: 12px; } #index .top h2 { font-size: 21px; }
 }
@@ -171,16 +174,25 @@ pre.code { margin: 0; font-size: clamp(12px, 1.14vw, 21px); line-height: 1.9; ov
 .card { background: var(--paper); border: 1px solid var(--ink); padding: 18px 20px 20px; } .card-n { font-size: 14px; color: var(--soft); } .card h3 { margin: 2px 0 10px; font-size: clamp(22px, 2.1vw, 38px); line-height: 1.1; font-stretch: 100%; overflow-wrap: anywhere; } .card h3 span { font-weight: 500; color: var(--soft); }
 .card dl { margin: 0; display: grid; grid-template-columns: 4.2em 1fr; gap: 6px 10px; font-size: clamp(14.5px, 1.1vw, 19px); line-height: 1.4; } .card dt { color: var(--soft); } .card dd { margin: 0; overflow-wrap: anywhere; } .card .lead + .lead { margin-top: .7em; }
 .redact { display: inline-block; width: 11.5em; max-width: 100%; height: 1.05em; background: var(--ink); vertical-align: -.16em; } .again { margin-top: 14px; }
-.card button, .btn { min-height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 4px; background: none; font-weight: 600; } .btn.main { background: var(--ink); color: var(--sea); } .card button:hover, .btn:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } .btn.main:hover { background: color-mix(in srgb, var(--ink) 84%, var(--sea)); }
+.picked { list-style: none; margin: 10px 0 0; padding: 0; font-size: clamp(13.5px, 1.02vw, 17px); line-height: 1.3; }
+.picked li { display: grid; grid-template-columns: 1.45em minmax(0, 1fr) auto; align-items: baseline; gap: 6px; padding: 4px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.picked li:last-child { border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.picked .tick { width: 1.05em; height: 1.05em; align-self: center; margin-top: 0; }
+.picked .file { font-weight: 600; overflow-wrap: break-word; }
+.picked .pick { text-align: right; white-space: nowrap; }
+.picked .no del { color: var(--mark); font-weight: 600; text-decoration-thickness: 1.5px; }
+.picked .ans { color: var(--soft); margin-left: .25em; }
+.picked .ans strong { color: var(--ink); }
+.card button, .btn { min-height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 4px; background: none; font-weight: 600; } .btn.main { background: var(--ink); color: var(--sea); } .card button:hover, .btn:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } .btn.main:hover { background: color-mix(in srgb, var(--ink) 84%, var(--sea)); } .show-ans[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .harbors { position: relative; } .harbor { position: absolute; left: 0; top: 0; min-width: 118px; min-height: 52px; padding: 0 16px; border-radius: 30px; border: 1.8px solid var(--ink); background: var(--land); color: #0E1F2A; font-weight: 700; font-size: clamp(15px, 1.2vw, 20px); font-stretch: 108%; }
 .shut .harbor { visibility: hidden; }
-.harbor:hover { background: var(--ink); color: var(--sea); } .game > * + * { margin-top: 14px; }
+.harbor:hover { background: var(--ink); color: var(--sea); } .harbor:disabled { cursor: default; } .harbor:disabled:hover { background: var(--land); color: #0E1F2A; } .game > * + * { margin-top: 14px; }
 @media (max-aspect-ratio: 1/1) {
   .title { left: 22px; top: 30px; width: calc(100vw - 40px); } .title .lead { margin-top: 14px; font-size: 18px; max-width: 292px; } .title .lead br { display: none; } .narrow { display: inline; } .title .small { margin-top: 8px; font-size: 14px; }
   .legend { left: 22px; right: 22px; width: auto; bottom: calc(var(--rail) + 22px); font-size: 13.5px; } .page { left: 22px; right: 22px; top: 34px; width: auto; } .quote { font-size: clamp(21px, 5.6vw, 40px); } .page .src { margin-top: 18px; }
   .sheet { flex: 1 1 250px !important; margin: 0 !important; align-self: stretch !important; width: auto; padding: 12px 16px; gap: 10px; min-height: 0; } .sheet svg { flex: 1; min-height: 0; max-height: none; }
   .codebox { flex: none !important; margin: 0 !important; padding: 12px 12px; align-self: stretch !important; } pre.code { font-size: 12px; line-height: 1.7; } pre i { width: 2.6em; } .codebox .path { margin-bottom: .8em; font-size: 12px; }
-  .checks li { padding: .4em 0; } .pair { gap: 26px; } .card { padding: 11px 14px 12px; } .card h3 { margin: 0 0 6px; } .card dl { gap: 3px 8px; font-size: 14px; } .game .hint { display: none; } .game h2 { font-size: 25px; } .game > * + * { margin-top: 8px; }
+  .checks li { padding: .4em 0; } .pair { gap: 26px; } .card { padding: 11px 14px 12px; } .card h3 { margin: 0 0 6px; } .card dl { gap: 3px 8px; font-size: 14px; } .card .lead + .lead { margin-top: .4em; } .picked { margin-top: 8px; font-size: 13.5px; line-height: 1.26; } .picked li { padding: 3px 0; } .again { margin-top: 10px; } .game .hint { display: none; } .game h2 { font-size: 25px; } .game > * + * { margin-top: 8px; }
   .harbor { min-width: 92px; min-height: 44px; padding: 0 10px; font-size: 14.5px; }
 }
 
@@ -248,8 +260,8 @@ svg .f1 { fill: var(--ink); font-weight: 700; font-size: 17px; text-anchor: star
 .route .end { position: absolute; width: 1px; height: 1px; } .fix-pt.after { opacity: 0; transition: opacity .6s calc((var(--i) - 5) * .18s); } .later .fix-pt.after { opacity: 1; }
 @media (min-aspect-ratio: 1001/1000) { .fix-pt.after { width: min(26vw, 480px); } }
 .askbox { align-self: safe center !important; background: var(--paper); border: 1px solid var(--ink); padding: clamp(16px, 2.8vh, 32px) clamp(16px, 2vw, 36px); display: grid; gap: clamp(10px, 1.7vh, 18px); }
-.say { display: grid; gap: 6px; font-weight: 600; font-size: clamp(14.5px, 1.05vw, 18px); } .say input { font: 600 clamp(17px, 1.5vw, 27px)/1.2 Archivo, sans-serif; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--sea); color: var(--ink); width: 100%; min-width: 0; }
-.idea { min-height: 44px; font-weight: 500; font-size: clamp(13px, .92vw, 16px); border-width: 1px; padding: 0 12px; } .uses { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; font-size: clamp(14.5px, 1.05vw, 18px); } .uses > span { font-weight: 600; margin-right: 2px; } .uses label { display: inline-flex; gap: 7px; align-items: center; min-height: 40px; cursor: pointer; } .uses input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; }
+.say { display: grid; gap: 6px; font-weight: 600; font-size: clamp(14.5px, 1.05vw, 18px); } .say textarea { font: 600 clamp(17px, 1.5vw, 27px)/1.25 Archivo, sans-serif; min-height: 52px; padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--sea); color: var(--ink); width: 100%; min-width: 0; resize: none; overflow: hidden; display: block; }
+.idea { min-height: 44px; font-weight: 500; font-size: clamp(13px, .92vw, 16px); border-width: 1px; padding: 0 12px; } .idea[aria-pressed="true"] { background: var(--ink); color: var(--sea); } .idea[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--ink) 86%, var(--sea)); } .uses { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; font-size: clamp(14.5px, 1.05vw, 18px); } .uses > span { font-weight: 600; margin-right: 2px; } .uses label { display: inline-flex; gap: 7px; align-items: center; min-height: 40px; cursor: pointer; } .uses input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; }
 .answer { border-top: 1.5px solid var(--ink); padding-top: clamp(10px, 1.7vh, 18px); display: grid; gap: 10px; } .verdict { font-size: clamp(20px, 2vw, 36px); font-weight: 500; line-height: 1.15; } .bars { display: grid; gap: 5px; font-size: clamp(14px, 1.02vw, 18px); } .bars div { display: grid; grid-template-columns: 6.4em 1fr 3.2em; align-items: center; gap: 10px; } .bars i { height: 12px; display: block; } .bars b { display: block; height: 100%; background: var(--c); border-radius: 0 3px 3px 0; min-width: 2px; transition: width .35s; } .bars .n { text-align: right; font-feature-settings: "tnum"; } .answer .checks li { border-top-color: color-mix(in srgb, var(--ink) 16%, transparent); padding: .34em 0; } .answer .checks b { font-weight: 600; } .answer .checks strong { display: inline; font-size: 1em; }
 .answer .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .answer .checks em { font-style: normal; }
 .take { margin-left: 0; margin-right: 0; margin-bottom: 0; padding: 0 0 0 1.5em; } .take li { font-size: clamp(16.5px, 1.36vw, 24px); line-height: 1.4; padding-left: .3em; } .take li + li { margin-top: .75em; } .take li::marker { font-weight: 700; } .answerline { font-size: clamp(36px, 4.6vw, 82px); }
@@ -276,20 +288,20 @@ svg .f1 { fill: var(--ink); font-weight: 700; font-size: 17px; text-anchor: star
   .title { left: 24px; top: 24px; width: 62vw; } .title .lead { margin-top: 10px; font-size: 15px; } .title .small { margin-top: 5px; font-size: 13px; } .legend { left: auto; right: 24px; bottom: calc(var(--rail) + 14px); width: 34vw; }
   .page { left: 24px; right: 24px; top: 26px; width: auto; } .quote { font-size: clamp(17px, 5vh, 26px); } .page .src { display: block; margin-top: 12px; font-size: 12.5px; }
   .sheet { padding: 10px 14px; gap: 6px; } .rules { max-height: 46vh; } .checks li { padding: .3em 0; } .codebox { padding: 10px 14px; } pre.code { line-height: 1.6; } .codebox .path { margin-bottom: .6em; }
-  .card { padding: 9px 13px 11px; } .card h3 { font-size: 18px; margin-bottom: 5px; } .card dl { font-size: 13px; gap: 3px 8px; } .game .hint { display: none; } .harbor { min-width: 84px; min-height: 44px; padding: 0 10px; font-size: 13.5px; }
+  .card { padding: 8px 12px 9px; } .card h3 { font-size: 18px; margin-bottom: 5px; } .card dl { font-size: 13px; gap: 3px 8px; } .card .lead + .lead { margin-top: .3em; } .picked { margin-top: 5px; font-size: 12.5px; line-height: 1.2; } .picked li { padding: 1.5px 0; } .again { margin-top: 6px; } .game .hint { display: none; } .harbor { min-width: 84px; min-height: 44px; padding: 0 10px; font-size: 13.5px; }
   .copy .plot { height: 104px; } input[type="range"] { height: 34px; } .btn { min-height: 40px; padding: 0 12px; font-size: 13px; } .five { font-size: 12.5px; margin: .3em 0; } .five th, .five td { padding: .16em .4em .16em 0; }
   #scene-arrow .map { min-height: 440px; } .scene > .map[role=img]:not(.draw) { margin-top: 13px; } .bars div:nth-child(3), .answer > .small { display: none; }
   .chartbox { gap: 4px; } .chartbox .head { min-height: 34px; gap: 6px 14px; flex-wrap: wrap; } .seg button { min-height: 36px; font-size: 12.5px; } .legend4 { font-size: 12.5px; } .caveat { font-size: 12px !important; line-height: 1.32; } .votes td { padding: .04em 0; } .votes .small { margin-top: .4em; }
   .cards { gap: 6px; } .cards li { padding: 6px 12px; font-size: 13.5px; } .cards code, .checks code, .copy code { font-size: 12px; } .copy > .checks { margin-top: 6px; } .two { gap: 28px; } .two h3 { margin-bottom: .3em; font-size: 15px; } .points li { font-size: 12.8px; line-height: 1.32; padding: .34em 0; } .ahead { margin-top: .6em; }
   .routehead { left: 24px; top: 14px; font-size: 19px !important; } .routesrc { display: none; } .route { left: 30px; right: 14px; top: 48px; bottom: calc(var(--rail) + 6px); } .fix-pt { width: 17.8vw; } .fix-pt > div { top: 11px; } .fix-pt h3 { font-size: 13px; } .fix-pt h3 span { font-size: 1.15em; } .fix-pt p { font-size: 12px; line-height: 1.24; margin-top: 1px; }
-  .askbox { padding: 9px 13px; gap: 6px; } .say { font-size: 12.5px; gap: 3px; } .say input { min-height: 40px; font-size: 16px; } .idea { min-height: 40px; font-size: 12.5px; } .uses { font-size: 12.5px; gap: 0 12px; } .uses label { min-height: 30px; } .verdict { font-size: 17px; } .answer { gap: 4px; padding-top: 6px; } .bars { gap: 2px; font-size: 12.5px; } .bars i { height: 9px; }
+  .askbox { padding: 9px 13px; gap: 6px; } .say { font-size: 12.5px; gap: 3px; } .say textarea { min-height: 40px; padding: 8px 12px; font-size: 16px; } .idea { min-height: 40px; font-size: 12.5px; } .uses { font-size: 12.5px; gap: 0 12px; } .uses label { min-height: 30px; } .verdict { font-size: 17px; } .answer { gap: 4px; padding-top: 6px; } .bars { gap: 2px; font-size: 12.5px; } .bars i { height: 9px; }
   .take li { font-size: 13.5px; line-height: 1.34; } .take li + li { margin-top: .35em; } .answerline { font-size: 28px !important; } .colophon { font-size: 12px; } .isle { font-size: 12.5px; } #notes { max-height: 66vh; font-size: 14.5px; }
 }
 
 /* A small window on a computer, such as a page shown inside an app. */
 @media (min-aspect-ratio: 1001/1000) and (max-width: 1000px) and (min-height: 561px) {
   .scene { padding-top: 34px; padding-bottom: calc(var(--rail) + 24px); grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); } h2 { font-size: 27px; } .lead { font-size: 15.4px; line-height: 1.38; } .copy > * + * { margin-top: 10px; } .pair .big { font-size: 36px; }
-  .askbox { padding: 14px 18px; gap: 8px; } .say input { min-height: 44px; } .ideas .btn { min-height: 38px; } .uses label { min-height: 30px; } .answer { gap: 6px; padding-top: 8px; } .answer .checks li { padding: .3em 0; } .answer .checks em, .answer > .small:not(.guess), .bars div:nth-child(3) { display: none; }
+  .askbox { padding: 14px 18px; gap: 8px; } .say textarea { min-height: 44px; padding: 9px 12px; } .ideas .btn { min-height: 38px; } .uses label { min-height: 30px; } .answer { gap: 6px; padding-top: 8px; } .answer .checks li { padding: .3em 0; } .answer .checks em, .answer > .small:not(.guess), .bars div:nth-child(3) { display: none; }
 }
 
 /* A shorter phone screen, such as a page shown inside an app: the same scenes, tighter. */
@@ -304,7 +316,27 @@ svg .f1 { fill: var(--ink); font-weight: 700; font-size: 17px; text-anchor: star
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 455px) { .legend { display: none; } }      /* no room for it under the title */
 @media (max-aspect-ratio: 1/1) and (max-width: 480px), (max-aspect-ratio: 1/1) and (max-height: 835px) {
-  .askbox { padding: 10px 12px; gap: 6px; } .say { font-size: 13.8px; gap: 4px; } .say input { min-height: 42px; font-size: 16px; } .ideas .btn { min-height: 37px; } .uses { font-size: 13.8px; } .uses label { min-height: 29px; } .verdict { font-size: 17.5px; } .bars { gap: 2px; font-size: 13.5px; } .answer { gap: 4px; padding-top: 7px; } .answer .checks span { font-size: 13.5px; } .answer .checks li { padding: .2em 0; }
+  .askbox { padding: 10px 12px; gap: 6px; } .say { font-size: 13.8px; gap: 4px; } .say textarea { min-height: 42px; padding: 9px 12px; font-size: 16px; line-height: 1.28; } .ideas .btn { min-height: 37px; } .uses { font-size: 13.8px; } .uses label { min-height: 29px; } .verdict { font-size: 17.5px; } .bars { gap: 2px; font-size: 13.5px; } .answer { gap: 4px; padding-top: 7px; } .answer .checks span { font-size: 13.5px; } .answer .checks li { padding: .2em 0; }
+  .picked { margin-top: 6px; font-size: 13px; line-height: 1.24; } .picked li { padding: 2px 0; } .again { margin-top: 8px; }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-width: 360px) { .picked { font-size: 12px; } .picked li { gap: 4px; } }
+
+/* On phones, portrait tablets and narrow windows, replace the tiny scene ticks with a single tappable scene chooser. */
+@media (max-aspect-ratio: 1/1), (max-width: 680px), (pointer: coarse) and (max-width: 900px) {
+  #ticks { display: none; }
+  #count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #rail #btn-index { flex: 1; min-width: 0; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent); background: color-mix(in srgb, var(--paper) 78%, var(--sea)); display: flex; flex-direction: column; justify-content: center; text-align: left; }
+  #rail #btn-index:hover { background: color-mix(in srgb, var(--paper) 92%, var(--ink) 8%); }
+  #btn-index .idx-wide { display: none; }
+  #btn-index .idx-pick { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; }
+  .idx-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; line-height: 1.15; }
+  .idx-num { font-size: 12.5px; font-weight: 700; font-feature-settings: "tnum"; flex: none; color: var(--mark); }
+  .idx-title { font-size: 13.5px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rail .idx-chev { width: 14px; height: 14px; margin: 0; stroke-width: 2.3; flex: none; opacity: .75; }
+  .idx-bar { display: block; width: 100%; height: 4px; border: 1px solid var(--ink); }
+  .idx-fill { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--ink); transition: width .35s; }
+  #btn-notes { order: 1; } #next { order: 2; }
 }
 
 /* the public edition */
@@ -322,7 +354,7 @@ svg .f1 { fill: var(--ink); font-weight: 700; font-size: 17px; text-anchor: star
   <button id="prev" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
   <ol id="ticks"></ol>
   <span id="count" aria-live="polite"></span>
-  <button id="btn-index" aria-label="Index of scenes and sources" title="All scenes and sources (O)">Index</button>
+  <button id="btn-index" aria-label="Index of scenes and sources" aria-haspopup="dialog" title="All scenes and sources (O)"><span class="idx-wide">Index</span><span class="idx-pick" aria-hidden="true"><span class="idx-row"><span class="idx-num"></span><span class="idx-title"></span><svg class="idx-chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></span><span class="idx-bar"><i class="idx-fill"></i></span></span></button>
   <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
 </nav>
 <dialog id="index" aria-label="All scenes and sources"></dialog>
@@ -980,7 +1012,7 @@ const num = v => Math.round(v).toLocaleString('en-US');
 const f2 = v => v.toFixed(2).replace(/^0/, '');
 const pct = v => `${Math.round(v * 100)}%`;
 const linear = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
-const tick = ok => `<svg class="tick ${ok ? 'ok' : 'no'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ok ? 'M4 13l5 5L20 6' : 'M5 5l14 14M19 5 5 19'}"/></svg>`;
+const tick = (ok, label) => `<svg class="tick ${ok ? 'ok' : 'no'}" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><path d="${ok ? 'M4 13l5 5L20 6' : 'M5 5l14 14M19 5 5 19'}"/></svg>`;
 
 // The same kind of coast as on the big chart, as an SVG path.
 function blob(cx, cy, r, seed = 1, ry = r) {
@@ -1243,7 +1275,7 @@ const ACT1 = [
       const box = t.$('.harbors', el);
       t.sys.modules.forEach((name, z) => { const b = t.html(`<button class="harbor" data-z="${z}">${name}</button>`); b.onclick = () => this.guess(z, t, el); box.append(b); });
     },
-    at: 0, t0: 0, spent: 0,
+    at: 0, t0: 0, spent: 0, reveal: false,
     enter(t) { this.at = Math.min(this.at, FIVE.length); this.t0 = 0; },
     current(t) { return this.at < FIVE.length ? t.id(FIVE[this.at]) : -1; },
     guess(z, t, el) {
@@ -1252,18 +1284,29 @@ const ACT1 = [
       this.card(t, el); t.repaint({ spread: 0, move: 700 });
     },
     card(t, el) {
-      const box = t.$('.card', el), hint = t.$('.hint', el);
-      if (this.at >= FIVE.length) {
-        const right = FIVE.filter(n => t.guesses.get(t.id(n)) === t.sys.truth[t.id(n)]).length, per = this.spent / FIVE.length;
+      const box = t.$('.card', el), hint = t.$('.hint', el), done = this.at >= FIVE.length;
+      el.querySelectorAll('.harbor').forEach(b => { b.disabled = done; });
+      if (done) {
+        const rows = FIVE.map(n => {
+          const f = t.id(n), picked = t.guesses.get(f), truth = t.sys.truth[f];
+          return { n, ok: picked === truth, picked: t.sys.modules[picked], truth: t.sys.modules[truth] };
+        });
+        const right = rows.filter(r => r.ok).length, per = this.spent / FIVE.length;
         box.innerHTML = `<p class="card-n">Done</p><p class="lead">Five files in <strong>${clock(this.spent)}</strong>. At that pace the other 1,012 take <strong>${longTime(per * 1012)}</strong>. Then somebody changes the code.</p>
-          <p class="lead">You put <strong>${right} of 5</strong> where JabRef’s own experts did.</p><button class="again">Try again</button>`;
-        t.$('.again', box).onclick = () => { this.at = 0; this.spent = 0; t.guesses.clear(); this.t0 = Date.now(); this.card(t, el); t.repaint({ spread: 0, move: 500 }); };
-        hint.textContent = 'The five were picked to be awkward. Remember them, they come back.'; return;
+          <p class="lead">You put <strong>${right} of 5</strong> where JabRef’s own experts did.</p>
+          <ul class="picked">${rows.map(r => `<li class="${r.ok ? 'ok' : 'no'}">${tick(r.ok, r.ok ? 'Matched experts' : 'Not where the experts put it')}<span class="file">${esc(r.n)}</span><span class="pick">${r.ok ? esc(r.picked) : `<del>${esc(r.picked)}</del>${this.reveal ? ` <span class="ans" aria-label="experts: ${esc(r.truth)}">→ <strong>${esc(r.truth)}</strong></span>` : ''}`}</span></li>`).join('')}</ul>
+          <div class="row again"><button class="btn try-again">Try again</button>${right < FIVE.length ? `<button class="btn show-ans" aria-pressed="${this.reveal}">${this.reveal ? 'Hide answers' : 'Show answers'}</button>` : ''}</div>`;
+        t.$('.try-again', box).onclick = () => { this.at = 0; this.spent = 0; this.reveal = false; t.guesses.clear(); this.t0 = Date.now(); this.card(t, el); t.repaint({ spread: 0, move: 500 }); };
+        const show = t.$('.show-ans', box);
+        if (show) show.onclick = () => { this.reveal = !this.reveal; this.card(t, el); t.$('.show-ans', box)?.focus(); };
+        hint.textContent = 'The five were picked to be awkward. Remember them, they come back.';
+        document.documentElement.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); return;
       }
       const name = FIVE[this.at], q = facts(t, name);
       box.innerHTML = `<p class="card-n">File ${this.at + 1} of ${FIVE.length}</p><h3>${name}<span>.java</span></h3>
         <dl><dt>Uses</dt><dd>${q.uses.map(esc).join(', ') || 'nothing in JabRef'}</dd><dt>Says</dt><dd>${q.words.map(esc).join(', ')}</dd></dl>`;
       hint.textContent = 'Tap a module. You are timed. The clock is running.';
+      document.documentElement.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2);
     },
     step(k, t, el) { t.$('.harbors', el).classList.toggle('shut', k === 0); if (k === 1) { if (!this.t0) this.t0 = Date.now(); this.card(t, el); } },
     stage(k, t, el) {
@@ -1586,23 +1629,35 @@ const ACT5 = [
       <p class="lead" data-at="1">Then the map can answer before the code exists: where it belongs, and what is off limits there. In a study of 300 tasks, 88% of final patches had no detected rule violations with checks along the way, against 67% with instructions alone.</p></div>
       <p class="small"><strong>A concept, built for this talk and not evaluated.</strong> It reads words, not meaning. Less than 90% sure, it asks a person.</p>
       <p class="src">Classifier: NBAttract trained on JabRef’s 1,017 files, in this page. Rules: thesis, figure 1.1. Study: ContextCov, arXiv 2603.00822.</p></div>
-      <div class="map askbox" data-solid data-keep="18"><label class="say"><span>I am about to write a file:</span><input type="text" maxlength="120" spellcheck="false" autocomplete="off"></label>
-        <div class="row ideas" data-noswipe>${IDEAS.map((s, i) => `<button class="btn idea" data-i="${i}">${s[0]}</button>`).join('')}</div>
+      <div class="map askbox" data-solid data-keep="18"><label class="say"><span>I am about to write a file:</span><textarea rows="1" maxlength="120" spellcheck="false" autocomplete="off" enterkeyhint="done"></textarea></label>
+        <div class="row ideas" data-noswipe>${IDEAS.map((s, i) => `<button class="btn idea" data-i="${i}" aria-pressed="${i === 0}">${s[0]}</button>`).join('')}</div>
         <div class="uses" role="group" aria-label="It will use"><span aria-hidden="true">It will use</span>${USES.map(u => `<label><input type="checkbox" value="${u}" ${u === 'BibEntry' || u === 'JabRefGUI' ? 'checked' : ''}><span>${u}</span></label>`).join('')}</div>
         <div class="answer" aria-live="polite"></div></div>`,
     nopick: true,
-    setup(el, t) {
-      const i = t.$('.say input', el); i.value = IDEAS[0][1]; i.oninput = () => this.answer(t, el); el.querySelectorAll('.uses input').forEach(c => { c.onchange = () => this.answer(t, el); });
-      el.querySelectorAll('.idea').forEach(b => { b.onclick = () => { i.value = IDEAS[b.dataset.i][1]; this.answer(t, el); }; });
+    fit(t, el) {
+      const i = t.$('.say textarea', el);
+      i.style.height = '0';
+      i.style.height = `${i.scrollHeight + (i.offsetHeight - i.clientHeight)}px`;
+      document.documentElement.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2);
     },
-    enter(t, el) { this.answer(t, el); },
+    setup(el, t) {
+      const i = t.$('.say textarea', el); i.value = IDEAS[0][1];
+      i.oninput = () => { if (/[\r\n]/.test(i.value)) i.value = i.value.replace(/[\r\n]+/g, ' '); this.fit(t, el); this.answer(t, el); };
+      i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } };
+      el.querySelectorAll('.uses input').forEach(c => { c.onchange = () => this.answer(t, el); });
+      el.querySelectorAll('.idea').forEach(b => { b.onclick = () => { i.value = IDEAS[b.dataset.i][1]; this.fit(t, el); this.answer(t, el); }; });
+    },
+    enter(t, el) { this.fit(t, el); this.answer(t, el); },
+    resize(t, el) { this.fit(t, el); },
     warm: ({ sys, engine, once }) => once('adviser', () => createAdviser(sys, engine)),
     answer(t, el) {
-      const { sys } = t, { p, order, read } = this.warm(t)(t.$('.say input', el).value), z = order[0], sure = read.length && p[z] >= .9, name = sys.modules[z];
+      const { sys } = t, val = t.$('.say textarea', el).value, { p, order, read } = this.warm(t)(val), z = order[0], sure = read.length && p[z] >= .9, name = sys.modules[z];
+      el.querySelectorAll('.idea').forEach(b => b.setAttribute('aria-pressed', String(val === IDEAS[b.dataset.i][1])));
       const uses = [...el.querySelectorAll('.uses input:checked')].map(c => c.value).map(u => { const m = sys.truth[t.id(u)], ok = m === z || sys.allowed[z].includes(m); return `<li class="${ok ? '' : 'bad'}">${tick(ok)}<span><b>${u}</b> (${sys.modules[m]}) ${ok ? `<em>${m === z ? 'same module' : 'allowed'}</em>` : '<strong>off limits</strong>'}</span></li>`; });
       t.$('.answer', el).innerHTML = `<p class="verdict">${!read.length ? 'I know none of those words.' : sure ? `It belongs in <strong>${name}</strong>.` : `Not sure. Best guess <strong>${name}</strong>. <span class="mark">Ask a person.</span>`}</p>
         <div class="bars">${order.slice(0, 3).map(q => `<div><span>${sys.modules[q]}</span><i><b class="m-${sys.modules[q]}" style="width:${(p[q] * 100).toFixed(1)}%"></b></i><span class="n">${p[q] > .995 ? '>99' : p[q] < .005 ? '<1' : Math.round(p[q] * 100)}%</span></div>`).join('')}</div>
         <p class="small">Read: ${read.map(esc).join(', ') || 'nothing'}</p>${uses.length && read.length ? `<p class="small ${sure ? '' : 'guess'}">${sure ? 'From' : 'If it goes in'} ${name}:</p><ul class="checks">${uses.join('')}</ul>` : ''}`;
+      document.documentElement.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2);
     },
     stage: () => ({ layout: 'sea', tint: false, alpha: () => .3 }),
   },
@@ -1610,7 +1665,7 @@ const ACT5 = [
     id: 'close', act: 3, title: 'This file belongs in the GUI', steps: 2,
     html: `<div class="copy"><h2 class="answerline"><span class="this">This file</span> belongs in the GUI.</h2><p class="lead you"></p>
       <ol class="take" data-at="1"><li><strong>Write the architecture down, and let a machine check it.</strong> Not only in a file that agents read.</li><li><strong>Place a few files, and let a method suggest the rest.</strong> Here 51 were enough to get 836 of the other 966 right.</li><li><strong>Keep a person for the hard few.</strong> They are the ones worth talking about.</li></ol>
-      <p class="small colophon">Tobias Olsson, <em>Incremental Clustering of Source Code – a Machine Learning Approach</em>. Linnaeus University Dissertations No 436/2022. Every number in this talk has its source under Index. <a class="home" href="../../../2026/12/29/where-does-this-file-belong.html">The post has the rest.</a></p></div>
+      <p class="small colophon">Tobias Olsson, <em>Incremental Clustering of Source Code – a Machine Learning Approach</em>. Linnaeus University Dissertations No 436/2022. Every number in this talk has its source under <button type="button" class="open-index">Index</button>. <a class="home" href="../../../2026/12/29/where-does-this-file-belong.html">The post has the rest.</a></p></div>
       <div class="map" role="img" aria-label="Chart of JabRef with all files in their modules. StringChange is marked in the GUI."></div>`,
     enter(t, el) { const g = t.guesses.get(t.hero); t.$('.you', el).textContent = g === undefined ? 'So say JabRef’s own experts, and so did the method.' : g === t.sys.truth[t.hero] ? 'You said so. So did the method, and JabRef’s own experts.' : `You said ${t.sys.modules[g]}. The method and JabRef’s own experts say gui.`; },
     tall: () => innerHeight >= innerWidth,
@@ -1629,6 +1684,7 @@ const ACTS = ['Why now', 'The idea', 'The test', 'Now'];
 const SCENES = [...ACT1, ...ACT2, ...ACT3, ...ACT5];
 
 // Boot, navigation and everything around the scenes.
+
 
 
 
@@ -1676,9 +1732,9 @@ const pins = [];
 SCENES.forEach((s, i) => {
   s.el = html(`<section class="scene ${s.kind || ''}" id="scene-${s.id}" aria-roledescription="slide" aria-label="${i + 1} of ${SCENES.length}: ${s.title}">${s.html}</section>`);
   s.steps = s.steps || 1; deck.append(s.el); s.setup?.(s.el, talk);
-  ticks.append(html(`<li class="${i && s.act !== SCENES[i - 1].act ? 'act' : ''}"><a href="#${i + 1}" title="${s.title}" aria-label="${i + 1}. ${s.title}"></a></li>`));
+  ticks.append(html(`<li class="${i && s.act !== SCENES[i - 1].act ? 'act' : ''}"><a href="#${i + 1}" data-tip="<b>${i + 1}. ${esc(s.title)}</b>" aria-label="${i + 1}. ${esc(s.title)}"></a></li>`));
 });
-const tickLinks = $$('a', ticks);
+const tickLinks = $$('a', ticks), btnIndex = $('#btn-index'), idxNum = $('.idx-num', btnIndex), idxTitle = $('.idx-title', btnIndex), idxFill = $('.idx-fill', btnIndex);
 
 // ---- where we are -----------------------------------------------------------------------------------------------
 const at = { i: 0, k: 0 };
@@ -1722,9 +1778,14 @@ const forward = () => (at.k < SCENES[at.i].steps - 1 ? go(at.i, at.k + 1) : at.i
 const back = () => (at.k > 0 ? go(at.i, at.k - 1) : at.i > 0 && go(at.i - 1, SCENES[at.i - 1].steps - 1));
 
 function chrome() {
+  const s = SCENES[at.i];
   tickLinks.forEach((a, i) => { a.style.setProperty('--done', i < at.i ? 1 : i > at.i ? 0 : (at.k + 1) / SCENES[i].steps); i === at.i ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); });
-  $('#prev').disabled = !at.i && !at.k; $('#next').disabled = at.i === SCENES.length - 1 && at.k === SCENES[at.i].steps - 1;
+  $('#prev').disabled = !at.i && !at.k; $('#next').disabled = at.i === SCENES.length - 1 && at.k === s.steps - 1;
   $('#count').textContent = `${at.i + 1} / ${SCENES.length}`;
+  idxNum.textContent = `${at.i + 1}/${SCENES.length}`; idxTitle.textContent = s.title;
+  idxFill.style.setProperty('--p', ((at.i + (at.k + 1) / s.steps) / SCENES.length).toFixed(4));
+  btnIndex.setAttribute('aria-label', `Scene ${at.i + 1} of ${SCENES.length}: ${s.title}. Index of scenes and sources`);
+  indexLinks.forEach(a => { const cur = a.getAttribute('href') === `#${at.i + 1}`; a.closest('li').classList.toggle('now', cur); cur ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); });
 }
 
 // ---- index and sources ------------------------------------------------------------------------------------------
@@ -1732,7 +1793,13 @@ index.innerHTML = `<div class="top"><h2>Scenes and sources</h2><button id="close
   SCENES.map((s, i) => (s.act === a ? `<li><a href="#${i + 1}">${i + 1}. ${s.title}</a><p>${(NOTES[s.id]?.src || []).join('; ')}</p></li>` : '')).join('') + '</ol></section>').join('') +
   `<section><h3>References</h3><ol class="refs">${REFERENCES.map(r => `<li>${r}</li>`).join('')}</ol></section>
    <section><h3>Keys</h3><p class="small">Arrow keys, space or Page Up/Down: move. Home and End: first and last. O: this list. F: full screen. On a phone: swipe.</p></section><section><h3>Code and licenses</h3><p class="small">© 2026 Tobias Olsson. The code of this page is free software under GPL version 3, with no warranty, since the method comes from <a href="https://github.com/h0bb3/s4rdm3x" target="_blank" rel="noopener">s4rdm3x</a> and Weka. <a href="../licenses.txt" target="_blank" rel="noopener">All licenses</a>.</p><p>&nbsp;</p></section>`;
-const toggleIndex = () => (index.open ? index.close() : index.showModal());
+const indexLinks = $$('li a[href^="#"]', index);
+const toggleIndex = () => {
+  if (index.open) return index.close();
+  index.showModal();
+  if (!at.i) index.scrollTop = 0;
+  else $('li.now', index)?.scrollIntoView({ block: 'center', behavior: 'instant' });
+};
 index.addEventListener('click', e => { if (e.target === index || e.target.id === 'close-index') index.close(); });
 
 // ---- labels, pins and leader lines follow the chart -------------------------------------------------------------
@@ -1820,7 +1887,7 @@ function point(e, touch) {
   if (!e.target.isConnected) return hideTip();                       // the tap has drawn something new where it was
   const st = stage.state, s = SCENES[at.i], own = e.target.closest?.('[data-tip]');
   if (own) return showTip(own.dataset.tip, e.clientX, e.clientY, touch);
-  if (!st || st.layout === 'none' || s.nopick || e.target.closest?.('button,a,input,select,dialog,nav,aside,[data-solid]')) return hideTip();
+  if (!st || st.layout === 'none' || s.nopick || e.target.closest?.('button,a,input,select,textarea,dialog,nav,aside,[data-solid]')) return hideTip();
   const f = stage.pick(e.clientX, e.clientY, touch ? 24 : 14); if (f < 0) return hideTip();
   const z = st.placed ? st.placed[f] : -1, t = sys.truth[f], secret = s.secret?.(f, talk);
   showTip(`<b>${sys.short[f]}</b>${secret ? 'Module unknown' : st.layout === 'sea' ? '' : z >= 0 && z !== t ? `Placed in ${sys.modules[z]}, belongs in ${sys.modules[t]}. ` : `${z < 0 && st.layout === 'isles' ? 'Not placed. Belongs in ' : ''}${sys.modules[t]}. `} Depends on ${stage.degree[f]} file${stage.degree[f] === 1 ? '' : 's'}.${s.tip ? ' ' + s.tip(f, talk) : ''}`, e.clientX, e.clientY, touch);
@@ -1844,9 +1911,12 @@ function onKey(e) {
 }
 addEventListener('keydown', onKey);
 $('#prev').onclick = back; $('#next').onclick = forward; $('#btn-index').onclick = toggleIndex;
-document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); const [i, k] = a.getAttribute('href').slice(1).split('.').map(Number); if (index.open) index.close(); if (i) go(i - 1, k || 0); });
+document.addEventListener('click', e => {
+  if (e.target.closest('.open-index')) { toggleIndex(); return; }
+  const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); const [i, k] = a.getAttribute('href').slice(1).split('.').map(Number); if (index.open) index.close(); if (i) go(i - 1, k || 0);
+});
 let touch = null;
-addEventListener('touchstart', e => { touch = e.touches.length === 1 && !e.target.closest('input,select,dialog,aside,[data-noswipe]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+addEventListener('touchstart', e => { touch = e.touches.length === 1 && !e.target.closest('input,select,textarea,dialog,aside,[data-noswipe]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
 addEventListener('touchend', e => {
   if (!touch) return; const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
   if (Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy) && Date.now() - touch.t < 900) (dx < 0 ? forward : back)(); touch = null;
