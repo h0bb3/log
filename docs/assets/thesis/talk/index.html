@@ -185,8 +185,9 @@ pre.code { margin: 0; font-size: clamp(12px, 1.14vw, 21px); line-height: 1.9; ov
 .picked .ans strong { color: var(--ink); }
 .card button, .btn { min-height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 4px; background: none; font-weight: 600; } .btn.main { background: var(--ink); color: var(--sea); } .card button:hover, .btn:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } .btn.main:hover { background: color-mix(in srgb, var(--ink) 84%, var(--sea)); } .show-ans[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .harbors { position: relative; } .harbor { position: absolute; left: 0; top: 0; min-width: 118px; min-height: 52px; padding: 0 16px; border-radius: 30px; border: 1.8px solid var(--ink); background: var(--land); color: #0E1F2A; font-weight: 700; font-size: clamp(15px, 1.2vw, 20px); font-stretch: 108%; }
-.shut .harbor { visibility: hidden; }
-.harbor:hover { background: var(--ink); color: var(--sea); } .harbor:disabled { cursor: default; } .harbor:disabled:hover { background: var(--land); color: #0E1F2A; } .game > * + * { margin-top: 14px; }
+.shut .harbor, .done .harbor { visibility: hidden; }
+.game.wait { display: none; }
+.harbor:hover { background: var(--ink); color: var(--sea); } .game > * + * { margin-top: 14px; }
 @media (max-aspect-ratio: 1/1) {
   .title { left: 22px; top: 30px; width: calc(100vw - 40px); } .title .lead { margin-top: 14px; font-size: 18px; max-width: 292px; } .title .lead br { display: none; } .narrow { display: inline; } .title .small { margin-top: 8px; font-size: 14px; }
   .legend { left: 22px; right: 22px; width: auto; bottom: calc(var(--rail) + 22px); font-size: 13.5px; } .page { left: 22px; right: 22px; top: 34px; width: auto; } .quote { font-size: clamp(21px, 5.6vw, 40px); } .page .src { margin-top: 18px; }
@@ -336,7 +337,6 @@ svg .f1 { fill: var(--ink); font-weight: 700; font-size: 17px; text-anchor: star
   #rail .idx-chev { width: 14px; height: 14px; margin: 0; stroke-width: 2.3; flex: none; opacity: .75; }
   .idx-bar { display: block; width: 100%; height: 4px; border: 1px solid var(--ink); }
   .idx-fill { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--ink); transition: width .35s; }
-  #btn-notes { order: 1; } #next { order: 2; }
 }
 
 /* the public edition */
@@ -1280,11 +1280,14 @@ const ACT1 = [
     current(t) { return this.at < FIVE.length ? t.id(FIVE[this.at]) : -1; },
     guess(z, t, el) {
       const f = this.current(t); if (f < 0) return;
+      const hadFocus = el.contains(document.activeElement);
       t.guesses.set(f, z); this.spent += Date.now() - this.t0; this.t0 = Date.now(); this.at++;
       this.card(t, el); t.repaint({ spread: 0, move: 700 });
+      if (this.at >= FIVE.length && hadFocus) t.$('.try-again', el)?.focus({ preventScroll: true });
     },
     card(t, el) {
       const box = t.$('.card', el), hint = t.$('.hint', el), done = this.at >= FIVE.length;
+      t.$('.harbors', el).classList.toggle('done', done);
       el.querySelectorAll('.harbor').forEach(b => { b.disabled = done; });
       if (done) {
         const rows = FIVE.map(n => {
@@ -1296,9 +1299,9 @@ const ACT1 = [
           <p class="lead">You put <strong>${right} of 5</strong> where JabRef’s own experts did.</p>
           <ul class="picked">${rows.map(r => `<li class="${r.ok ? 'ok' : 'no'}">${tick(r.ok, r.ok ? 'Matched experts' : 'Not where the experts put it')}<span class="file">${esc(r.n)}</span><span class="pick">${r.ok ? esc(r.picked) : `<del>${esc(r.picked)}</del>${this.reveal ? ` <span class="ans" aria-label="experts: ${esc(r.truth)}">→ <strong>${esc(r.truth)}</strong></span>` : ''}`}</span></li>`).join('')}</ul>
           <div class="row again"><button class="btn try-again">Try again</button>${right < FIVE.length ? `<button class="btn show-ans" aria-pressed="${this.reveal}">${this.reveal ? 'Hide answers' : 'Show answers'}</button>` : ''}</div>`;
-        t.$('.try-again', box).onclick = () => { this.at = 0; this.spent = 0; this.reveal = false; t.guesses.clear(); this.t0 = Date.now(); this.card(t, el); t.repaint({ spread: 0, move: 500 }); };
+        t.$('.try-again', box).onclick = () => { const kb = document.activeElement?.matches(':focus-visible'); this.at = 0; this.spent = 0; this.reveal = false; t.guesses.clear(); this.t0 = Date.now(); this.card(t, el); t.repaint({ spread: 0, move: 500 }); if (kb) t.$('.harbor', el)?.focus({ preventScroll: true }); };
         const show = t.$('.show-ans', box);
-        if (show) show.onclick = () => { this.reveal = !this.reveal; this.card(t, el); t.$('.show-ans', box)?.focus(); };
+        if (show) show.onclick = () => { this.reveal = !this.reveal; this.card(t, el); t.$('.show-ans', box)?.focus({ preventScroll: true }); };
         hint.textContent = 'The five were picked to be awkward. Remember them, they come back.';
         document.documentElement.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); return;
       }
@@ -1314,7 +1317,7 @@ const ACT1 = [
       const box = t.$('.harbors', el).getBoundingClientRect(), tall = t.stage.isles(box).kind === 'tall', mid = tall ? [box.left + box.width * .66, box.top + box.height * .505] : [box.left + box.width * .52, box.top + box.height * .44];
       const f = this.current(t), placed = new Int8Array(t.sys.n).fill(-1); for (const [g, z] of t.guesses) placed[g] = z;
       const done = this.at >= FIVE.length;
-      return { layout: 'isles', placed, labels: false, room: tall ? [16, 26, 16, 16, 16, 16] : [9, 13, 9, 9, 9, 9], free: [{ x: mid[0], y: mid[1], r: tall ? 34 : 58 }],
+      return { layout: 'isles', placed, labels: done, anchors: done, counts: false, room: tall ? [16, 26, 16, 16, 16, 16] : [9, 13, 9, 9, 9, 9], free: [{ x: mid[0], y: mid[1], r: tall ? 34 : 58 }],
         tone: q => (t.guesses.has(q) ? (done ? null : 'ink') : q === f ? 'mark' : null), rings: f >= 0 ? [f] : null, motion: { spread: 250, move: 900 },
         adjust: (q, to, s) => (q === f ? { x: mid[0], y: mid[1], r: Math.max(4, s * .36), a: 1 } : t.guesses.has(q) ? { r: Math.max(4, s * .42) } : null), pins: f >= 0 ? [{ f, text: t.sys.short[f], side: 'bottom', gap: 12 }] : [] };
     },
@@ -1643,7 +1646,7 @@ const ACT5 = [
     setup(el, t) {
       const i = t.$('.say textarea', el); i.value = IDEAS[0][1];
       i.oninput = () => { if (/[\r\n]/.test(i.value)) i.value = i.value.replace(/[\r\n]+/g, ' '); this.fit(t, el); this.answer(t, el); };
-      i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } };
+      i.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); i.blur(); } };
       el.querySelectorAll('.uses input').forEach(c => { c.onchange = () => this.answer(t, el); });
       el.querySelectorAll('.idea').forEach(b => { b.onclick = () => { i.value = IDEAS[b.dataset.i][1]; this.fit(t, el); this.answer(t, el); }; });
     },
