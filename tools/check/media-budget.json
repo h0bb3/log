@@ -1,6 +1,6 @@
 {
-  "commit": "524cfd24214aca00b3dd395a2b48262493bc79ba",
-  "base": "http://127.0.0.1:18800/log/",
+  "commit": "fddbe550f504af4dfc8361b0011b9a0a81d7e44b",
+  "base": "http://127.0.0.1:18807/log/",
   "profile": {
     "viewport": "390x844",
     "deviceScaleFactor": 3,
@@ -197,8 +197,8 @@
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 551261,
-          "budgetBytes": 562287,
+          "baselineBytes": 551701,
+          "budgetBytes": 562736,
           "media": [
             "/log/assets/img/avatar-bass-horn-post-1080.webp",
             "/log/assets/img/avatar-ditto-vs-latentsync-post-1080.webp",
@@ -217,8 +217,8 @@
       "pass": ".prose .youtube-preview, .prose > p > img, .prose .cmp",
       "phases": {
         "top": {
-          "baselineBytes": 283027,
-          "budgetBytes": 288688,
+          "baselineBytes": 283157,
+          "budgetBytes": 288821,
           "media": [
             "/log/assets/img/sir-avatar-timeline-post-1440.webp",
             "/log/assets/img/sir-avatar-video-poster.jpg"
@@ -226,8 +226,8 @@
           "youtubeRequests": 0
         },
         "images-visible": {
-          "baselineBytes": 745814,
-          "budgetBytes": 760731,
+          "baselineBytes": 745944,
+          "budgetBytes": 760863,
           "media": [
             "/log/assets/img/sir-avatar-app-1080.webp",
             "/log/assets/img/sir-avatar-bugs-1080.webp",
