@@ -20,7 +20,7 @@ Three days ago I wrote about [a local avatar that narrates my videos]({{ '/2026/
 
 I did not write the code. Agents did, running in circus, my own tool for running coding agents on my machines. One coordinated, some built, one ran the voice lab, and others reviewed. Codex did most of the building, an Antigravity agent ran the voice lab, and Claude did most of the reviews and the last stretch of the app. My job was to look, listen and complain. I did a lot of that.
 
-![Timeline from December 21 to 23 with five rows: head and light, mouth, gaze and muscles, voice, and live app. The mouth row has 17 of the 41 dots]({{ '/assets/img/sir-avatar-timeline.png' | relative_url }}){: {% include image-sources.html path="/assets/img/sir-avatar-timeline" widths="1440" %} width="1440" height="796" loading="lazy" decoding="async"}
+![Timeline from December 21 to 23 with five rows: head and light, mouth, gaze and muscles, voice, and live app. The mouth row has 17 of the 41 dots]({{ '/assets/img/sir-avatar-timeline-post.png' | relative_url }}){: {% include image-sources.html path="/assets/img/sir-avatar-timeline-post" widths="1440" %} width="1440" height="1200" loading="lazy" decoding="async"}
 *One dot per build or larger step, placed at its commit time. Seventeen of the 41 are about the mouth.*
 
 ## A mouth pasted on a painting

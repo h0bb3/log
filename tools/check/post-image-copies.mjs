@@ -14,11 +14,11 @@ const wide = 1440, face = [720, 1080];
 const sheet = [720, 1088, 1920], layer = [720, 1080, 1296], sail = [720, 1080, 1600];
 const posts = [
   { path: '2026/12/20/local-open-source-ai-avatar.html', viewer: 5, share: 'avatar-narrator-hero.jpg', images: {
-    'avatar-narrator-hero.jpg': [720, 1080, 1280], 'avatar-ditto-vs-latentsync.jpg': [720, 1080, wide],
-    'avatar-bass-horn.jpg': [720, 1080, wide], 'avatar-mouth-fix.jpg': [720, 1080, wide],
-    'avatar-square-bug.jpg': [720, 1080, wide], 'avatar-two-machines.jpg': [720, 1080, wide] } },
+    'avatar-narrator-hero.jpg': [720, 1080, 1280], 'avatar-ditto-vs-latentsync-post.jpg': [720, 1080, wide],
+    'avatar-bass-horn-post.jpg': [720, 1080, wide], 'avatar-mouth-fix-post.jpg': [720, 1080, wide],
+    'avatar-square-bug-post.jpg': [720, 1080, wide], 'avatar-two-machines-post.jpg': [720, 1080, wide] } },
   { path: '2026/12/23/sir-avatar.html', viewer: 4, share: 'sir-avatar-hero.jpg', images: {
-    'sir-avatar-timeline.png': [wide], 'sir-avatar-versions.jpg': [720, 1080, 1624],
+    'sir-avatar-timeline-post.png': [wide], 'sir-avatar-versions.jpg': [720, 1080, 1624],
     'sir-avatar-face-v30.jpg': face, 'sir-avatar-face-studio.jpg': face, 'sir-avatar-bugs.jpg': [720, 1080, 1624],
     'sir-avatar-jaw-v30.jpg': face, 'sir-avatar-jaw-v29.jpg': face, 'sir-avatar-app.jpg': [720, 1080, 1376] } },
   { path: '2026/07/19/one-week-at-full-sail.html', viewer: 14, share: 'irontide-day1-pair.jpg', images: {
